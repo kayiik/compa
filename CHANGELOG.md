@@ -5,6 +5,14 @@ Notable changes to Compa, newest first. Versions follow
 
 ## Unreleased
 
+### Changed
+
+- Built on llmgw-core 0.0.3: Google Gemini models return structured output
+  when a request asks for it, and Edge text-to-speech no longer asks for a
+  base URL.
+
+## 0.0.3 - 2026-10-13
+
 ### Added
 
 - The agent can ask you questions with choices (the `ask_user` tool) and wait
