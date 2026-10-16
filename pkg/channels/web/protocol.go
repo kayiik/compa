@@ -15,6 +15,9 @@ const (
 	// the agent asked with question.create.
 	TypeQuestionAnswer = "question.answer"
 	TypeQuestionCancel = "question.cancel"
+	// TypeApprovalAnswer answers an approval the agent asked with
+	// approval.create.
+	TypeApprovalAnswer = "approval.answer"
 
 	// TypeMessageCreate is sent from server to client.
 	TypeMessageCreate = "message.create"
@@ -31,6 +34,10 @@ const (
 	// says it no longer waits.
 	TypeQuestionCreate   = "question.create"
 	TypeQuestionResolved = "question.resolved"
+	// TypeApprovalCreate shows an approval with Approve and Deny;
+	// TypeApprovalResolved says it no longer waits.
+	TypeApprovalCreate   = "approval.create"
+	TypeApprovalResolved = "approval.resolved"
 	TypeError            = "error"
 	TypePong             = "pong"
 
@@ -59,6 +66,15 @@ const (
 	PayloadKeyExpiresAt  = "expires_at"
 	PayloadKeyOutcome    = "outcome"
 	PayloadKeyAnswers    = "answers"
+
+	// Approval frames: the approval's id, tool, summary, redacted arguments,
+	// when it stops waiting (Unix milliseconds), how it ended, and the
+	// owner's answer.
+	PayloadKeyApprovalID = "approval_id"
+	PayloadKeyTool       = "tool"
+	PayloadKeySummary    = "summary"
+	PayloadKeyArguments  = "arguments"
+	PayloadKeyApprove    = "approve"
 
 	MessageKindThought   = "thought"
 	MessageKindToolCalls = "tool_calls"

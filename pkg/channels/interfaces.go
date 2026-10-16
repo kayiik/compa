@@ -99,3 +99,19 @@ type QuestionPresenter interface {
 // error, fit to show the owner, when the prompt no longer waits or the
 // answers don't fit its questions.
 type QuestionResponder func(answers []bus.QuestionAnswer, cancel bool) error
+
+// ApprovalPresenter is implemented by channels that show the agent's
+// approval requests with Approve and Deny, such as the web chat. Other
+// channels get them as the numbered text message.
+type ApprovalPresenter interface {
+	// ShowApproval shows prompt in chatID, and keeps showing it to clients
+	// that join the chat, until ApprovalResolved. respond delivers the
+	// owner's answer; only the owner's may be delivered.
+	ShowApproval(ctx context.Context, chatID string, prompt bus.ApprovalPrompt, respond ApprovalResponder) error
+	// ApprovalResolved tells the chat that the prompt id no longer waits,
+	// with a bus.Approval* outcome.
+	ApprovalResolved(ctx context.Context, chatID, id, outcome string)
+}
+
+// ApprovalResponder delivers the owner's answer to an approval prompt.
+type ApprovalResponder func(approve bool) error

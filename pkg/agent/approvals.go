@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/kayiik/compa/pkg/bus"
+	"github.com/kayiik/compa/pkg/channels"
 	"github.com/kayiik/compa/pkg/commands"
 	"github.com/kayiik/compa/pkg/constants"
 	"github.com/kayiik/compa/pkg/cron"
@@ -106,9 +107,61 @@ func (al *AgentLoop) askOwnerApproval(
 	if n := utf8.RuneCountInString(approvalQuote(toolName, args)); n > approvalQuoteMaxRunes {
 		return false, fmt.Sprintf(approvalTooLongFormat, n)
 	}
-	outcome, err := al.askOwner(ctx, inbound, func(id string) string {
-		return ownerApprovalText(toolName, args, job, id)
+	if al.approvals == nil {
+		return false, approvalNoChatReason
+	}
+	target, ok := al.approvalTarget(ctx, inbound)
+	if !ok {
+		return false, approvalNoChatReason
+	}
+	presenter := al.approvalPresenter(target.channel)
+	if presenter == nil {
+		outcome, err := al.askOwner(ctx, inbound, func(id string) string {
+			return ownerApprovalText(toolName, args, job, id)
+		})
+		return mapApprovalOutcome(outcome, err)
+	}
+	resume := cron.PauseJobTimeout(ctx)
+	defer resume()
+	summary, arguments := approvalCardContent(toolName, args)
+	var postedID string
+	outcome, err := al.approvals.ask(ctx, func(id string) error {
+		prompt := bus.ApprovalPrompt{
+			ID: id, Tool: toolName, Summary: summary, Arguments: arguments,
+			ExpiresAt: time.Now().Add(al.approvals.timeout),
+		}
+		if err := presenter.ShowApproval(ctx, target.chatID, prompt, func(approve bool) error {
+			if !al.approvals.answer(id, approve) {
+				return channels.ErrApprovalNotWaiting
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		postedID = id
+		return nil
 	})
+	approved, reason = mapApprovalOutcome(outcome, err)
+	resolved := bus.ApprovalEnded
+	switch {
+	case approved:
+		resolved = bus.ApprovalAnswered
+	case outcome == approvalRefused:
+		resolved = bus.ApprovalDenied
+	case outcome == approvalExpired:
+		resolved = bus.ApprovalExpired
+	}
+	if postedID != "" {
+		resolveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		presenter.ApprovalResolved(resolveCtx, target.chatID, postedID, resolved)
+		cancel()
+	}
+	return approved, reason
+}
+
+// mapApprovalOutcome maps the wait outcome to the model's approved flag and
+// reason, as askOwner did.
+func mapApprovalOutcome(outcome approvalOutcome, err error) (bool, string) {
 	switch outcome {
 	case approvalGranted:
 		return true, ""
@@ -122,6 +175,37 @@ func (al *AgentLoop) askOwnerApproval(
 	}
 	logger.WarnCF("agent", "Approval request could not be completed", map[string]any{"error": fmt.Sprint(err)})
 	return false, approvalWithdrawnReason
+}
+
+// approvalCardContent is what the approval card shows: a one-line summary and
+// the call's arguments as JSON, shortened to 2 KB at a rune boundary. The
+// text form shows the same call in full, so the card shows the same.
+func approvalCardContent(toolName string, args map[string]any) (summary, arguments string) {
+	quote := approvalQuote(toolName, args)
+	summary = quote
+	if n := utf8.RuneCountInString(summary); n > 280 {
+		summary = string([]rune(summary)[:277]) + "..."
+	}
+	arguments = compactJSON(args)
+	if n := utf8.RuneCountInString(arguments); n > 2048 {
+		arguments = string([]rune(arguments)[:2045]) + "..."
+	}
+	return summary, arguments
+}
+
+// approvalPresenter returns channel when it shows approvals with Approve and
+// Deny.
+func (al *AgentLoop) approvalPresenter(channel string) channels.ApprovalPresenter {
+	cm := al.currentChannelManager()
+	if cm == nil {
+		return nil
+	}
+	ch, ok := cm.GetChannel(channel)
+	if !ok {
+		return nil
+	}
+	presenter, _ := ch.(channels.ApprovalPresenter)
+	return presenter
 }
 
 // approvalQuote is what a request shows of a call: the command of a plain

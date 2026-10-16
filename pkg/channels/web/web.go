@@ -117,6 +117,10 @@ type WebChannel struct {
 	// question id), resent to a socket that joins.
 	questionsMu sync.Mutex
 	questions   map[string]map[string]webQuestion
+	// approvals are the agent's approvals waiting in each chat (chatID ->
+	// approval id), resent to a socket that joins.
+	approvalsMu sync.Mutex
+	approvals   map[string]map[string]webApproval
 	// allowSenderFn lets tests refuse a sender. nil → IsAllowedSender, which
 	// admits everyone holding the token: the web chat's owner.
 	allowSenderFn func(bus.SenderInfo) bool
@@ -1142,6 +1146,7 @@ func (c *WebChannel) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	})
 
 	c.resendQuestions(pc)
+	c.resendApprovals(pc)
 	go c.readLoop(pc)
 }
 
@@ -1298,6 +1303,9 @@ func (c *WebChannel) handleMessage(pc *webConn, msg WebMessage) {
 
 	case TypeQuestionCancel:
 		c.handleQuestionAnswer(pc, msg, true)
+
+	case TypeApprovalAnswer:
+		c.handleApprovalAnswer(pc, msg)
 
 	default:
 		errMsg := newError("unknown_type", fmt.Sprintf("unknown message type: %s", msg.Type))
