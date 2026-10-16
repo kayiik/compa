@@ -39,6 +39,8 @@ test("approval and question cards answer through the socket", async ({
   page,
   request,
 }) => {
+  // The chat opens its socket only while the gateway runs.
+  await request.post("/api/gateway/start")
   await page.goto("/")
   // The chat opens its socket on load.
   await expect
@@ -83,7 +85,7 @@ test("approval and question cards answer through the socket", async ({
   expect(question.sent).toBeGreaterThan(0)
   const questionCard = page.locator("section", { hasText: "Which color?" })
   await expect(questionCard).toBeVisible()
-  await questionCard.getByRole("radio", { name: /Blue/ }).click()
+  await questionCard.locator("label", { hasText: "Blue" }).click()
   await questionCard.getByRole("button", { name: "Submit" }).click()
 
   // Both answers reach the server as frames. The inspection endpoint drains

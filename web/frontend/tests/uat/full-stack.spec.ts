@@ -250,7 +250,7 @@ test("human-like core operator journey", async ({ page, request }) => {
   await composer.fill("UAT_ASK")
   await page.getByRole("button", { name: "Send message" }).click()
   const question = page.locator("section", { hasText: "Which color?" })
-  await question.getByRole("radio", { name: /Blue/ }).click()
+  await question.locator("label", { hasText: "Blue" }).click()
   await question.getByRole("button", { name: "Submit" }).click()
   await expect(page.getByText("UAT_ASK_COMPLETE", { exact: true })).toBeVisible(
     { timeout: 30_000 },
