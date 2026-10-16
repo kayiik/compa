@@ -246,6 +246,39 @@ test("human-like core operator journey", async ({ page, request }) => {
     .poll(() => fs.readFile(path.join(workspace, "uat-tool.txt"), "utf8"))
     .toBe("UAT_TOOL_CONTENT")
 
+  // 5. New Chat and restoration from History.
+  const selectedBeforeNewChat = await page
+    .getByRole("combobox", { name: "Chat model" })
+    .textContent()
+  await page.getByRole("button", { name: "New Chat" }).click()
+  await expect(page.getByText("UAT_TURN_1", { exact: true })).toHaveCount(0)
+  await expect(
+    page.getByRole("combobox", { name: "Chat model" }),
+  ).toContainText(selectedBeforeNewChat?.trim() || "uat-provider/uat-model")
+  await send(page, "UAT_NEW_SESSION", "UAT_ASSISTANT_REPLY")
+  await page.getByRole("button", { name: "History" }).click()
+  const previous = page
+    .getByRole("menuitem")
+    .filter({ hasText: "UAT_TURN_1" })
+    .first()
+  await expect(previous).toBeVisible()
+  await previous.click()
+  const main = page.getByRole("main")
+  await expect(main.getByText("UAT_TURN_1", { exact: true })).toBeVisible()
+  await expect(main.getByText("UAT_CONTEXT_OK", { exact: true })).toBeVisible()
+
+  // 6. Provider failure and recovery.
+  await request.post(`${fakeURL}/__uat/fail-chat`)
+  await composer.fill("UAT_FAILURE")
+  await page.getByRole("button", { name: "Send message" }).click()
+  await expect(
+    page.getByText(/UAT_PROVIDER_DOWN|Error processing message/),
+  ).toBeVisible({
+    timeout: 30_000,
+  })
+  await request.post(`${fakeURL}/__uat/recover-chat`)
+  await send(page, "UAT_RECOVERED", "UAT_ASSISTANT_REPLY")
+
   // 4b. A question asked with ask_user is answered on its card.
   await composer.fill("UAT_ASK")
   await page.getByRole("button", { name: "Send message" }).click()
@@ -287,39 +320,6 @@ test("human-like core operator journey", async ({ page, request }) => {
       () => false,
     ),
   ).resolves.toBe(false)
-
-  // 5. New Chat and restoration from History.
-  const selectedBeforeNewChat = await page
-    .getByRole("combobox", { name: "Chat model" })
-    .textContent()
-  await page.getByRole("button", { name: "New Chat" }).click()
-  await expect(page.getByText("UAT_TURN_1", { exact: true })).toHaveCount(0)
-  await expect(
-    page.getByRole("combobox", { name: "Chat model" }),
-  ).toContainText(selectedBeforeNewChat?.trim() || "uat-provider/uat-model")
-  await send(page, "UAT_NEW_SESSION", "UAT_ASSISTANT_REPLY")
-  await page.getByRole("button", { name: "History" }).click()
-  const previous = page
-    .getByRole("menuitem")
-    .filter({ hasText: "UAT_TURN_1" })
-    .first()
-  await expect(previous).toBeVisible()
-  await previous.click()
-  const main = page.getByRole("main")
-  await expect(main.getByText("UAT_TURN_1", { exact: true })).toBeVisible()
-  await expect(main.getByText("UAT_CONTEXT_OK", { exact: true })).toBeVisible()
-
-  // 6. Provider failure and recovery.
-  await request.post(`${fakeURL}/__uat/fail-chat`)
-  await composer.fill("UAT_FAILURE")
-  await page.getByRole("button", { name: "Send message" }).click()
-  await expect(
-    page.getByText(/UAT_PROVIDER_DOWN|Error processing message/),
-  ).toBeVisible({
-    timeout: 30_000,
-  })
-  await request.post(`${fakeURL}/__uat/recover-chat`)
-  await send(page, "UAT_RECOVERED", "UAT_ASSISTANT_REPLY")
 
   // 7. This same journey runs in desktop and mobile Playwright projects.
   const fakeState = await request.get(`${fakeURL}/__uat/requests`)

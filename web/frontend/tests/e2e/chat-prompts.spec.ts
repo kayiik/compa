@@ -41,6 +41,13 @@ test("approval and question cards answer through the socket", async ({
 }) => {
   // The chat opens its socket only while the gateway runs.
   await request.post("/api/gateway/start")
+  // No tour overlay: it would cover the cards.
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "compa-tour-state",
+      JSON.stringify({ currentStep: "completed", isActive: false }),
+    )
+  })
   await page.goto("/")
   // The chat opens its socket on load.
   await expect
