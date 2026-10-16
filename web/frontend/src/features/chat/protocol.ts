@@ -9,11 +9,16 @@ import {
   type ChatQuestionItem,
   type ChatQuestionOption,
   type ContextUsage,
+  type PendingApproval,
   type PendingQuestion,
+  findApprovalByRequest,
   findQuestionByRequest,
+  patchApproval,
   patchQuestion,
+  removeApproval,
   removeQuestion,
   updateChatStore,
+  upsertApproval,
   upsertQuestion,
 } from "@/store/chat"
 
@@ -151,6 +156,22 @@ export function parseQuestionCreate(
     questionId,
     expiresAt: Number.isFinite(expiresAt) ? expiresAt : 0,
     questions,
+  }
+}
+
+export function parseApprovalCreate(
+  payload: Record<string, unknown>,
+): PendingApproval | undefined {
+  const approvalId = parseString(payload, "approval_id")
+  if (!approvalId) return undefined
+  const args = typeof payload.arguments === "string" ? payload.arguments : ""
+  const expiresAt = Number(payload.expires_at)
+  return {
+    approvalId,
+    tool: typeof payload.tool === "string" ? payload.tool : "",
+    summary: typeof payload.summary === "string" ? payload.summary : "",
+    args,
+    expiresAt: Number.isFinite(expiresAt) ? expiresAt : 0,
   }
 }
 
@@ -321,6 +342,18 @@ export function handleWebChatMessage(
       break
     }
 
+    case "approval.create": {
+      const approval = parseApprovalCreate(payload)
+      if (approval) upsertApproval(expectedSessionId, approval)
+      break
+    }
+
+    case "approval.resolved": {
+      const approvalId = parseString(payload, "approval_id")
+      if (approvalId) removeApproval(expectedSessionId, approvalId)
+      break
+    }
+
     case "error": {
       const requestId =
         typeof payload.request_id === "string" ? payload.request_id : ""
@@ -336,6 +369,22 @@ export function handleWebChatMessage(
           break
         }
         patchQuestion(asked.sessionId, asked.question.questionId, {
+          error:
+            errorMessage ||
+            (typeof payload.code === "string" ? payload.code : "error"),
+        })
+        break
+      }
+
+      // A refused approval answer shows on its card; the turn still waits.
+      const answered = requestId ? findApprovalByRequest(requestId) : undefined
+      if (answered) {
+        // Already answered, denied or expired: the card is stale.
+        if (payload.code === "approval_not_waiting") {
+          removeApproval(answered.sessionId, answered.approval.approvalId)
+          break
+        }
+        patchApproval(answered.sessionId, answered.approval.approvalId, {
           error:
             errorMessage ||
             (typeof payload.code === "string" ? payload.code : "error"),

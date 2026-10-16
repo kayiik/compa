@@ -22,8 +22,10 @@ import i18n from "@/i18n"
 import {
   type ChatAnswer,
   type ChatAttachment,
+  clearSessionApprovals,
   clearSessionQuestions,
   getChatState,
+  patchApproval,
   patchQuestion,
   setChatSelection,
   updateChatStore,
@@ -281,9 +283,12 @@ export async function connectChat() {
       updateChatStore({ connectionState: "connected" })
       isConnecting = false
       reconnectAttempts = 0
-      // The server re-sends question.create for every question still waiting;
-      // a question.resolved missed while away is never replayed.
+      // The server re-sends question.create for every question still
+      // waiting, and approval.create for every approval still waiting; a
+      // question.resolved or approval.resolved missed while away is never
+      // replayed.
       clearSessionQuestions(sessionId)
+      clearSessionApprovals(sessionId)
       startHeartbeat(socket, generation, sessionId)
       if (lastOpenedSessionId === sessionId) {
         void reloadHistoryAfterReconnect(sessionId)
@@ -628,6 +633,47 @@ export function sendQuestionCancel(questionId: string) {
     questionId,
     sendQuestionFrame("question.cancel", questionId, {}),
   )
+}
+
+function sendApprovalFrame(approvalId: string, approve: boolean) {
+  if (!wsRef || wsRef.readyState !== WebSocket.OPEN) {
+    console.warn("WebSocket not connected")
+    return false
+  }
+  const id = `a-${++msgIdCounter}-${Date.now()}`
+  try {
+    wsRef.send(
+      JSON.stringify({
+        type: "approval.answer",
+        id,
+        payload: { approval_id: approvalId, approve },
+      }),
+    )
+  } catch (error) {
+    console.error("Failed to send approval.answer:", error)
+    return false
+  }
+  // Only a frame that left marks the card as waiting on approval.resolved.
+  patchApproval(activeSessionIdRef, approvalId, {
+    requestId: id,
+    error: undefined,
+  })
+  return true
+}
+
+/** Keeps the card usable and says why when a frame could not be sent. */
+function reportApprovalSend(approvalId: string, sent: boolean) {
+  if (!sent) {
+    patchApproval(activeSessionIdRef, approvalId, {
+      requestId: undefined,
+      error: i18n.t("chat.approval.sendFailed"),
+    })
+  }
+  return sent
+}
+
+export function sendApprovalAnswer(approvalId: string, approve: boolean) {
+  return reportApprovalSend(approvalId, sendApprovalFrame(approvalId, approve))
 }
 
 export async function sendChatMessageWhenReady(

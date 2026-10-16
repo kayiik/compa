@@ -5,6 +5,12 @@ Notable changes to Compa, newest first. Versions follow
 
 ## Unreleased
 
+### Added
+
+- Approval requests show as a card in the web chat, with Approve and Deny,
+  instead of a message to answer with `/approve` or `/deny`. Other chats keep
+  the message, which still works everywhere.
+
 ### Changed
 
 - Built on llmgw-core 0.0.3: Google Gemini models return structured output

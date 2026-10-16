@@ -113,6 +113,21 @@ export interface ChatAnswer {
   text: string
 }
 
+/** An approval.create the agent is waiting on. */
+export interface PendingApproval {
+  approvalId: string
+  tool: string
+  summary: string
+  /** The call's redacted arguments as JSON, shortened to 2 KB. */
+  args: string
+  /** Unix milliseconds. */
+  expiresAt: number
+  /** The id of the last approval.answer sent for it. */
+  requestId?: string
+  /** The server's refusal of that frame. */
+  error?: string
+}
+
 export interface ChatStoreState {
   messages: ChatMessage[]
   connectionState: ConnectionState
@@ -132,6 +147,8 @@ export interface ChatStoreState {
   failedDraft?: FailedDraft
   /** Questions waiting on an answer, per session, in arrival order. */
   questionsBySession: Record<string, PendingQuestion[]>
+  /** Approvals waiting on an answer, per session, in arrival order. */
+  approvalsBySession: Record<string, PendingApproval[]>
 }
 
 type ChatStorePatch = Partial<ChatStoreState>
@@ -145,6 +162,7 @@ const DEFAULT_CHAT_STATE: ChatStoreState = {
   hasHydratedActiveSession: false,
   selectionBySession: {},
   questionsBySession: {},
+  approvalsBySession: {},
 }
 
 export const chatAtom = atom<ChatStoreState>(DEFAULT_CHAT_STATE)
@@ -249,6 +267,80 @@ export function findQuestionByRequest(
   )) {
     const question = list.find((q) => q.requestId === requestId)
     if (question) return { sessionId, question }
+  }
+  return undefined
+}
+
+/** Adds an approval, or replaces one re-sent with the same id. */
+export function upsertApproval(sessionId: string, approval: PendingApproval) {
+  updateChatStore((prev) => {
+    const list = prev.approvalsBySession[sessionId] ?? []
+    const index = list.findIndex((a) => a.approvalId === approval.approvalId)
+    const next =
+      index >= 0
+        ? list.map((a, i) =>
+            // A re-send (after a reconnect) waits afresh: nothing is in flight.
+            i === index
+              ? { ...approval, requestId: undefined, error: undefined }
+              : a,
+          )
+        : [...list, approval]
+    return {
+      approvalsBySession: { ...prev.approvalsBySession, [sessionId]: next },
+    }
+  })
+}
+
+export function removeApproval(sessionId: string, approvalId: string) {
+  updateChatStore((prev) => {
+    const list = prev.approvalsBySession[sessionId]
+    if (!list) return {}
+    const approvalsBySession = { ...prev.approvalsBySession }
+    const next = list.filter((a) => a.approvalId !== approvalId)
+    if (next.length > 0) approvalsBySession[sessionId] = next
+    else delete approvalsBySession[sessionId]
+    return { approvalsBySession }
+  })
+}
+
+/** Drops a session's approvals; the server re-sends those still waiting. */
+export function clearSessionApprovals(sessionId: string) {
+  updateChatStore((prev) => {
+    if (!prev.approvalsBySession[sessionId]) return {}
+    const approvalsBySession = { ...prev.approvalsBySession }
+    delete approvalsBySession[sessionId]
+    return { approvalsBySession }
+  })
+}
+
+export function patchApproval(
+  sessionId: string,
+  approvalId: string,
+  patch: Partial<PendingApproval>,
+) {
+  updateChatStore((prev) => {
+    const list = prev.approvalsBySession[sessionId]
+    if (!list) return {}
+    return {
+      approvalsBySession: {
+        ...prev.approvalsBySession,
+        [sessionId]: list.map((a) =>
+          a.approvalId === approvalId ? { ...a, ...patch } : a,
+        ),
+      },
+    }
+  })
+}
+
+/** Finds the session and approval a request id was sent for. */
+export function findApprovalByRequest(
+  requestId: string,
+): { sessionId: string; approval: PendingApproval } | undefined {
+  for (const [sessionId, list] of Object.entries(
+    getChatState().approvalsBySession,
+  )) {
+    const approval = list.find((a) => a.requestId === requestId)
+    if (approval) return { sessionId, approval }
   }
   return undefined
 }

@@ -119,6 +119,14 @@
       "sendFailed": "Couldn't send. Check the connection and try again.",
       "next": "Next"
     },
+    "approval": {
+      "title": "{{tool}} needs approval",
+      "details": "Details",
+      "approve": "Approve",
+      "deny": "Deny",
+      "sending": "Sending…",
+      "sendFailed": "Couldn't send. Check the connection and try again."
+    },
     "thinking": {
       "step1": "Thinking..."
     },

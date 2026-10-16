@@ -119,6 +119,14 @@
       "sendFailed": "Não foi possível enviar. Verifique a conexão e tente de novo.",
       "next": "Próxima"
     },
+    "approval": {
+      "title": "{{tool}} precisa de aprovação",
+      "details": "Detalhes",
+      "approve": "Aprovar",
+      "deny": "Recusar",
+      "sending": "Enviando…",
+      "sendFailed": "Não foi possível enviar. Verifique a conexão e tente de novo."
+    },
     "thinking": {
       "step1": "Pensando..."
     },

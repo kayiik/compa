@@ -134,12 +134,16 @@ when all the fields it sets match:
 `open_world`.
 
 `action` is `allow`, `ask`, `deny` or `hide` (the agent isn't offered the
-tool). For `ask`, Compa posts the request in a chat, such as ``Approve running:
-`df -h`? Reply /approve k7m2qp or /deny k7m2qp``, and waits up to 10 minutes.
-A request from your message is asked in that chat; one from a scheduled job or
+tool). For `ask`, Compa posts the request in a chat, and waits up to 10
+minutes. In the web chat it shows as a card naming the tool and what it wants
+to do, with the call's arguments behind Details: approve or deny it there. In
+other chats it arrives as text, such as ``Approve running:
+`df -h`? Reply /approve k7m2qp or /deny k7m2qp``. A request from your message
+is asked in that chat; one from a scheduled job or
 the heartbeat in the chat you last wrote to Compa from. A copy also goes to
 the enabled webhooks, but you answer in your chat. Interactive
-`compa-kernel agent` asks in the terminal.
+`compa-kernel agent` asks in the terminal. If Compa restarts while it waits
+for you, your chat is told the request was cancelled.
 
 **Config** → **Approvals** edits the rules; saving applies them at once. A
 `rules` list you write replaces the defaults, so keep the ones you want:

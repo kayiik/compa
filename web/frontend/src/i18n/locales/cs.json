@@ -121,6 +121,14 @@
       "sendFailed": "Odeslání se nezdařilo. Zkontrolujte připojení a zkuste to znovu.",
       "next": "Další"
     },
+    "approval": {
+      "title": "{{tool}} potřebuje schválení",
+      "details": "Podrobnosti",
+      "approve": "Schválit",
+      "deny": "Zamítnout",
+      "sending": "Odesílám…",
+      "sendFailed": "Odeslání se nezdařilo. Zkontrolujte připojení a zkuste to znovu."
+    },
     "thinking": {
       "step1": "Přemýšlím..."
     },

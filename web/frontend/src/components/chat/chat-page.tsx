@@ -14,6 +14,7 @@ import {
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { ApprovalCard } from "@/components/chat/approval-card"
 import { AssistantMessage } from "@/components/chat/assistant-message"
 import {
   ChatComposer,
@@ -232,6 +233,8 @@ export function ChatPage() {
     questions,
     answerQuestion,
     cancelQuestion,
+    approvals,
+    answerApproval,
     sendMessage,
     sendVoiceMessage,
     selection,
@@ -861,8 +864,20 @@ export function ChatPage() {
             />
           ))}
 
-          {/* While a question waits, the card is the status, not Thinking. */}
-          {isTyping && questions.length === 0 && <TypingIndicator />}
+          {approvals.map((approval) => (
+            <ApprovalCard
+              key={approval.approvalId}
+              approval={approval}
+              onApprove={(approvalId) => answerApproval(approvalId, true)}
+              onDeny={(approvalId) => answerApproval(approvalId, false)}
+            />
+          ))}
+
+          {/* While a question or approval waits, the card is the status, not
+              Thinking. */}
+          {isTyping && questions.length === 0 && approvals.length === 0 && (
+            <TypingIndicator />
+          )}
         </div>
       </div>
 
