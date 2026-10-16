@@ -150,7 +150,13 @@ const requestListener = async (req, res) => {
     let sent = 0
     for (const client of wsClients) {
       if (session_id && client.sessionId !== session_id) continue
-      wsSend(client.socket, { type, payload, timestamp: Date.now() })
+      // The client keys cards by session, as the real gateway does.
+      wsSend(client.socket, {
+        type,
+        session_id: client.sessionId,
+        payload,
+        timestamp: Date.now(),
+      })
       sent += 1
     }
     return json(res, { sent })
@@ -269,8 +275,9 @@ server.on("upgrade", (req, socket) => {
     socket.destroy()
     return
   }
+  // RFC 6455 §1.3 magic string.
   const accept = createHash("sha1")
-    .update(key + "258EAFA5-E914-47DA-95CA-CAB86390")
+    .update(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
     .digest("base64")
   socket.write(
     "HTTP/1.1 101 Switching Protocols\r\n" +
