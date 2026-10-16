@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
@@ -28,7 +29,7 @@ const readBody = async (req) => {
   for await (const chunk of req) body += chunk
   return body
 }
-createServer(async (req, res) => {
+const requestListener = async (req, res) => {
   const url = new URL(req.url ?? "/", "http://fixture")
   const { pathname } = url
   if (pathname === "/__fixture/reset" && req.method === "POST") {
@@ -40,6 +41,9 @@ createServer(async (req, res) => {
     return json(res, { authenticated: true, initialized: true })
   if (pathname === "/api/gateway/status")
     return json(res, { gateway_status: "stopped", gateway_start_allowed: true })
+  if (pathname === "/api/sessions") return json(res, [])
+  if (pathname === "/api/gateway/status")
+    return json(res, { gateway_status: "running" })
   if (pathname === "/api/channels/catalog")
     return json(res, {
       channels: [
@@ -127,6 +131,30 @@ createServer(async (req, res) => {
     }
     return json(res, { status: "ok" })
   }
+  // Test hooks for the chat WebSocket: push server frames in, read client
+  // frames out. The chat socket speaks only small JSON text frames.
+  if (pathname === "/__fixture/ws/push" && req.method === "POST") {
+    const { session_id, type, payload } = JSON.parse(
+      (await readBody(req)) || "{}",
+    )
+    let sent = 0
+    for (const client of wsClients) {
+      if (session_id && client.sessionId !== session_id) continue
+      wsSend(client.socket, { type, payload, timestamp: Date.now() })
+      sent += 1
+    }
+    return json(res, { sent })
+  }
+  if (pathname === "/__fixture/ws/received") {
+    const out = wsReceived.splice(0, wsReceived.length)
+    return json(res, out)
+  }
+  if (pathname === "/__fixture/ws/sockets") {
+    return json(
+      res,
+      [...wsClients].map((client) => ({ session: client.sessionId })),
+    )
+  }
   const path =
     pathname === "/" || pathname === "/models"
       ? "index.html"
@@ -151,4 +179,104 @@ createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "text/html" })
     res.end(data)
   }
-}).listen(4178, "127.0.0.1")
+}
+
+const server = createServer(requestListener)
+
+// Minimal WebSocket server for the chat socket: text frames only, which is
+// all the chat protocol uses. Lets the prompts spec push approval.create
+// and question.create frames and read back what the UI sends.
+const wsClients = new Set()
+const wsReceived = []
+
+function wsSend(socket, message) {
+  const data = Buffer.from(JSON.stringify(message))
+  const header = Buffer.alloc(data.length < 126 ? 2 : 4)
+  header[0] = 0x81
+  if (data.length < 126) {
+    header[1] = data.length
+  } else {
+    header[1] = 126
+    header.writeUInt16BE(data.length, 2)
+  }
+  socket.write(Buffer.concat([header, data]))
+}
+
+function wsHandleData(client, chunk) {
+  client.buffer = Buffer.concat([client.buffer, chunk])
+  for (;;) {
+    const buffer = client.buffer
+    if (buffer.length < 2) return
+    const opcode = buffer[0] & 0x0f
+    const masked = (buffer[1] & 0x80) !== 0
+    let length = buffer[1] & 0x7f
+    let offset = 2
+    if (length === 126) {
+      if (buffer.length < 4) return
+      length = buffer.readUInt16BE(2)
+      offset = 4
+    } else if (length === 127) {
+      return client.socket.destroy()
+    }
+    const mask = masked ? 4 : 0
+    if (buffer.length < offset + mask + length) return
+    let payload = buffer.subarray(offset + mask, offset + mask + length)
+    if (masked) {
+      const key = buffer.subarray(offset, offset + 4)
+      payload = Buffer.from(payload.map((byte, i) => byte ^ key[i % 4]))
+    }
+    client.buffer = buffer.subarray(offset + mask + length)
+    if (opcode === 0x8) {
+      wsClients.delete(client)
+      client.socket.destroy()
+      return
+    }
+    if (opcode === 0x9) {
+      const pong = Buffer.from([0x8a, 0x00])
+      client.socket.write(pong)
+      continue
+    }
+    if (opcode !== 0x1) continue
+    try {
+      wsReceived.push({
+        session: client.sessionId,
+        message: JSON.parse(payload.toString("utf8")),
+      })
+    } catch {
+      // Not JSON: nothing the prompts spec sends.
+    }
+  }
+}
+
+server.on("upgrade", (req, socket) => {
+  const url = new URL(req.url ?? "/", "http://fixture")
+  if (url.pathname !== "/web/ws") {
+    socket.destroy()
+    return
+  }
+  const key = req.headers["sec-websocket-key"]
+  if (!key) {
+    socket.destroy()
+    return
+  }
+  const accept = createHash("sha1")
+    .update(key + "258EAFA5-E914-47DA-95CA-CAB86390")
+    .digest("base64")
+  socket.write(
+    "HTTP/1.1 101 Switching Protocols\r\n" +
+      "Upgrade: websocket\r\n" +
+      "Connection: Upgrade\r\n" +
+      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
+  )
+  const client = {
+    socket,
+    sessionId: url.searchParams.get("session_id") ?? "",
+    buffer: Buffer.alloc(0),
+  }
+  wsClients.add(client)
+  socket.on("data", (chunk) => wsHandleData(client, chunk))
+  socket.on("close", () => wsClients.delete(client))
+  socket.on("error", () => wsClients.delete(client))
+})
+
+server.listen(4178, "127.0.0.1")

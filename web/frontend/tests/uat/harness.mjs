@@ -372,6 +372,104 @@ const fakeServer = http.createServer(async (req, res) => {
         ),
       )
     }
+    if (latestUser === "UAT_ASK") {
+      const answered = messages.some(
+        (message) => message.tool_call_id === "call_uat_ask",
+      )
+      if (!answered) {
+        return res.end(
+          JSON.stringify(
+            completion(
+              {
+                role: "assistant",
+                content: "",
+                tool_calls: [
+                  {
+                    id: "call_uat_ask",
+                    type: "function",
+                    function: {
+                      name: "ask_user",
+                      arguments: JSON.stringify({
+                        questions: [
+                          {
+                            header: "Color",
+                            question: "Which color?",
+                            options: [
+                              { label: "Red", description: "Warm" },
+                              {
+                                label: "Blue",
+                                description: "Calm",
+                                recommended: true,
+                              },
+                            ],
+                          },
+                        ],
+                      }),
+                    },
+                  },
+                ],
+              },
+              "chatcmpl-uat-ask",
+            ),
+          ),
+        )
+      }
+      return res.end(
+        JSON.stringify(
+          completion(
+            { role: "assistant", content: "UAT_ASK_COMPLETE" },
+            "chatcmpl-uat-ask-final",
+          ),
+        ),
+      )
+    }
+    for (const [prompt, callId, file, body] of [
+      [
+        "UAT_APPROVE",
+        "call_uat_approve",
+        "uat-approve.txt",
+        "UAT_APPROVE_CONTENT",
+      ],
+      ["UAT_DENY", "call_uat_deny", "uat-deny.txt", "UAT_DENY_CONTENT"],
+    ]) {
+      if (latestUser === prompt) {
+        const done = messages.some((message) => message.tool_call_id === callId)
+        if (!done) {
+          return res.end(
+            JSON.stringify(
+              completion(
+                {
+                  role: "assistant",
+                  content: "",
+                  tool_calls: [
+                    {
+                      id: callId,
+                      type: "function",
+                      function: {
+                        name: "write_file",
+                        arguments: JSON.stringify({
+                          path: file,
+                          content: body,
+                        }),
+                      },
+                    },
+                  ],
+                },
+                `chatcmpl-uat-${callId}`,
+              ),
+            ),
+          )
+        }
+        return res.end(
+          JSON.stringify(
+            completion(
+              { role: "assistant", content: `${prompt}_COMPLETE` },
+              `chatcmpl-uat-${callId}-final`,
+            ),
+          ),
+        )
+      }
+    }
     if (latestUser === "UAT_TURN_2") {
       const sawFirstTurn = JSON.stringify(messages).includes("UAT_TURN_1")
       return res.end(
@@ -460,6 +558,14 @@ await fs.writeFile(
         tts_voice: "uat-voice",
       },
       heartbeat: { enabled: false, interval: 30 },
+      // Every file write asks the owner, so the prompt journeys (questions
+      // and the approval card) run on the same Compa as everything else.
+      tools: {
+        approval: {
+          default: "allow",
+          rules: [{ tool: "write_file", action: "ask" }],
+        },
+      },
     },
     null,
     2,

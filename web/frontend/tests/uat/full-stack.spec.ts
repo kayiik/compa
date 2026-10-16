@@ -228,13 +228,65 @@ test("human-like core operator journey", async ({ page, request }) => {
 
   await send(page, "UAT_TURN_2", "UAT_CONTEXT_OK")
 
-  // 4. Real write_file and read_file execution with disk proof.
-  await send(page, "UAT_TOOL_PROMPT", "UAT_TOOL_COMPLETE")
+  // 4. Real write_file and read_file execution with disk proof. Every file
+  // write asks first, so approve it on the card.
+  const composer = page.getByPlaceholder("Start a new message…")
+  await composer.fill("UAT_TOOL_PROMPT")
+  await page.getByRole("button", { name: "Send message" }).click()
+  await page
+    .locator("section", { hasText: "write_file needs approval" })
+    .getByRole("button", { name: "Approve", exact: true })
+    .click()
+  await expect(
+    page.getByText("UAT_TOOL_COMPLETE", { exact: true }),
+  ).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/Tool calls: write_file/)).toBeVisible()
   await expect(page.getByText(/Tool calls: read_file/)).toBeVisible()
   await expect
     .poll(() => fs.readFile(path.join(workspace, "uat-tool.txt"), "utf8"))
     .toBe("UAT_TOOL_CONTENT")
+
+  // 4b. A question asked with ask_user is answered on its card.
+  await composer.fill("UAT_ASK")
+  await page.getByRole("button", { name: "Send message" }).click()
+  const question = page.locator("section", { hasText: "Which color?" })
+  await question.getByRole("radio", { name: /Blue/ }).click()
+  await question.getByRole("button", { name: "Submit" }).click()
+  await expect(page.getByText("UAT_ASK_COMPLETE", { exact: true })).toBeVisible(
+    { timeout: 30_000 },
+  )
+
+  // 4c. An approval answered on its card runs the tool.
+  await composer.fill("UAT_APPROVE")
+  await page.getByRole("button", { name: "Send message" }).click()
+  await page
+    .locator("section", { hasText: "write_file needs approval" })
+    .getByRole("button", { name: "Approve", exact: true })
+    .click()
+  await expect(
+    page.getByText("UAT_APPROVE_COMPLETE", { exact: true }),
+  ).toBeVisible({ timeout: 30_000 })
+  await expect
+    .poll(() => fs.readFile(path.join(workspace, "uat-approve.txt"), "utf8"))
+    .toBe("UAT_APPROVE_CONTENT")
+
+  // 4d. A denied approval runs nothing.
+  await fs.rm(path.join(workspace, "uat-deny.txt"), { force: true })
+  await composer.fill("UAT_DENY")
+  await page.getByRole("button", { name: "Send message" }).click()
+  await page
+    .locator("section", { hasText: "write_file needs approval" })
+    .getByRole("button", { name: "Deny", exact: true })
+    .click()
+  await expect(
+    page.getByText("UAT_DENY_COMPLETE", { exact: true }),
+  ).toBeVisible({ timeout: 30_000 })
+  await expect(
+    fs.access(path.join(workspace, "uat-deny.txt")).then(
+      () => true,
+      () => false,
+    ),
+  ).resolves.toBe(false)
 
   // 5. New Chat and restoration from History.
   const selectedBeforeNewChat = await page
@@ -259,7 +311,6 @@ test("human-like core operator journey", async ({ page, request }) => {
 
   // 6. Provider failure and recovery.
   await request.post(`${fakeURL}/__uat/fail-chat`)
-  const composer = page.getByPlaceholder("Start a new message…")
   await composer.fill("UAT_FAILURE")
   await page.getByRole("button", { name: "Send message" }).click()
   await expect(
