@@ -58,7 +58,9 @@ test("approval and question cards answer through the socket", async ({
     hasText: "exec needs approval",
   })
   await expect(approvalCard).toBeVisible()
-  await expect(approvalCard.getByText("rm -rf /")).toBeVisible()
+  await expect(
+    approvalCard.getByText("rm -rf /", { exact: true }),
+  ).toBeVisible()
   await approvalCard
     .getByRole("button", { name: "Approve", exact: true })
     .click()
@@ -81,22 +83,30 @@ test("approval and question cards answer through the socket", async ({
   expect(question.sent).toBeGreaterThan(0)
   const questionCard = page.locator("section", { hasText: "Which color?" })
   await expect(questionCard).toBeVisible()
-  await questionCard.getByRole("button", { name: /Blue/ }).click()
+  await questionCard.getByRole("radio", { name: /Blue/ }).click()
   await questionCard.getByRole("button", { name: "Submit" }).click()
 
-  // Both answers reach the server as frames.
+  // Both answers reach the server as frames. The inspection endpoint drains
+  // what it returns, so collect across polls instead of reading twice.
+  const seen: Array<{
+    session: string
+    message: Record<string, unknown>
+  }> = []
   await expect
     .poll(
-      async () =>
-        (await received(request)).filter(
+      async () => {
+        const frames = await received(request)
+        seen.push(...frames)
+        return seen.filter(
           (entry) =>
             (entry.message as { type?: string }).type === "approval.answer" ||
             (entry.message as { type?: string }).type === "question.answer",
-        ).length,
+        ).length
+      },
       { timeout: 15_000 },
     )
     .toBe(2)
-  const frames = await received(request)
+  const frames = seen
   const approvalAnswer = frames.find(
     (entry) => (entry.message as { type?: string }).type === "approval.answer",
   )?.message as { payload?: Record<string, unknown> }

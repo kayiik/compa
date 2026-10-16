@@ -178,9 +178,9 @@ func (al *AgentLoop) askOwnerQuestions(
 	home := config.GetHome()
 	summary := ""
 	if len(questions) > 0 {
-		summary = questions[0].Header + ": " + questions[0].Question
-		if n := utf8.RuneCountInString(summary); n > 200 {
-			summary = string([]rune(summary)[:197]) + "..."
+		summary = "Question: " + questions[0].Header
+		if n := utf8.RuneCountInString(summary); n > 100 {
+			summary = string([]rune(summary)[:97]) + "..."
 		}
 	}
 	answer, outcome, err := al.questions.prompts.wait(ctx, &operatorPrompt{
@@ -202,7 +202,15 @@ func (al *AgentLoop) askOwnerQuestions(
 		})
 		if err == nil {
 			postedID = id
-			journalAdd(home, promptJournalEntry{ID: id, Kind: "question", Channel: target.channel, ChatID: target.chatID, Summary: summary})
+			journalAdd(home, promptJournalEntry{ID: id, Kind: "question", Channel: target.channel, ChatID: target.chatID, TopicID: target.topicID(), Summary: summary})
+			// The card replaces the text message in the chat, but the
+			// enabled webhooks still get their copy: a message with no
+			// channel goes to the webhooks only.
+			notifyCtx, notifyCancel := context.WithTimeout(ctx, 5*time.Second)
+			_ = al.bus.PublishOutbound(notifyCtx, bus.OutboundMessage{
+				Content: questionText(questions), Notify: true,
+			})
+			notifyCancel()
 		}
 		return err
 	})

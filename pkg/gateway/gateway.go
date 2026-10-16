@@ -311,8 +311,22 @@ func Run(debug bool, homePath, configPath string, allowEmptyStartup bool) (runEr
 	runningServices.HealthServer.SetReady(true)
 	publishGatewayEvent(agentLoop, runtimeevents.KindGatewayReady, startedAt, nil)
 	// Prompts that waited when Compa last stopped are gone with their turn;
-	// tell the owner they were cancelled.
-	agent.ReportRestartedPrompts(homePath, msgBus)
+	// tell the owner they were cancelled. Web chats usually have no socket
+	// open yet, so theirs wait for the session to reconnect.
+	agent.ReportRestartedPrompts(homePath, msgBus, func(chatID, text string) {
+		ch, ok := runningServices.ChannelManager.GetChannel("web")
+		if !ok {
+			return
+		}
+		type restartNoticer interface {
+			SetRestartNotices(map[string][]string)
+		}
+		noticer, ok := ch.(restartNoticer)
+		if !ok {
+			return
+		}
+		noticer.SetRestartNotices(map[string][]string{chatID: {text}})
+	})
 	closeListeners = false
 
 	// Setup manual reload channel for /reload endpoint

@@ -179,3 +179,50 @@ func parseApprovalAnswer(raw any) (bool, error) {
 	}
 	return approve, nil
 }
+
+// SetRestartNotices queues texts for chats whose prompts died with the
+// previous run. They are sent as chat messages when the session next
+// connects, or at once when it already has a socket.
+func (c *WebChannel) SetRestartNotices(notices map[string][]string) {
+	c.restartNoticesMu.Lock()
+	if c.restartNotices == nil {
+		c.restartNotices = make(map[string][]string)
+	}
+	for chatID, texts := range notices {
+		c.restartNotices[chatID] = append(c.restartNotices[chatID], texts...)
+	}
+	pending := make(map[string][]string, len(c.restartNotices))
+	for chatID, texts := range c.restartNotices {
+		pending[chatID] = texts
+	}
+	c.restartNoticesMu.Unlock()
+	for chatID, texts := range pending {
+		for _, text := range texts {
+			if err := c.broadcastToSession(chatID, newMessage(TypeMessageCreate, map[string]any{
+				PayloadKeyContent: text,
+			})); err != nil {
+				return
+			}
+			c.restartNoticesMu.Lock()
+			c.restartNotices[chatID] = c.restartNotices[chatID][1:]
+			if len(c.restartNotices[chatID]) == 0 {
+				delete(c.restartNotices, chatID)
+			}
+			c.restartNoticesMu.Unlock()
+		}
+	}
+}
+
+// sendRestartNotices delivers the restart notices queued for the session of
+// pc, if any.
+func (c *WebChannel) sendRestartNotices(pc *webConn) {
+	c.restartNoticesMu.Lock()
+	texts := c.restartNotices["web:"+pc.sessionID]
+	delete(c.restartNotices, "web:"+pc.sessionID)
+	c.restartNoticesMu.Unlock()
+	for _, text := range texts {
+		frame := newMessage(TypeMessageCreate, map[string]any{PayloadKeyContent: text})
+		frame.SessionID = pc.sessionID
+		_ = pc.writeJSON(frame)
+	}
+}

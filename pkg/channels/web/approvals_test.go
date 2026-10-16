@@ -102,3 +102,30 @@ func TestApprovalResentOnConnect(t *testing.T) {
 		t.Fatalf("re-sent create = %+v", create)
 	}
 }
+
+func TestRestartNoticesReplayOnConnect(t *testing.T) {
+	ch := newTestWebChannel(t)
+	if err := ch.Start(context.Background()); err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	defer ch.Stop(context.Background())
+	ch.SetRestartNotices(map[string][]string{"web:sess-9": {"Compa restarted, so this was cancelled: Approval: exec"}})
+
+	clientConn, received, cleanup := newTestWebSocket(t)
+	defer cleanup()
+	pc := &webConn{id: "conn-1", conn: clientConn, sessionID: "sess-9"}
+	ch.addConnForTest(pc)
+	ch.sendRestartNotices(pc)
+	notice := mustReceiveWebMessage(t, received)
+	if notice.Type != TypeMessageCreate || notice.SessionID != "sess-9" ||
+		notice.Payload[PayloadKeyContent] != "Compa restarted, so this was cancelled: Approval: exec" {
+		t.Fatalf("notice = %+v", notice)
+	}
+	// Delivered once: a second open gets nothing.
+	other, otherReceived, otherCleanup := newTestWebSocket(t)
+	defer otherCleanup()
+	otherPC := &webConn{id: "conn-2", conn: other, sessionID: "sess-9"}
+	ch.addConnForTest(otherPC)
+	ch.sendRestartNotices(otherPC)
+	assertNoWebMessage(t, otherReceived)
+}

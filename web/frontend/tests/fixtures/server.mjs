@@ -34,16 +34,26 @@ const requestListener = async (req, res) => {
   const { pathname } = url
   if (pathname === "/__fixture/reset" && req.method === "POST") {
     Object.assign(state, structuredClone(initialState))
+    delete state.gatewayStatus
     await persist()
     return json(res, { status: "ok" })
   }
   if (pathname === "/api/auth/status")
     return json(res, { authenticated: true, initialized: true })
   if (pathname === "/api/gateway/status")
-    return json(res, { gateway_status: "stopped", gateway_start_allowed: true })
+    return json(res, {
+      gateway_status: state.gatewayStatus ?? "stopped",
+      gateway_start_allowed: true,
+    })
+  if (pathname === "/api/gateway/stop" && req.method === "POST") {
+    state.gatewayStatus = "stopped"
+    return json(res, { status: "ok" })
+  }
+  if (pathname === "/api/gateway/start" && req.method === "POST") {
+    state.gatewayStatus = "running"
+    return json(res, { status: "ok" })
+  }
   if (pathname === "/api/sessions") return json(res, [])
-  if (pathname === "/api/gateway/status")
-    return json(res, { gateway_status: "running" })
   if (pathname === "/api/channels/catalog")
     return json(res, {
       channels: [

@@ -284,9 +284,17 @@ test("extension daemon providers through Models and Chat", async ({
 
   // A tool call the daemon's model makes runs: the provider's stream
   // carries it (its plain answer does not), and Compa streams every chat
-  // call to the daemon.
+  // call to the daemon. Every file write asks first, so approve it.
   await composer.fill("UAT_DAEMON_TOOL: write the file")
   await page.getByRole("button", { name: "Send message" }).click()
+  const daemonApproval = page.locator("section", {
+    hasText: "write_file needs approval",
+  })
+  if (await daemonApproval.isVisible({ timeout: 15_000 }).catch(() => false)) {
+    await daemonApproval
+      .getByRole("button", { name: "Approve", exact: true })
+      .click()
+  }
   await expect(
     page.getByText("UAT_DAEMON_DONE", { exact: true }).last(),
   ).toBeVisible({ timeout: 60_000 })

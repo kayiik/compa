@@ -5,21 +5,27 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/kayiik/compa/pkg/bus"
 	"github.com/kayiik/compa/pkg/fileutil"
 )
 
 // promptJournalEntry is one operator prompt that was waiting when its process
-// ended. Only its ID, kind, chat and summary are kept: no arguments, answers
-// or secrets.
+// ended. Only its ID, kind, chat and a short label are kept: no arguments,
+// answers or secrets.
 type promptJournalEntry struct {
 	ID      string `json:"id"`
 	Kind    string `json:"kind"` // "approval" or "question"
 	Channel string `json:"channel"`
 	ChatID  string `json:"chat_id"`
+	TopicID string `json:"topic_id,omitempty"`
 	Summary string `json:"summary"`
 }
+
+// journalMu serializes the journal's read-modify-write: prompts are asked
+// from several turns at once.
+var journalMu sync.Mutex
 
 // journalPath is where the waiting prompts are recorded.
 func journalPath(home string) string {
@@ -46,11 +52,15 @@ func writeJournal(home string, entries []promptJournalEntry) {
 	if err != nil {
 		return
 	}
-	_ = fileutil.WriteFileAtomic(journalPath(home), data, 0o644)
+	// Owner-only: a summary names the tool or question, and must not be
+	// readable by other users of the machine.
+	_ = fileutil.WriteFileAtomic(journalPath(home), data, 0o600)
 }
 
 // journalAdd records a waiting prompt.
 func journalAdd(home string, entry promptJournalEntry) {
+	journalMu.Lock()
+	defer journalMu.Unlock()
 	entries := readJournal(home)
 	for i, e := range entries {
 		if e.ID == entry.ID {
@@ -64,6 +74,8 @@ func journalAdd(home string, entry promptJournalEntry) {
 
 // journalRemove forgets a resolved prompt.
 func journalRemove(home, id string) {
+	journalMu.Lock()
+	defer journalMu.Unlock()
 	entries := readJournal(home)
 	kept := entries[:0:0]
 	for _, e := range entries {
@@ -76,15 +88,27 @@ func journalRemove(home, id string) {
 	}
 }
 
+// takeJournal reads the waiting prompts and forgets them, so each is reported
+// once.
+func takeJournal(home string) []promptJournalEntry {
+	journalMu.Lock()
+	defer journalMu.Unlock()
+	entries := readJournal(home)
+	writeJournal(home, nil)
+	return entries
+}
+
 // RestartedPromptNotice is what the owner is told for a prompt that waited
 // when Compa last stopped.
 const RestartedPromptNotice = "Compa restarted, so this was cancelled: "
 
 // ReportRestartedPrompts posts one notice per prompt the previous run left
-// waiting, then forgets them. Call it once the channels run.
-func ReportRestartedPrompts(home string, msgBus *bus.MessageBus) {
-	entries := readJournal(home)
-	if len(entries) == 0 || msgBus == nil {
+// waiting. Call it once the channels run. Prompts of the web chat are handed
+// to prime instead: with no socket open at startup, a bus message would be
+// lost, so the web channel replays them when the session reconnects.
+func ReportRestartedPrompts(home string, msgBus *bus.MessageBus, prime func(chatID, text string)) {
+	entries := takeJournal(home)
+	if msgBus == nil {
 		return
 	}
 	for _, e := range entries {
@@ -92,7 +116,11 @@ func ReportRestartedPrompts(home string, msgBus *bus.MessageBus) {
 			continue
 		}
 		outCtx := bus.NewOutboundContext(e.Channel, e.ChatID, "")
+		outCtx.TopicID = e.TopicID
+		if e.Channel == "web" && prime != nil {
+			prime(e.ChatID, RestartedPromptNotice+e.Summary)
+			continue
+		}
 		_ = msgBus.PublishOutbound(context.Background(), bus.OutboundMessage{Context: outCtx, Content: RestartedPromptNotice + e.Summary})
 	}
-	writeJournal(home, nil)
 }

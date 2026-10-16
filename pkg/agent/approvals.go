@@ -119,7 +119,7 @@ func (al *AgentLoop) askOwnerApproval(
 	if presenter == nil {
 		outcome, err := al.askOwner(ctx, inbound, func(id string) string {
 			return ownerApprovalText(toolName, args, job, id)
-		})
+		}, "Approval: "+toolName)
 		return mapApprovalOutcome(outcome, err)
 	}
 	resume := cron.PauseJobTimeout(ctx)
@@ -141,7 +141,15 @@ func (al *AgentLoop) askOwnerApproval(
 			return err
 		}
 		postedID = id
-		journalAdd(home, promptJournalEntry{ID: id, Kind: "approval", Channel: target.channel, ChatID: target.chatID, Summary: toolName + ": " + summary})
+		journalAdd(home, promptJournalEntry{ID: id, Kind: "approval", Channel: target.channel, ChatID: target.chatID, TopicID: target.topicID(), Summary: "Approval: " + toolName})
+		// The card replaces the text request in the chat, but the enabled
+		// webhooks still get their copy: a message with no channel goes to
+		// the webhooks only.
+		notifyCtx, notifyCancel := context.WithTimeout(ctx, 5*time.Second)
+		_ = al.bus.PublishOutbound(notifyCtx, bus.OutboundMessage{
+			Content: ownerApprovalText(toolName, args, job, id), Notify: true,
+		})
+		notifyCancel()
 		return nil
 	})
 	approved, reason = mapApprovalOutcome(outcome, err)
@@ -182,8 +190,9 @@ func mapApprovalOutcome(outcome approvalOutcome, err error) (bool, string) {
 }
 
 // approvalCardContent is what the approval card shows: a one-line summary and
-// the call's arguments as JSON, shortened to 2 KB at a rune boundary. The
-// text form shows the same call in full, so the card shows the same.
+// the call's arguments as JSON. The card shows the whole call the text form
+// would show: both stop at approvalQuoteMaxRunes, and longer calls are
+// refused before asking, so no approved call hides its tail.
 func approvalCardContent(toolName string, args map[string]any) (summary, arguments string) {
 	quote := approvalQuote(toolName, args)
 	summary = quote
@@ -191,8 +200,8 @@ func approvalCardContent(toolName string, args map[string]any) (summary, argumen
 		summary = string([]rune(summary)[:277]) + "..."
 	}
 	arguments = compactJSON(args)
-	if n := utf8.RuneCountInString(arguments); n > 2048 {
-		arguments = string([]rune(arguments)[:2045]) + "..."
+	if n := utf8.RuneCountInString(arguments); n > approvalQuoteMaxRunes {
+		arguments = string([]rune(arguments)[:approvalQuoteMaxRunes-3]) + "..."
 	}
 	return summary, arguments
 }
@@ -311,6 +320,7 @@ func (al *AgentLoop) askOwner(
 	ctx context.Context,
 	inbound *bus.InboundContext,
 	text func(id string) string,
+	summary string,
 ) (approvalOutcome, error) {
 	if al.approvals == nil {
 		return approvalUnavailable, errNoApprovalChat
@@ -324,16 +334,11 @@ func (al *AgentLoop) askOwner(
 	var postedID string
 	home := config.GetHome()
 	outcome, waitErr := al.approvals.ask(ctx, func(id string) error {
-		text := text(id)
-		if err := al.postApprovalRequest(ctx, target, text); err != nil {
+		if err := al.postApprovalRequest(ctx, target, text(id)); err != nil {
 			return err
 		}
 		postedID = id
-		summary := text
-		if i := strings.Index(summary, "\n"); i >= 0 {
-			summary = summary[:i]
-		}
-		journalAdd(home, promptJournalEntry{ID: id, Kind: "approval", Channel: target.channel, ChatID: target.chatID, Summary: summary})
+		journalAdd(home, promptJournalEntry{ID: id, Kind: "approval", Channel: target.channel, ChatID: target.chatID, TopicID: target.topicID(), Summary: summary})
 		return nil
 	})
 	if postedID != "" {

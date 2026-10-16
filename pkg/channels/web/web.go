@@ -121,6 +121,10 @@ type WebChannel struct {
 	// approval id), resent to a socket that joins.
 	approvalsMu sync.Mutex
 	approvals   map[string]map[string]webApproval
+	// restartNotices are texts for chats whose prompts died with the previous
+	// run (chatID -> texts), sent when the session next connects.
+	restartNoticesMu sync.Mutex
+	restartNotices   map[string][]string
 	// allowSenderFn lets tests refuse a sender. nil → IsAllowedSender, which
 	// admits everyone holding the token: the web chat's owner.
 	allowSenderFn func(bus.SenderInfo) bool
@@ -1147,6 +1151,7 @@ func (c *WebChannel) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 
 	c.resendQuestions(pc)
 	c.resendApprovals(pc)
+	c.sendRestartNotices(pc)
 	go c.readLoop(pc)
 }
 

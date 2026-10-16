@@ -323,7 +323,10 @@ export function ChatPage() {
       }
       syncScrollState(scrollRef.current)
     }
-  }, [messages, isTyping, isAtBottom])
+    // Cards change neither messages nor isTyping: follow questions and
+    // approvals too, so a card that appears below the viewport scrolls into
+    // view unless the owner scrolled up.
+  }, [messages, isTyping, isAtBottom, questions, approvals])
 
   const [voiceMode, setVoiceMode] = useState<"cascade" | "live">("cascade")
   const [voice, setVoice] = useState<VoiceCapabilities>(NO_VOICE)
