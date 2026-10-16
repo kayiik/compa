@@ -15,6 +15,7 @@ import (
 	"github.com/kayiik/compa/pkg/bus"
 	"github.com/kayiik/compa/pkg/channels"
 	"github.com/kayiik/compa/pkg/commands"
+	"github.com/kayiik/compa/pkg/config"
 	"github.com/kayiik/compa/pkg/constants"
 	"github.com/kayiik/compa/pkg/cron"
 	"github.com/kayiik/compa/pkg/logger"
@@ -125,6 +126,7 @@ func (al *AgentLoop) askOwnerApproval(
 	defer resume()
 	summary, arguments := approvalCardContent(toolName, args)
 	var postedID string
+	home := config.GetHome()
 	outcome, err := al.approvals.ask(ctx, func(id string) error {
 		prompt := bus.ApprovalPrompt{
 			ID: id, Tool: toolName, Summary: summary, Arguments: arguments,
@@ -139,6 +141,7 @@ func (al *AgentLoop) askOwnerApproval(
 			return err
 		}
 		postedID = id
+		journalAdd(home, promptJournalEntry{ID: id, Kind: "approval", Channel: target.channel, ChatID: target.chatID, Summary: toolName + ": " + summary})
 		return nil
 	})
 	approved, reason = mapApprovalOutcome(outcome, err)
@@ -152,6 +155,7 @@ func (al *AgentLoop) askOwnerApproval(
 		resolved = bus.ApprovalExpired
 	}
 	if postedID != "" {
+		journalRemove(home, postedID)
 		resolveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		presenter.ApprovalResolved(resolveCtx, target.chatID, postedID, resolved)
 		cancel()
@@ -317,9 +321,25 @@ func (al *AgentLoop) askOwner(
 	}
 	resume := cron.PauseJobTimeout(ctx)
 	defer resume()
-	return al.approvals.ask(ctx, func(id string) error {
-		return al.postApprovalRequest(ctx, target, text(id))
+	var postedID string
+	home := config.GetHome()
+	outcome, waitErr := al.approvals.ask(ctx, func(id string) error {
+		text := text(id)
+		if err := al.postApprovalRequest(ctx, target, text); err != nil {
+			return err
+		}
+		postedID = id
+		summary := text
+		if i := strings.Index(summary, "\n"); i >= 0 {
+			summary = summary[:i]
+		}
+		journalAdd(home, promptJournalEntry{ID: id, Kind: "approval", Channel: target.channel, ChatID: target.chatID, Summary: summary})
+		return nil
 	})
+	if postedID != "" {
+		journalRemove(home, postedID)
+	}
+	return outcome, waitErr
 }
 
 // approvalChat is the chat a request is posted in.

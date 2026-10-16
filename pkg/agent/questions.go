@@ -14,6 +14,7 @@ import (
 	"github.com/kayiik/compa/pkg/bus"
 	"github.com/kayiik/compa/pkg/channels"
 	"github.com/kayiik/compa/pkg/commands"
+	"github.com/kayiik/compa/pkg/config"
 	"github.com/kayiik/compa/pkg/cron"
 	runtimeevents "github.com/kayiik/compa/pkg/events"
 	"github.com/kayiik/compa/pkg/logger"
@@ -174,13 +175,26 @@ func (al *AgentLoop) askOwnerQuestions(
 	presenter := al.questionPresenter(target.channel)
 	timeout := al.questions.timeout
 	var postedID string
+	home := config.GetHome()
+	summary := ""
+	if len(questions) > 0 {
+		summary = questions[0].Header + ": " + questions[0].Question
+		if n := utf8.RuneCountInString(summary); n > 200 {
+			summary = string([]rune(summary)[:197]) + "..."
+		}
+	}
 	answer, outcome, err := al.questions.prompts.wait(ctx, &operatorPrompt{
 		kind:      promptQuestion,
 		chat:      chatKey(target.channel, target.chatID, target.topicID()),
 		questions: questions,
 	}, timeout, func(id string) error {
 		if presenter == nil {
-			return al.postApprovalRequest(ctx, target, questionText(questions))
+			if err := al.postApprovalRequest(ctx, target, questionText(questions)); err != nil {
+				return err
+			}
+			postedID = id
+			journalAdd(home, promptJournalEntry{ID: id, Kind: "question", Channel: target.channel, ChatID: target.chatID, Summary: summary})
+			return nil
 		}
 		prompt := bus.QuestionPrompt{ID: id, Questions: cloneQuestions(questions), ExpiresAt: time.Now().Add(timeout)}
 		err := presenter.ShowQuestion(ctx, target.chatID, prompt, func(answers []bus.QuestionAnswer, cancel bool) error {
@@ -188,6 +202,7 @@ func (al *AgentLoop) askOwnerQuestions(
 		})
 		if err == nil {
 			postedID = id
+			journalAdd(home, promptJournalEntry{ID: id, Kind: "question", Channel: target.channel, ChatID: target.chatID, Summary: summary})
 		}
 		return err
 	})
@@ -209,6 +224,9 @@ func (al *AgentLoop) askOwnerQuestions(
 		result = questionResult{outcome: questionUnavailable, reason: questionNotPostedReason}
 	}
 	if postedID != "" {
+		journalRemove(home, postedID)
+	}
+	if postedID != "" && presenter != nil {
 		// The turn's context may have ended: the chat is told anyway.
 		resolveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		presenter.QuestionResolved(resolveCtx, target.chatID, postedID, result.outcome)

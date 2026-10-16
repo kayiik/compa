@@ -87,6 +87,7 @@ You send:
 | `message.send` | `id`: your id for the message. `payload.content`: the text. `payload.media`: images as `data:image/...;base64,` URLs: JPEG, PNG, GIF, WebP or BMP, 20 MiB each at most. `payload.selection`: the model for this message, `instance-id/model-id` or a route's name. `payload.module`: a module to use. `session_id`: a session other than the socket's. |
 | `question.answer` | `id`: your id for the frame. `payload.question_id`: the question. `payload.answers`: one `{"selected": [labels], "text": "..."}` per question, in order; each chooses option labels (one, unless the question is `multiple`), says something in `text`, or both. |
 | `question.cancel` | `id` and `payload.question_id`: cancels the question. |
+| `approval.answer` | `id`: your id for the frame. `payload.approval_id`: the approval. `payload.approve`: true to approve, false to deny. |
 | `ping` | `id`, which the `pong` repeats. |
 
 You get, with the `session_id` they belong to (except `error` and `pong`):
@@ -100,8 +101,10 @@ You get, with the `session_id` they belong to (except `error` and `pong`):
 | `typing.start`, `typing.stop` | Nothing. Typing can stop before the turn ends. |
 | `question.create` | `question_id`, `expires_at` (Unix milliseconds) and `questions`: each with `header`, `question`, `multiple` (when several options may be chosen) and `options`, each with `label`, `description` and `recommended` (on at most one). |
 | `question.resolved` | `question_id` and `outcome`: `answered`, `cancelled`, `expired` or `ended` (the turn ended first). |
+| `approval.create` | `approval_id`, `tool`, `summary`, `arguments` (the call's redacted arguments as JSON, shortened to 2 KB) and `expires_at` (Unix milliseconds). |
+| `approval.resolved` | `approval_id` and `outcome`: `answered`, `denied`, `expired` or `ended` (the turn ended first). |
 | `turn.end` | `request_id`, `request_ids`, `status` (`completed`, `error` or `aborted`) and, for an error, `error`. |
-| `error` | `code`, `message`, and `request_id` when it's about a `message.send`. `invalid_media` and `empty_content` refuse that message; `invalid_message` and `unknown_type` refuse a frame that isn't one. `invalid_answer`, `question_not_waiting` and `forbidden` refuse a `question.answer` or `question.cancel`, with its `id` as `request_id`: `invalid_answer` when the answers don't fit the questions (an own-words `text` is at most 2000 characters), `question_not_waiting` when the question was answered, cancelled or expired. The web chat's token holder is its owner, so `forbidden` appears only if a sender check refuses the answer. |
+| `error` | `code`, `message`, and `request_id` when it's about a `message.send`. `invalid_media` and `empty_content` refuse that message; `invalid_message` and `unknown_type` refuse a frame that isn't one. `invalid_answer`, `question_not_waiting` and `forbidden` refuse a `question.answer` or `question.cancel`, with its `id` as `request_id`: `invalid_answer` when the answers don't fit the questions (an own-words `text` is at most 2000 characters), `question_not_waiting` when the question was answered, cancelled or expired. `invalid_answer`, `approval_not_waiting` and `forbidden` refuse an `approval.answer` the same way, when `approve` isn't true or false or the approval no longer waits. The web chat's token holder is its owner, so `forbidden` appears only if a sender check refuses the answer. |
 | `pong` | The `id` of your `ping`. |
 
 A turn is Compa answering: `turn.start` comes before its reply and `turn.end`
@@ -121,7 +124,13 @@ question stops waiting, however it ended: drop it then. A socket that opens the
 session while a question waits gets its `question.create` again, with the same
 `question_id`, never after that question's `question.resolved`. A
 `message.send` also answers it, as text: option numbers or
-words, as in a chat app. These frames are additions to the protocol, so the
+words, as in a chat app. An approval works the same way: while its turn
+waits, the session gets an `approval.create` instead of the "Reply /approve"
+text message (text channels keep that message); send `approval.answer` with
+`approve` true or false, or type `/approve <id>` or `/deny <id>`, which still
+work everywhere. Every socket gets `approval.resolved` when it stops waiting,
+however it ended, and a socket joining late gets its `approval.create` again.
+These frames are additions to the protocol, so the
 gateway protocol version doesn't change.
 
 ### Files

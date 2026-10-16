@@ -310,6 +310,9 @@ func Run(debug bool, homePath, configPath string, allowEmptyStartup bool) (runEr
 	runningServices.HealthServer.SetConfigDigest(config.NewRestartSignature(cfg).Digest())
 	runningServices.HealthServer.SetReady(true)
 	publishGatewayEvent(agentLoop, runtimeevents.KindGatewayReady, startedAt, nil)
+	// Prompts that waited when Compa last stopped are gone with their turn;
+	// tell the owner they were cancelled.
+	agent.ReportRestartedPrompts(homePath, msgBus)
 	closeListeners = false
 
 	// Setup manual reload channel for /reload endpoint
