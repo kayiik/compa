@@ -381,13 +381,18 @@ func isMachineEndpoint(method, p string) bool {
 		// A dial-out compute connects back for the live view of a Compita's
 		// browser, with its credential, for a session Compa asked for.
 		parts := strings.Split(p, "/")
-		return len(parts) == 5 && parts[1] == "api" && parts[2] == "compute" && parts[3] == "live" && parts[4] != ""
+		if len(parts) == 5 && parts[1] == "api" && parts[2] == "compute" && parts[3] == "live" && parts[4] != "" {
+			return true
+		}
+		// A trigger bearer token, rather than a dashboard cookie, authorizes
+		// polling an automation turn.
+		return len(parts) == 5 && parts[1] == "api" && parts[2] == "agent" && parts[3] == "turns" && parts[4] != ""
 	}
 	if method != http.MethodPost {
 		return false
 	}
 	switch p {
-	case "/api/compute/enroll", "/api/compute/poll", "/api/compute/result", "/api/compute/events", "/api/compute/peer", "/api/compute/approval":
+	case "/api/compute/enroll", "/api/compute/poll", "/api/compute/result", "/api/compute/events", "/api/compute/peer", "/api/compute/approval", "/api/agent/turns":
 		return true
 	}
 	parts := strings.Split(p, "/")

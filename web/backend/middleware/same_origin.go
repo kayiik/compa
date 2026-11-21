@@ -32,6 +32,12 @@ func SameOriginGuard(next http.Handler) http.Handler {
 
 func originChecked(r *http.Request) bool {
 	p := canonicalAuthPath(r.URL.Path)
+	// Machine endpoints authenticate a non-browser credential in their own
+	// handler. A webhook or automation tool may legitimately carry an Origin
+	// header that is unrelated to this dashboard.
+	if isMachineEndpoint(r.Method, p) {
+		return false
+	}
 	if p == "/web/ws" {
 		return true
 	}

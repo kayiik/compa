@@ -53,6 +53,9 @@ func TestLauncherDashboardAuth_AllowsPublicPaths(t *testing.T) {
 		{http.MethodPost, "/api/auth/logout", http.StatusTeapot},
 		{http.MethodGet, "/api/auth/logout", http.StatusUnauthorized},
 		{http.MethodGet, "/api/config", http.StatusUnauthorized},
+		{http.MethodGet, "/api/agent/automation/tokens", http.StatusUnauthorized},
+		{http.MethodPost, "/api/agent/turns", http.StatusTeapot},
+		{http.MethodGet, "/api/agent/turns/turn_123", http.StatusTeapot},
 		{http.MethodGet, "/web/ws", http.StatusUnauthorized},
 	} {
 		rec := httptest.NewRecorder()
