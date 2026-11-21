@@ -1,7 +1,7 @@
 .PHONY: all build kernel shell product compita-images build-linux-arm build-linux-arm64 \
 	build-android-arm64 build-shell-android-arm64 build-android-bundle build-pi-zero \
 	build-all install uninstall uninstall-all clean vet test fmt fmt-check lint lint-docs fix deps \
-	update-deps check run build-macos-app help
+	update-deps vuln check run build-macos-app help
 
 # Build variables
 # THE TWO SHIPPABLE PRODUCTS. compa is the FULL thing (the shell the user
@@ -61,6 +61,7 @@ endif
 
 # Golangci-lint
 GOLANGCI_LINT?=golangci-lint
+GOVULNCHECK?=govulncheck
 
 # Installation
 INSTALL_PREFIX?=$(HOME)/.local
@@ -379,8 +380,12 @@ update-deps:
 	@$(GO) get -u ./...
 	@$(GO) mod tidy
 
-## check: Run deps, go mod tidy -diff, fmt-check, vet, lint, lint-docs and test; changes nothing
-check: deps fmt-check vet lint lint-docs test
+## vuln: Check reachable Go vulnerabilities with govulncheck
+vuln:
+	@$(GOVULNCHECK) ./...
+
+## check: Run deps, go mod tidy -diff, fmt-check, vet, lint, lint-docs, vuln and test; changes nothing
+check: deps fmt-check vet lint lint-docs vuln test
 	@$(GO) mod tidy -diff
 
 ## run: Build and run compa-kernel; pass arguments with ARGS="..."
