@@ -154,6 +154,31 @@ Other settings apply the next time the gateway starts or reloads;
   copy. That removes settings, keys, the password, chat history, the workspace
   and its files, skills, modules and logs. The next start is a first run.
 
+## Voice calls
+
+- **No Call button:** choose a call provider and Live model ID on **Voice** →
+  **Calls** and save. Calls use a separate target from dictation/spoken replies.
+- **Microphone denied or missing:** use localhost or HTTPS, allow the site's
+  microphone permission, and check the selected input device. A failed start
+  leaves an explanation in Chat. Start a new call after fixing permission.
+- **Provider authentication/quota failure:** check the provider's credential in
+  **Models**, model availability and quota. **Test connection** uses the saved
+  call settings and reports a safe failure code. The gateway does not retry in
+  a loop; Gemini quota errors fail fast.
+- **Audio fails or echoes:** check the output device and try headphones.
+  Capture requests browser echo cancellation, but speaker/microphone behavior
+  depends on the device and environment. A connection test does not measure
+  echo or the complete spoken interaction.
+- **A call is already running:** end the call in the other tab/device. Calls
+  do not reconnect automatically or replay earlier delegated actions.
+- **Work continues after End call:** that is intentional. Use **Stop task** and
+  its confirmation to cancel the task. Ending a fallback or switching voice
+  modes keeps independent work running.
+- **Muted fallback:** automatic fallback never reopens a muted microphone.
+  Press **Unmute and start hands-free** explicitly when ready.
+- **Transcript not saved:** the current page still holds its captions. Check
+  workspace/session storage permissions. Calls store captions, not audio.
+
 ## Privacy and security
 
 ### What leaves your computer
@@ -167,6 +192,11 @@ Compa runs on your computer, but it isn't offline:
   terms.
 - Voice recordings go to the provider of your speech-to-text model; replies to
   be spoken go to the provider of your text-to-speech model.
+- Live call audio, selected recent text history and verified backend updates go
+  to the selected realtime provider. Known secrets are redacted from backend
+  appends. Calls keep captions locally, without adding their call record to the
+  reasoner's history or storing audio. GPT-Live starts with `store:false`;
+  Gemini session resumption/storage is not enabled by Compa.
 - Tools reach the internet when the agent uses them. Web search goes to the
   model's provider when it has its own search, and otherwise to the service set
   on **Tools** → **Web Search**; with no search API key set, that is Sogou.

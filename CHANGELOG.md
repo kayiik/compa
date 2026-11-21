@@ -7,15 +7,60 @@ Notable changes to Compa, newest first. Versions follow
 
 ### Added
 
+- Isolated runs can use launcher `-port 0` and `gateway.port: 0`; the dashboard
+  prints its bound address and the gateway records its actual port in the PID
+  file, without rewriting the saved config.
+- Voice calls with Gemini Live and GPT-Live, using Compa's existing chat agent
+  for delegated work. The chat panel shows captions and task state, with mute,
+  confirmed Stop task and independent End call controls. Voice settings selects
+  the call target and limits, tests the connection and configures hands-free
+  fallback. Calls save a collapsible text record, separate from agent history;
+  deleting the chat removes it. Provider keys remain server-side.
+
+- Hands-free sentence playback while replies stream, a persistent microphone
+  with adaptive barge-in, explicit task cancellation on End, and an optional
+  speech-to-text language (`voice.stt_language`).
+- Web voice messages: record, review, send or cancel; play the original audio
+  with its transcript, including after reopening the session. Failed or silent
+  transcription keeps the recording without starting an agent turn. Deleting
+  the session deletes its recordings.
+- Optional Ogg Opus voice-note replies on WhatsApp, using the configured
+  text-to-speech target (`voice.reply_to_voice_notes`). Other formats or a
+  synthesis/upload failure fall back to text.
 - Approval requests show as a card in the web chat, with Approve and Deny,
   instead of a message to answer with `/approve` or `/deny`. Other chats keep
   the message, which still works everywhere.
+- Releases publish version-matched Compita and browser images for Linux amd64
+  and arm64. A compute downloads a missing image before starting an isolated
+  turn and shows pull progress or failure in the Compita's panel. Source builds
+  keep using the images made by `make compita-images`.
 
 ### Changed
 
+- Browser recording uses shared AudioWorklet capture and PCM utilities instead
+  of ScriptProcessorNode. Voice mode names are `push_to_talk` and `hands_free`;
+  older `cascade` and `live` names remain accepted when loading settings.
+- `/stop` cancels voice transcription/intake as well as a model turn, while
+  preserving messages sent afterwards. Hands-free has no 90-second reply limit.
+- Dictation fills the message box for editing instead of immediately sending.
+  Browser spoken replies default on with text-to-speech (`voice.speak_replies`),
+  and stop when recording starts or the owner presses Stop.
 - Built on llmgw-core 0.0.3: Google Gemini models return structured output
   when a request asks for it, and Edge text-to-speech no longer asks for a
   base URL.
+- Compita images default to a non-root user; Unix container turns still use the
+  directory owner's UID/GID for private bind-mounted homes.
+
+### Removed
+
+- The unused Discord-era voice orchestrator, audio-chunk/control bus APIs,
+  voice-capability startup logging and pion RTP/WebRTC dependencies. Current
+  web, WhatsApp and Slack transcription paths remain in the agent.
+
+### Fixed
+
+- Gateway readiness waits until its reload and shutdown controls are installed,
+  so a ready gateway can be stopped immediately through its authenticated API.
 
 ## 0.0.3 - 2026-10-13
 

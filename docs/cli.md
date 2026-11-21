@@ -18,7 +18,7 @@ compa [options] [config.json]
 
 | Option | What it does |
 |---|---|
-| `-port <port>` | Port to listen on (default 18800). |
+| `-port <port>` | Port to listen on (default 18800); 0 selects an available port and prints the bound address. |
 | `-host <host>` | Host to listen on; overrides `-public`. |
 | `-allowed-hosts <names>` | Names and addresses, separated by commas, the web UI also answers to, for this run. |
 | `-public` | Listen on all interfaces instead of localhost only. Read [LAN access](install.md#lan-access) first. |
@@ -200,6 +200,9 @@ compa-kernel model sync work --json
 `compa-kernel gateway` runs chat, tools, channels and scheduled jobs in the
 foreground. Compa starts it for you, so run it yourself only when Compa isn't
 running. Programs talk to it as [Gateway interface](gateway.md) describes.
+Create and revoke public main-agent automation tokens in the dashboard, not by
+passing them to this command; the launcher exposes that API as
+[Automation triggers](use.md#automation-triggers).
 
 | Flag | What it does |
 |---|---|
@@ -225,12 +228,16 @@ Scheduled jobs run while the gateway runs.
 |---|---|
 | `skills list` | List installed skills. |
 | `skills list-builtin` | List the skills that come with Compa. |
-| `skills install-builtin` | Copy the skills that come with Compa into the workspace; a skill already there is kept. |
+| `skills install-builtin` | Copy the skills that come with Compa into the workspace, including optional hardware guidance; a skill already there is kept. |
 | `skills search [query]` | Search available skills. |
 | `skills install <owner/repo/path>` | Install a skill from GitHub. |
 | `skills install --registry <name> <slug>` | Install a skill from a registry, such as `clawhub`. |
 | `skills show <name>` | Show skill details. |
 | `skills remove <name>` | Remove installed skill. |
+
+New workspaces leave the optional `hardware` skill out. Install it with this
+command or **Skill hub** → **Install locally**; doing so only copies guidance,
+and does not enable the I2C, SPI, serial, or Devices capabilities.
 
 ### evolution
 

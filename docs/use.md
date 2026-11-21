@@ -80,6 +80,55 @@ match (regular expressions on the full path). Commands start in the workspace
 and run as your user account: the restriction is a guard, not a sandbox.
 **Config** → **Run Commands** controls commands.
 
+### Automation triggers
+
+An external service can start a turn with your main agent without sharing the
+dashboard password or gateway control token. In **Config** → **Access & startup**
+→ **Automation triggers**, create a named token and save it immediately: Compa
+shows the raw value once, stores only its hash, and cannot recover it later.
+Revoke a token there when a service no longer needs access.
+
+Send a trigger to the launcher, not directly to the gateway:
+
+```sh
+curl -X POST http://localhost:18800/api/agent/turns \
+  -H "Authorization: Bearer $COMPA_AUTOMATION_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "session": "nightly-report",
+    "message": "Summarize yesterday's sales and flag anomalies.",
+    "wait_seconds": 30
+  }'
+```
+
+`session` is your opaque, stable name for the conversation within that trigger
+token. Compa keeps each token in its own automation-only namespace, so tokens
+and browser chats cannot share conversation state by choosing the same name.
+`message` is required. `wait_seconds` is optional, from 0 to 300: omit it or
+use 0 to receive `202` and a queued turn ID right away; a positive value waits
+until the turn ends, needs approval/input, or that many seconds pass.
+
+A completed wait answers `200` with `turn_id`, `status` and `reply`. A queued
+or timed-out wait answers `202` with `turn_id` and its current `status`. Poll
+the same token when needed:
+
+```sh
+curl http://localhost:18800/api/agent/turns/<turn_id> \
+  -H "Authorization: Bearer $COMPA_AUTOMATION_TOKEN"
+```
+
+Only the token that started a turn can poll it. States include `queued`,
+`running`, `waiting_approval`, `waiting_input`, `completed`, `failed` and
+`aborted`. A waiting response says that it is waiting in your normal owner
+chat. Automation never approves a tool call itself, cannot run slash commands,
+and does not replace the chat where Compa asks you for approvals or questions.
+Automation-originated messages stay in the selected session history with their
+token name shown as the source.
+
+Treat a trigger token like a password: keep it out of source control, URLs and
+logs. When exposing the launcher beyond localhost, use the same HTTPS and
+network-access precautions as [LAN access](install.md#lan-access).
+
 The `message` tool sends to any chat on a connected channel, not only the one
 the agent is answering: for example, a WhatsApp contact, from your account. To
 keep it to the current chat, set **Send To** on its card on the **Tools** page
@@ -122,12 +171,12 @@ write outside your computer, and before it installs a skill. The first
 matching rule decides; a call no rule matches gets `default`. A rule matches
 when all the fields it sets match:
 
-| Field | Matches |
-|---|---|
-| `tool` | The tool's name, such as `exec` or `install_skill`. |
-| `source` | `builtin`, `mcp:<server>` or `module:<id>`. |
-| `origin` | Any of `web` (browser chat), `cli` (`compa-kernel agent`), `chat` (chat apps) and `cron` (scheduled jobs and the heartbeat). |
-| `hints` | MCP tool annotations (`read_only`, `destructive`, `idempotent`, `open_world`) and module effects (`cost_unknown`, `network`, `external_writes`). |
+| Field    | Matches                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tool`   | The tool's name, such as `exec` or `install_skill`.                                                                                              |
+| `source` | `builtin`, `mcp:<server>` or `module:<id>`.                                                                                                      |
+| `origin` | Any of `web` (browser chat), `cli` (`compa-kernel agent`), `chat` (chat apps) and `cron` (scheduled jobs and the heartbeat).                     |
+| `hints`  | MCP tool annotations (`read_only`, `destructive`, `idempotent`, `open_world`) and module effects (`cost_unknown`, `network`, `external_writes`). |
 
 `tool` and `source` take `*` and `?` wildcards. Annotations count only from a
 `trusted` server; other servers' tools count as `destructive` and
@@ -173,8 +222,9 @@ The questions go where an approval would: the chat of your message, or for a
 scheduled job the chat you last wrote to Compa from (with none, the agent is
 told it can't ask). Only you, the owner, can answer. One question waits per
 chat at a time (per thread, on Slack); the agent is told to wait if it asks
-another there. In the web chat, the questions need the chat open: with no
-tab of that session open, the agent is told nobody can be asked.
+another there. In the web chat, questions stay queued if no tab of that session
+is open and appear when you reconnect. They still expire normally if nobody
+answers.
 
 The web chat shows the options to pick from. Slack, WhatsApp and the terminal
 get a numbered list:
@@ -215,9 +265,80 @@ model** from your connected providers, turn on **Enable voice**, pick
 **Push-to-talk** or **Hands-free**, and save. Your recordings and the replies
 to be spoken go to those providers.
 
-In Chat, press the microphone to talk; the speaker button reads replies
-aloud. Hands-free listens, answers aloud and listens again until you press
-**End call**. Voice messages sent from chat apps are transcribed too.
+In Chat, **Record voice message** records audio for you to review. Press
+**Stop and review**, then **Send recording**, or **Cancel** to discard it.
+The sent message keeps an audio player and its transcript. Recordings are at
+most 8 MiB and five minutes; the current WAV recorder stops at 4 minutes
+22 seconds to stay within the size limit. Compa transcribes with your chosen
+speech-to-text model before answering. If transcription fails or hears no
+speech, the audio stays playable and no agent turn starts. Recordings and
+transcripts stay with the chat until you delete that session.
+
+**Dictate into message**, beside the image attachment control, puts spoken
+words in the text box without sending. Edit them and press **Send message**.
+Without a speech-to-text target, **Set up voice** takes you to Voice settings.
+
+**Spoken replies** reads new replies in this tab when text-to-speech is set;
+it defaults on (`voice.speak_replies`). **Stop spoken reply** stops playback,
+and starting either recording control stops it too. The composer toggle changes
+playback for the open tab; Voice settings saves its default.
+
+Hands-free keeps the microphone open while Compa works and speaks. It starts
+reading complete sentences while the reply is still being written. Speaking
+over a reply stops its audio and queued sentences; your new utterance goes to
+the same chat as steering. **End hands-free** stops capture/playback and sends
+`/stop` for the chat's active task. There is no 90-second reply cutoff. If Chat
+is disconnected and the Stop request cannot be sent, the UI says so.
+
+Capture requests browser echo cancellation, noise suppression and automatic
+gain control. **Spoken language** in Voice settings optionally fixes the
+transcription language (`voice.stt_language`, for example `en` or `pt`); leave
+it blank for automatic detection. Settings save `push_to_talk` and `hands_free`
+as mode names; older `cascade` and `live` configurations still load.
+
+Voice notes from WhatsApp are transcribed too. To answer them with audio, enable
+**Reply to WhatsApp voice notes with audio** (`voice.reply_to_voice_notes`, off
+by default). This needs a text-to-speech target returning Ogg Opus; any other
+format, synthesis failure or upload failure falls back to text. Typed messages,
+approvals and other control messages keep their text replies.
+
+### Calls
+
+Calls use a realtime voice model while the normal chat agent does the work.
+On **Voice** → **Calls**, choose a connected Gemini or OpenAI provider and
+enter its Live model ID. For example, a Gemini native-audio model can use voice
+`Puck`; the model and voice must be supported by your account. Calls are
+configured independently of speech-to-text and text-to-speech. Leave **Call
+provider** at **Calls off** to hide the Call button.
+
+Save the settings. **Test connection** saves them and opens and closes a short
+provider session; it uses that provider's quota/billing. **Call limits and
+fallback** sets the maximum duration (30 minutes by default), idle timeout
+(120 seconds), failure behavior and an explicit protocol override for custom
+endpoints. A chat model is still needed for delegated work.
+
+In Chat, press **Call**. Allow microphone access and wait for **Listening**.
+The panel shows both speakers' captions and actual task status; delegated
+requests and the agent's replies appear in the same conversation.
+
+- **Mute / Unmute**, or Space outside an input/control, gates your microphone.
+- **Stop task** asks for confirmation and stops the chat task; it stays
+  **Stopping…** until the gateway acknowledges the cancellation.
+- **End call**, or Escape outside a dialog/input, closes voice. Any independent
+  running task continues in the chat.
+- Tool approvals remain on their chat cards. Spoken approval never authorizes
+  a tool. Questions can be answered by voice or on their card.
+
+If configured, a provider failure switches to hands-free when both dictation
+and spoken replies are available. A muted microphone stays muted: starting
+hands-free then requires **Unmute and start hands-free**. Voice-only mode
+handoffs do not cancel independent work. Failed starts keep their cause visible
+so you can check permission, devices, provider credentials or quota and retry.
+
+After the call, a collapsed **Call · duration** item holds its captions. Calls
+store no audio. Their records are separate from agent history and are removed
+when you delete the chat, including when a call is still finishing. Changing
+chats ends the old call; it cannot reconnect or replay tasks in the new one.
 
 ## Channels
 
@@ -308,9 +429,14 @@ works on it until it is done. They are off until you turn them on under
 
 **Skills** are instructions for particular tasks. **Skill hub** searches
 registries (ClawHub and GitHub by default) and installs skills; read a skill
-before you install it. **Skills** lists the installed ones; **Import Skill**
-adds a Markdown or ZIP file up to 1 MB. The agent can find and install skills
-itself, after asking you.
+before you install it. It also lists local guidance that ships with Compa. New
+workspaces do not include the optional **Hardware guidance** skill: in **Skill
+hub**, choose **Install locally** to copy its Sipeed I2C/SPI guidance without a
+registry or network request. That only installs instructions. It does not turn
+on **I2C**, **SPI**, or **Serial** on **Tools**, or **Devices** under **Config**;
+enable only the hardware access you intend to use. **Skills** lists the
+installed ones; **Import Skill** adds a Markdown or ZIP file up to 1 MB. The
+agent can find and install skills itself, after asking you.
 
 **Modules** are separate programs that add capabilities. On **Modules**, enter
 a module program's path and press **Install**, or put it in `~/.compa/modules`
