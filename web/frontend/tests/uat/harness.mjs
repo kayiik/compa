@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process"
+import { execFile, spawn } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs/promises"
 import http from "node:http"
@@ -6,6 +6,14 @@ import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+
+import {
+  extensionAddress,
+  launcherAddress,
+  waitForBoundURL,
+} from "./bound-address.mjs"
+import { attachFakeGemini } from "./fake-gemini.mjs"
+import { toolScenario } from "./tool-scenarios.mjs"
 
 const frontendDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -18,13 +26,19 @@ const home = path.join(runRoot, "home")
 const workspace = path.join(home, "workspace")
 const bin = path.join(runRoot, "bin")
 const artifacts = path.join(runRoot, "artifacts")
+const mcpPath = path.join(bin, `fake-mcp${executable}`)
+const channelDriver = path.join(bin, `fake-channel${executable}`)
+const skillArchiveProgram = path.join(bin, `fake-skill${executable}`)
+const moduleBundle = path.join(runRoot, "fake-module-bundle")
+const moduleProgram = path.join(moduleBundle, `fakemodule${executable}`)
+let skillArchive
 await Promise.all(
-  [home, workspace, bin, artifacts].map((dir) =>
+  [home, workspace, bin, artifacts, moduleBundle].map((dir) =>
     fs.mkdir(dir, { recursive: true }),
   ),
 )
 
-const reservePort = () =>
+const reservePrivateKitPort = () =>
   new Promise((resolve, reject) => {
     const server = net.createServer()
     server.once("error", reject)
@@ -35,53 +49,49 @@ const reservePort = () =>
     })
   })
 
-const [
-  launcherPort,
-  gatewayPort,
-  fakePort,
-  daemonPort,
-  stockDaemonPort,
-  blackholePort,
-] = await Promise.all([
-  reservePort(),
-  reservePort(),
-  reservePort(),
-  reservePort(),
-  reservePort(),
-  reservePort(),
-])
-const baseURL = `http://127.0.0.1:${launcherPort}`
-const fakeURL = `http://127.0.0.1:${fakePort}`
+// Only an explicitly selected older private kit needs fixed-port reservations.
+// Every server in the default public harness keeps an actual port-0 binding.
+let baseURL
 const password = "compa-uat-password"
 const observed = {
   chat: [],
   stt: 0,
   tts: [],
+  search: [],
+  registry: [],
   failChat: false,
   upstream: [],
   daemonChat: [],
+  handsFreeMode: false,
+  handsFreeSTT: 0,
+  handsFreePending: 0,
+  handsFreeCanceled: 0,
 }
 
-// An extension daemon to test against is optional, and described by a kit
-// kept outside this repository: a directory with kit.json and main.go.
+// The public fake extension is the default. An explicitly selected private
+// daemon kit remains an alternative: a directory with kit.json and main.go.
 // kit.json names the daemon's checkout ("repo", read-only), its Go module
 // ("module") and command package ("command"), environment prefixes its
 // binary reads ("envPrefixes"), the fake upstream documents its keyless
 // providers read ("upstream", by path under /__upstream/<host>) and the
 // upstream path its keyless chat provider posts to ("chatPath"). main.go is
 // a UAT entrypoint that registers the daemon's providers with every request
-// rewritten to this harness's fake upstream. Without a kit only the
-// full-stack journey runs.
-const kitDir =
-  process.env.COMPA_UAT_EXTENSION_KIT ??
-  path.join(os.tmpdir(), "opencode", "uat-extension-kit")
-const kit = await fs
-  .readFile(path.join(kitDir, "kit.json"), "utf8")
-  .then((raw) => JSON.parse(raw))
-  .catch(() => null)
-const daemonURL = `http://127.0.0.1:${daemonPort}`
+// rewritten to this harness's fake upstream. Invalid supplied kits fail UAT.
+const kitDir = process.env.COMPA_UAT_EXTENSION_KIT
+const kit = kitDir
+  ? JSON.parse(await fs.readFile(path.join(kitDir, "kit.json"), "utf8"))
+  : null
+if (kitDir && (!kit || typeof kit !== "object" || Array.isArray(kit))) {
+  throw new Error("The supplied extension kit must contain a kit.json object")
+}
+const [daemonPort, stockDaemonPort] = kit
+  ? await Promise.all([reservePrivateKitPort(), reservePrivateKitPort()])
+  : []
+let daemonURL = kit ? `http://127.0.0.1:${daemonPort}` : undefined
 const daemonSecret = crypto.randomBytes(24).toString("hex")
 const upstreamDocuments = kit?.upstream ?? {}
+const extensionChatPath =
+  kit?.chatPath ?? "/__upstream/uat-extension/chat/completions"
 
 const fakeAudioPath = path.join(runRoot, "microphone.wav")
 const sampleRate = 16000
@@ -243,6 +253,76 @@ const fakeServer = http.createServer(async (req, res) => {
   const raw = Buffer.concat(chunks)
   res.setHeader("Content-Type", "application/json")
 
+  const registryURL = new URL(req.url, "http://127.0.0.1")
+  if (req.method === "GET" && registryURL.pathname.startsWith("/api/v1/")) {
+    observed.registry.push(registryURL.pathname)
+    if (
+      registryURL.pathname === "/api/v1/search" &&
+      registryURL.searchParams.get("q") === "uat-local-skill"
+    ) {
+      return res.end(
+        JSON.stringify({
+          results: [
+            {
+              slug: "uat-local-skill",
+              displayName: "UAT Local Skill",
+              summary: "A local deterministic UAT skill",
+              version: "1.0.0",
+              score: 1,
+            },
+          ],
+        }),
+      )
+    }
+    if (registryURL.pathname === "/api/v1/skills/uat-local-skill") {
+      return res.end(
+        JSON.stringify({
+          slug: "uat-local-skill",
+          displayName: "UAT Local Skill",
+          summary: "A local deterministic UAT skill",
+          latestVersion: { version: "1.0.0" },
+          moderation: { isMalwareBlocked: false, isSuspicious: false },
+        }),
+      )
+    }
+    if (
+      registryURL.pathname === "/api/v1/download" &&
+      registryURL.searchParams.get("slug") === "uat-local-skill" &&
+      registryURL.searchParams.get("version") === "1.0.0" &&
+      skillArchive
+    ) {
+      res.setHeader("Content-Type", "application/zip")
+      return res.end(skillArchive)
+    }
+    res.statusCode = 404
+    return res.end(
+      JSON.stringify({ error: "unknown local registry fixture request" }),
+    )
+  }
+
+  if (
+    req.method === "GET" &&
+    new URL(req.url, "http://127.0.0.1").pathname === "/search"
+  ) {
+    const query = new URL(req.url, "http://127.0.0.1").searchParams.get("q")
+    observed.search.push(query)
+    if (query !== "UAT_SEARCH_QUERY") {
+      res.statusCode = 400
+      return res.end(JSON.stringify({ error: "unexpected search query" }))
+    }
+    return res.end(
+      JSON.stringify({
+        results: [
+          {
+            title: "UAT_SEARCH_TITLE",
+            url: "https://example.invalid/uat-result",
+            content: "UAT_SEARCH_CONTENT",
+          },
+        ],
+      }),
+    )
+  }
+
   if (req.url.startsWith("/__upstream/")) {
     const pathname = req.url.split("?")[0]
     observed.upstream.push(`${req.method} ${pathname}`)
@@ -250,7 +330,7 @@ const fakeServer = http.createServer(async (req, res) => {
     if (req.method === "GET" && document) {
       return res.end(JSON.stringify(document))
     }
-    if (req.method === "POST" && kit?.chatPath && pathname === kit.chatPath) {
+    if (req.method === "POST" && pathname === extensionChatPath) {
       const body = JSON.parse(raw.toString() || "{}")
       observed.daemonChat.push({
         stream: body.stream === true,
@@ -307,6 +387,67 @@ const fakeServer = http.createServer(async (req, res) => {
     const latestUser = [...messages]
       .reverse()
       .find((message) => message.role === "user")?.content
+    const scenario = toolScenario(messages, {
+      workspace,
+      tools: body.tools ?? [],
+    })
+    if (scenario) return res.end(JSON.stringify(completion(scenario)))
+    if (latestUser === "UAT_CALL_STOP") {
+      observed.call.waiting = true
+      res.setHeader("Content-Type", "text/event-stream")
+      res.write(
+        `data: ${JSON.stringify({ id: "call-wait", object: "chat.completion.chunk", model: "uat-model", choices: [{ index: 0, delta: { role: "assistant", content: "UAT_CALL_STOP_RUNNING" }, finish_reason: null }] })}\n\n`,
+      )
+      const timer = setTimeout(() => res.end("data: [DONE]\n\n"), 30000)
+      res.once("close", () => {
+        clearTimeout(timer)
+        observed.call.waiting = false
+      })
+      return
+    }
+    if (
+      typeof latestUser === "string" &&
+      latestUser.includes("UAT_HANDS_FREE_WAIT")
+    ) {
+      if (!body.stream) {
+        res.statusCode = 400
+        return res.end(
+          JSON.stringify({ error: "hands-free UAT requires streaming" }),
+        )
+      }
+      const chunk = (content, finish) =>
+        `data: ${JSON.stringify({
+          id: "chatcmpl-hands-free",
+          object: "chat.completion.chunk",
+          model: "uat-model",
+          choices: [
+            {
+              index: 0,
+              delta: { role: "assistant", content },
+              finish_reason: finish ?? null,
+            },
+          ],
+        })}\n\n`
+      observed.handsFreePending++
+      res.setHeader("Content-Type", "text/event-stream")
+      res.write(chunk("The first sentence is ready. "))
+      // Keep the turn open long enough to prove speech starts early. End
+      // must cancel this upstream response, not merely close the microphone.
+      const timer = setTimeout(
+        () =>
+          res.end(
+            chunk("The turn finished without a stop.", "stop") +
+              "data: [DONE]\n\n",
+          ),
+        30_000,
+      )
+      res.once("close", () => {
+        clearTimeout(timer)
+        observed.handsFreePending--
+        if (!res.writableEnded) observed.handsFreeCanceled++
+      })
+      return
+    }
     if (latestUser === "UAT_TOOL_PROMPT") {
       const hasWrite = messages.some(
         (message) => message.tool_call_id === "call_uat_write",
@@ -366,15 +507,26 @@ const fakeServer = http.createServer(async (req, res) => {
       return res.end(
         JSON.stringify(
           completion(
-            { role: "assistant", content: "UAT_TOOL_COMPLETE" },
+            {
+              role: "assistant",
+              content: messages.some(
+                (message) =>
+                  message.tool_call_id === "call_uat_read" &&
+                  JSON.stringify(message.content).includes("UAT_TOOL_CONTENT"),
+              )
+                ? "UAT_TOOL_COMPLETE"
+                : "UAT_READ_CONTENT_MISSING",
+            },
             "chatcmpl-uat-tool-final",
           ),
         ),
       )
     }
-    if (latestUser === "UAT_ASK") {
+    if (latestUser === "UAT_ASK" || latestUser === "UAT_CALL_ASK") {
+      const questionCallId =
+        latestUser === "UAT_CALL_ASK" ? "call_uat_call_ask" : "call_uat_ask"
       const answered = messages.some(
-        (message) => message.tool_call_id === "call_uat_ask",
+        (message) => message.tool_call_id === questionCallId,
       )
       if (!answered) {
         return res.end(
@@ -385,7 +537,7 @@ const fakeServer = http.createServer(async (req, res) => {
                 content: "",
                 tool_calls: [
                   {
-                    id: "call_uat_ask",
+                    id: questionCallId,
                     type: "function",
                     function: {
                       name: "ask_user",
@@ -417,7 +569,7 @@ const fakeServer = http.createServer(async (req, res) => {
       return res.end(
         JSON.stringify(
           completion(
-            { role: "assistant", content: "UAT_ASK_COMPLETE" },
+            { role: "assistant", content: `${latestUser}_COMPLETE` },
             "chatcmpl-uat-ask-final",
           ),
         ),
@@ -431,6 +583,12 @@ const fakeServer = http.createServer(async (req, res) => {
         "UAT_APPROVE_CONTENT",
       ],
       ["UAT_DENY", "call_uat_deny", "uat-deny.txt", "UAT_DENY_CONTENT"],
+      [
+        "UAT_CALL_WRITE",
+        "call_uat_call_write",
+        "uat-call.txt",
+        "UAT_CALL_CONTENT",
+      ],
     ]) {
       if (latestUser === prompt) {
         const done = messages.some((message) => message.tool_call_id === callId)
@@ -489,6 +647,14 @@ const fakeServer = http.createServer(async (req, res) => {
   }
   if (req.method === "POST" && req.url === "/v1/audio/transcriptions") {
     observed.stt += 1
+    if (observed.handsFreeMode) {
+      observed.handsFreeSTT++
+      return res.end(
+        JSON.stringify({
+          text: observed.handsFreeSTT === 1 ? "UAT_HANDS_FREE_WAIT" : "",
+        }),
+      )
+    }
     return res.end(JSON.stringify({ text: "UAT_VOICE_PROMPT" }))
   }
   if (req.method === "POST" && req.url === "/v1/audio/speech") {
@@ -499,13 +665,25 @@ const fakeServer = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/__uat/requests") {
     return res.end(JSON.stringify(observed))
   }
+  if (req.method === "POST" && req.url === "/__uat/hands-free") {
+    observed.handsFreeMode = JSON.parse(raw.toString() || "{}").enabled === true
+    observed.handsFreeSTT = 0
+    return res.end(JSON.stringify({ ok: true }))
+  }
   if (req.method === "POST" && req.url === "/__uat/reset") {
     observed.chat.length = 0
     observed.stt = 0
     observed.tts.length = 0
+    observed.search.length = 0
+    observed.registry.length = 0
     observed.failChat = false
     observed.upstream.length = 0
     observed.daemonChat.length = 0
+    observed.handsFreeMode = false
+    observed.handsFreeSTT =
+      observed.handsFreePending =
+      observed.handsFreeCanceled =
+        0
     return res.end(JSON.stringify({ ok: true }))
   }
   if (req.method === "POST" && req.url === "/__uat/fail-chat") {
@@ -521,9 +699,17 @@ const fakeServer = http.createServer(async (req, res) => {
 })
 await new Promise((resolve, reject) => {
   fakeServer.once("error", reject)
-  fakeServer.listen(fakePort, "127.0.0.1", resolve)
+  fakeServer.listen(0, "127.0.0.1", resolve)
 })
+const fakeURL = `http://127.0.0.1:${fakeServer.address().port}`
+const blackhole = net.createServer((socket) => socket.destroy())
+await new Promise((resolve, reject) => {
+  blackhole.once("error", reject)
+  blackhole.listen(0, "127.0.0.1", resolve)
+})
+const blackholePort = blackhole.address().port
 
+const closeFakeGemini = attachFakeGemini(fakeServer, observed)
 const configPath = path.join(home, "config.json")
 await fs.writeFile(
   configPath,
@@ -542,9 +728,12 @@ await fs.writeFile(
           max_llm_retries: 0,
         },
       },
+      channel_list: {
+        slack: { type: "slack", enabled: false, allow_from: [], settings: {} },
+      },
       gateway: {
         host: "127.0.0.1",
-        port: gatewayPort,
+        port: 0,
         hot_reload: false,
         log_level: "warn",
       },
@@ -556,11 +745,57 @@ await fs.writeFile(
         stt_target: "uat-provider/uat-whisper",
         tts_target: "uat-provider/uat-tts",
         tts_voice: "uat-voice",
+        call: {
+          target: "uat-provider/gemini-live-test",
+          voice: "Puck",
+          language: "en",
+          max_minutes: 2,
+          idle_seconds: 30,
+          fallback: "none",
+          protocol: "gemini-live",
+        },
       },
       heartbeat: { enabled: false, interval: 30 },
       // Every file write asks the owner, so the prompt journeys (questions
       // and the approval card) run on the same Compa as everything else.
       tools: {
+        skills: {
+          enabled: true,
+          registries: [
+            { name: "clawhub", enabled: true, base_url: fakeURL },
+            { name: "github", enabled: false },
+          ],
+        },
+        mcp: {
+          enabled: true,
+          call_timeout_seconds: 5,
+          servers: {
+            uat: {
+              enabled: true,
+              type: "stdio",
+              command: mcpPath,
+              cwd: workspace,
+              deferred: false,
+              trusted: true,
+            },
+          },
+        },
+        web: {
+          enabled: true,
+          provider: "searxng",
+          prefer_native: false,
+          private_host_whitelist: ["127.0.0.1"],
+          brave: { enabled: false },
+          tavily: { enabled: false },
+          kagi: { enabled: false },
+          duckduckgo: { enabled: false },
+          sogou: { enabled: false },
+          gemini: { enabled: false },
+          perplexity: { enabled: false },
+          glm_search: { enabled: false },
+          baidu_search: { enabled: false },
+          searxng: { enabled: true, base_url: fakeURL, max_results: 1 },
+        },
         approval: {
           default: "allow",
           rules: [{ tool: "write_file", action: "ask" }],
@@ -596,18 +831,37 @@ const daemonPath = path.join(bin, `extension-daemon-uat${executable}`)
 
 const stopProcess = async (child) => {
   if (!child || child.exitCode !== null || child.signalCode !== null) return
-  const exited = new Promise((resolve) => {
-    child.once("exit", resolve)
-    setTimeout(resolve, 10_000)
-  })
+  const waitForExit = (timeoutMs) =>
+    new Promise((resolve) => {
+      if (child.exitCode !== null || child.signalCode !== null)
+        return resolve(true)
+      const done = (exited) => {
+        clearTimeout(timer)
+        child.removeListener("exit", onExit)
+        resolve(exited)
+      }
+      const onExit = () => done(true)
+      const timer = setTimeout(() => done(false), timeoutMs)
+      child.once("exit", onExit)
+    })
+  const exited = waitForExit(10_000)
   if (process.platform === "win32") {
-    await run("taskkill", ["/PID", String(child.pid), "/T", "/F"]).catch(
-      () => {},
-    )
+    await run("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+      timeout: 5000,
+    }).catch(() => {})
   } else {
     child.kill("SIGTERM")
   }
-  await exited
+  if (!(await exited)) {
+    child.kill("SIGKILL")
+    if (!(await waitForExit(3000))) {
+      failed = true
+      process.exitCode = 1
+      console.error(
+        "An owned UAT process did not exit within its cleanup deadline",
+      )
+    }
+  }
 }
 
 const startDaemon = (binary, port, extraArgs, env) => {
@@ -675,11 +929,45 @@ try {
   await run("go", ["build", "-o", launcherPath, "./web/backend"], {
     cwd: repoRoot,
   })
+  await run(
+    "go",
+    ["build", "-o", mcpPath, "./web/frontend/tests/uat/fake-mcp"],
+    { cwd: repoRoot },
+  )
 
-  // The extension daemon, when a kit describes one: the stock binary, and
+  await run(
+    "go",
+    ["build", "-o", channelDriver, "./web/frontend/tests/uat/fake-channel"],
+    { cwd: repoRoot },
+  )
+
+  await run(
+    "go",
+    ["build", "-o", skillArchiveProgram, "./web/frontend/tests/uat/fake-skill"],
+    { cwd: repoRoot },
+  )
+  skillArchive = await new Promise((resolve, reject) => {
+    execFile(
+      skillArchiveProgram,
+      [],
+      { encoding: "buffer", timeout: 5000, maxBuffer: 1 << 20 },
+      (error, stdout) => (error ? reject(error) : resolve(stdout)),
+    )
+  })
+
+  await run("go", ["build", "-o", moduleProgram, "./cmd/fakemodule"], {
+    cwd: repoRoot,
+  })
+
+  // Complete the public module's declared content beside its executable,
+  // isolated from bin/skills (which Compa treats as bundled agent skills).
+  await fs.cp(path.join(frontendDir, "tests/uat/fake-module"), moduleBundle, {
+    recursive: true,
+  })
+
+  // An explicitly selected private kit: the stock binary, and
   // the kit's UAT entrypoint, which registers the same providers with
-  // egress rewritten to the fake upstream. A kit that doesn't build skips
-  // the extension journey; the core journey runs either way.
+  // egress rewritten to the fake upstream. A broken supplied kit fails UAT.
   let extensionReady = false
   let stockInfo
   let uatInfo
@@ -747,18 +1035,42 @@ try {
       await stopProcess(daemon)
       await stopProcess(stockDaemon)
       daemon = stockDaemon = undefined
-      console.warn(
-        `The extension kit at ${kitDir} did not start, so the extension daemon journey is skipped:\n${error}`,
-      )
+      throw new Error(`The extension kit at ${kitDir} did not start`, {
+        cause: error,
+      })
     }
   } else {
-    console.log(
-      `No extension kit at ${kitDir}: the extension daemon journey is skipped.`,
+    await run(
+      "go",
+      ["build", "-o", daemonPath, "./web/frontend/tests/uat/fake-extension"],
+      { cwd: repoRoot },
     )
+    daemon = spawn(
+      daemonPath,
+      ["-port", "0", "-secret", daemonSecret, "-upstream", fakeURL],
+      {
+        env: { ...process.env, ...egressBlocked },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    )
+    const ready = waitForBoundURL(
+      daemon,
+      extensionAddress,
+      "public extension fixture",
+    )
+    daemon.stdout.pipe(process.stdout)
+    daemon.stderr.pipe(process.stderr)
+    daemonURL = await ready
+    uatInfo = await daemonInfo(daemonURL)
+    extensionReady = true
   }
   // A kit that builds and starts but registers other providers than the
   // stock daemon is a regression, not a reason to skip.
-  if (extensionReady && providerShape(stockInfo) !== providerShape(uatInfo)) {
+  if (
+    kit &&
+    extensionReady &&
+    providerShape(stockInfo) !== providerShape(uatInfo)
+  ) {
     throw new Error(
       `UAT daemon providers differ from the stock daemon:\n${providerShape(stockInfo)}\n${providerShape(uatInfo)}`,
     )
@@ -782,10 +1094,12 @@ try {
     COMPA_BINARY: kernelPath,
     COMPA_GATEWAY_HOST: "127.0.0.1",
     COMPA_DASHBOARD_PASSWORD_FILE: passwordFile,
-    COMPA_UAT_BASE_URL: baseURL,
     COMPA_UAT_FAKE_URL: fakeURL,
     COMPA_UAT_PASSWORD: password,
     COMPA_UAT_WORKSPACE: workspace,
+    COMPA_UAT_CHANNEL_DRIVER: channelDriver,
+    COMPA_UAT_MODULE_PROGRAM: moduleProgram,
+    COMPA_UAT_LAUNCHER: launcherPath,
     COMPA_UAT_AUDIO_FILE: fakeAudioPath,
   })
   if (extensionReady) {
@@ -795,7 +1109,7 @@ try {
       // Every upstream path the fake upstream serves the daemon.
       COMPA_UAT_EXTENSION_UPSTREAM: JSON.stringify([
         ...Object.keys(upstreamDocuments).map((pathname) => `GET ${pathname}`),
-        ...(kit.chatPath ? [`POST ${kit.chatPath}`] : []),
+        ...(extensionChatPath ? [`POST ${extensionChatPath}`] : []),
       ]),
     })
   } else {
@@ -806,28 +1120,30 @@ try {
 
   launcher = spawn(
     launcherPath,
-    [
-      "-console",
-      "-no-browser",
-      "-host",
-      "127.0.0.1",
-      "-port",
-      String(launcherPort),
-      configPath,
-    ],
+    ["-console", "-no-browser", "-host", "127.0.0.1", "-port", "0", configPath],
     {
       cwd: repoRoot,
       env,
       stdio: ["ignore", "pipe", "pipe"],
     },
   )
+  const launcherReady = waitForBoundURL(
+    launcher,
+    launcherAddress,
+    "launcher",
+    30_000,
+  )
   launcher.stdout.pipe(process.stdout)
   launcher.stderr.pipe(process.stderr)
+  baseURL = await launcherReady
+  env.COMPA_UAT_BASE_URL = baseURL
 
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(`${baseURL}/api/auth/status`)
+      const response = await fetch(`${baseURL}/api/auth/status`, {
+        signal: AbortSignal.timeout(2000),
+      })
       if (response.ok) break
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 250))
@@ -844,6 +1160,9 @@ try {
   if (process.env.COMPA_UAT_PROJECT) {
     playwrightArgs.push("--project", process.env.COMPA_UAT_PROJECT)
   }
+  if (process.env.COMPA_UAT_GREP) {
+    playwrightArgs.push("--grep", process.env.COMPA_UAT_GREP)
+  }
   await run("pnpm", playwrightArgs, { cwd: frontendDir, env })
 } catch (error) {
   failed = true
@@ -853,6 +1172,8 @@ try {
   await stopProcess(launcher)
   await stopProcess(daemon)
   await stopProcess(stockDaemon)
+  closeFakeGemini()
+  await new Promise((resolve) => blackhole.close(resolve))
   await new Promise((resolve) => fakeServer.close(resolve))
   if (!failed || process.env.COMPA_UAT_KEEP !== "1") {
     // Windows keeps a killed program's files locked for a moment; a folder

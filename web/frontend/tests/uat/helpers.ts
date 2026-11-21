@@ -15,6 +15,12 @@ export async function authenticate(page: Page, password: string) {
   await expect(page).toHaveURL(/\/(launcher-setup|launcher-login)$/)
   // Both first-run pages show the product.
   await expect(page.getByText("Compa", { exact: true })).toBeVisible()
+  const submitted = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      /^\/api\/auth\/(login|setup)$/.test(new URL(response.url()).pathname),
+    { timeout: 30_000 },
+  )
   if (page.url().endsWith("/launcher-setup")) {
     await page.locator("#setup-password").fill(password)
     await page.locator("#setup-confirm").fill(password)
@@ -23,7 +29,11 @@ export async function authenticate(page: Page, password: string) {
     await page.locator("#launcher-password").fill(password)
     await page.getByRole("button", { name: /sign in/i }).click()
   }
-  await expect(page).toHaveURL(/\/$/)
+  // Password verification may still be in flight after the click. Assert its
+  // result before waiting for navigation rather than spending a 5s URL timeout
+  // on the server's password work (or hiding an actual failed sign-in).
+  expect((await submitted).status()).toBe(200)
+  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 })
   await expect
     .poll(
       async () => {

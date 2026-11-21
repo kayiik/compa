@@ -19,7 +19,7 @@ const daemonSecret = process.env.COMPA_UAT_EXTENSION_SECRET
 const servedUpstream: string[] = JSON.parse(
   process.env.COMPA_UAT_EXTENSION_UPSTREAM ?? "[]",
 )
-if (!password || !fakeURL || !workspace) {
+if (!password || !fakeURL || !workspace || !daemonURL || !daemonSecret) {
   throw new Error("UAT environment is incomplete")
 }
 
@@ -89,10 +89,6 @@ test("extension daemon providers through Models and Chat", async ({
   page,
   request,
 }) => {
-  test.skip(
-    !daemonURL || !daemonSecret,
-    "no extension daemon kit: see tests/uat/harness.mjs",
-  )
   const browserErrors: string[] = []
   page.on("pageerror", (error) => browserErrors.push(error.message))
   page.on("console", (message) => {
@@ -290,11 +286,10 @@ test("extension daemon providers through Models and Chat", async ({
   const daemonApproval = page.locator("section", {
     hasText: "write_file needs approval",
   })
-  if (await daemonApproval.isVisible({ timeout: 15_000 }).catch(() => false)) {
-    await daemonApproval
-      .getByRole("button", { name: "Approve", exact: true })
-      .click()
-  }
+  await expect(daemonApproval).toBeVisible({ timeout: 30_000 })
+  await daemonApproval
+    .getByRole("button", { name: "Approve", exact: true })
+    .click()
   await expect(
     page.getByText("UAT_DAEMON_DONE", { exact: true }).last(),
   ).toBeVisible({ timeout: 60_000 })

@@ -104,6 +104,25 @@ async function send(page: Page, prompt: string, expected: string) {
   })
 }
 
+async function waitForRecordedAudio(page: Page) {
+  // The UI starts its elapsed counter only after capture is ready. Two seconds
+  // includes the fixture's opening silence and voiced interval; a slow permission
+  // or worklet startup cannot consume the wait before recording actually begins.
+  await expect
+    .poll(
+      async () => {
+        const text = (
+          await page
+            .getByText(/^Recording… speak now \(\d+s\)$/)
+            .allTextContents()
+        ).join(" ")
+        return Number(text?.match(/\((\d+)s\)/)?.[1] ?? 0)
+      },
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThanOrEqual(2)
+}
+
 test("human-like core operator journey", async ({ page, request }) => {
   await request.post(`${fakeURL}/__uat/reset`)
   const browserErrors: string[] = []
@@ -178,12 +197,17 @@ test("human-like core operator journey", async ({ page, request }) => {
     })
     .toBe(true)
 
-  // Voice transcription is a real Chat turn, not only text in the composer.
-  await page.getByRole("button", { name: "Speak to agent" }).click()
-  await page.waitForTimeout(2_500)
+  // Dictation fills an editable draft and does not send it automatically.
+  await page.getByRole("button", { name: "Dictate into message" }).click()
+  await waitForRecordedAudio(page)
   await page
     .getByRole("button", { name: "Stop recording & transcribe" })
     .click()
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue(
+    "UAT_VOICE_PROMPT",
+    { timeout: 30_000 },
+  )
+  await page.getByRole("button", { name: "Send message" }).click()
   await expect(page.getByText("UAT_VOICE_PROMPT", { exact: true })).toBeVisible(
     {
       timeout: 30_000,
@@ -193,13 +217,10 @@ test("human-like core operator journey", async ({ page, request }) => {
     page.getByText("UAT_ASSISTANT_REPLY", { exact: true }).last(),
   ).toBeVisible({ timeout: 30_000 })
 
-  // Hands-free uses VAD, then the same durable selected-agent Chat path.
-  const voiceMessageCountBefore = await page
-    .getByText("UAT_VOICE_PROMPT", { exact: true })
-    .count()
-  const voiceReplyCountBefore = await page
-    .getByText("UAT_ASSISTANT_REPLY", { exact: true })
-    .count()
+  // Speaking must start while the model is still working, and End must send
+  // /stop all the way to that streaming request. The fake mic speaks one
+  // accepted utterance, then STT returns silence so its loop cannot steer it.
+  await request.post(`${fakeURL}/__uat/hands-free`, { data: { enabled: true } })
   await page.getByRole("button", { name: "Push-to-talk" }).click()
   await page.getByRole("button", { name: "Start hands-free" }).click()
   // The fake microphone speaks at once, so the loop may already be past
@@ -209,22 +230,40 @@ test("human-like core operator journey", async ({ page, request }) => {
       /Hands-free Voice · (listening|transcribing|waiting|speaking)/,
     ),
   ).toBeVisible()
-  await expect(page.getByText("UAT_VOICE_PROMPT", { exact: true })).toHaveCount(
-    voiceMessageCountBefore + 1,
-    { timeout: 30_000 },
-  )
-  await expect(
-    page.getByText("UAT_ASSISTANT_REPLY", { exact: true }),
-  ).toHaveCount(voiceReplyCountBefore + 1, { timeout: 30_000 })
   await expect
     .poll(async () => {
       const response = await request.get(`${fakeURL}/__uat/requests`)
-      return (await response.json()).tts.length
+      return (await response.json()).tts.some(
+        (call: { input?: string }) =>
+          call.input === "The first sentence is ready.",
+      )
     })
-    .toBeGreaterThan(0)
+    .toBe(true)
+  expect(
+    (await (await request.get(`${fakeURL}/__uat/requests`)).json())
+      .handsFreePending,
+  ).toBeGreaterThan(0)
   await expect(page.getByRole("button", { name: /Stop ·/ })).toBeVisible()
-  await page.getByRole("button", { name: "End call" }).click({ force: true })
+  await page.getByRole("button", { name: "End hands-free" }).click()
   await expect(page.getByText(/Hands-free Voice ·/)).toHaveCount(0)
+  await expect
+    .poll(
+      async () =>
+        (await (await request.get(`${fakeURL}/__uat/requests`)).json())
+          .handsFreeCanceled,
+    )
+    .toBeGreaterThan(0)
+  await request.post(`${fakeURL}/__uat/hands-free`, {
+    data: { enabled: false },
+  })
+  // End stops capture/work; the selected mode remains hands-free. Restore the
+  // recorder mode explicitly before the later dictation/message checks.
+  await page
+    .getByRole("button", { name: "Hands-free Voice", exact: true })
+    .click()
+  await expect(
+    page.getByRole("button", { name: "Push-to-talk", exact: true }),
+  ).toBeVisible()
 
   await send(page, "UAT_TURN_2", "UAT_CONTEXT_OK")
 
@@ -243,7 +282,9 @@ test("human-like core operator journey", async ({ page, request }) => {
   await expect(page.getByText(/Tool calls: write_file/)).toBeVisible()
   await expect(page.getByText(/Tool calls: read_file/)).toBeVisible()
   await expect
-    .poll(() => fs.readFile(path.join(workspace, "uat-tool.txt"), "utf8"))
+    .poll(() =>
+      fs.readFile(path.join(workspace, "uat-tool.txt"), "utf8").catch(() => ""),
+    )
     .toBe("UAT_TOOL_CONTENT")
 
   // 5. New Chat and restoration from History.
@@ -272,10 +313,11 @@ test("human-like core operator journey", async ({ page, request }) => {
   await composer.fill("UAT_FAILURE")
   await page.getByRole("button", { name: "Send message" }).click()
   await expect(
-    page.getByText(/UAT_PROVIDER_DOWN|Error processing message/),
-  ).toBeVisible({
-    timeout: 30_000,
-  })
+    page.getByText(
+      "Error processing message: The provider is unavailable (HTTP 503). Try again shortly.",
+      { exact: true },
+    ),
+  ).toBeVisible({ timeout: 30_000 })
   await request.post(`${fakeURL}/__uat/recover-chat`)
   await send(page, "UAT_RECOVERED", "UAT_ASSISTANT_REPLY")
 
@@ -300,7 +342,11 @@ test("human-like core operator journey", async ({ page, request }) => {
     page.getByText("UAT_APPROVE_COMPLETE", { exact: true }),
   ).toBeVisible({ timeout: 30_000 })
   await expect
-    .poll(() => fs.readFile(path.join(workspace, "uat-approve.txt"), "utf8"))
+    .poll(() =>
+      fs
+        .readFile(path.join(workspace, "uat-approve.txt"), "utf8")
+        .catch(() => ""),
+    )
     .toBe("UAT_APPROVE_CONTENT")
 
   // 4d. A denied approval runs nothing.
@@ -320,6 +366,104 @@ test("human-like core operator journey", async ({ page, request }) => {
       () => false,
     ),
   ).resolves.toBe(false)
+
+  // A voice message keeps the real recording and is transcribed by the
+  // gateway, unlike dictation. It is reviewed before sending and survives a
+  // reload with its transcript and durable media URL.
+  const repliesBeforeRecording = await page
+    .getByText("UAT_ASSISTANT_REPLY", { exact: true })
+    .count()
+  const ttsBeforeRecording = (
+    await (await request.get(`${fakeURL}/__uat/requests`)).json()
+  ).tts.length
+  await page.getByRole("button", { name: "Record voice message" }).click()
+  await waitForRecordedAudio(page)
+  await page.getByRole("button", { name: "Stop and review" }).click()
+  await expect(
+    page.getByRole("button", { name: "Send recording" }),
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Send recording" }).click()
+  await expect(
+    page.getByRole("button", { name: "Send recording" }),
+  ).toHaveCount(0)
+  const audio = page.getByLabel("Voice message audio").last()
+  await expect(audio).toHaveAttribute("src", /^\/web\/media\/voice-/)
+  await expect(audio.locator("..").getByRole("status")).toHaveText(
+    "UAT_VOICE_PROMPT",
+  )
+  await expect(
+    page.getByText("UAT_ASSISTANT_REPLY", { exact: true }),
+  ).toHaveCount(repliesBeforeRecording + 1)
+  await expect
+    .poll(
+      async () =>
+        (await (await request.get(`${fakeURL}/__uat/requests`)).json()).tts
+          .length,
+    )
+    .toBeGreaterThan(ttsBeforeRecording)
+  await page.reload()
+  await expect(page.getByLabel("Voice message audio").last()).toHaveAttribute(
+    "src",
+    /^\/web\/media\/voice-/,
+  )
+  await expect(
+    page
+      .getByLabel("Voice message audio")
+      .last()
+      .locator("..")
+      .getByRole("status"),
+  ).toHaveText("UAT_VOICE_PROMPT")
+
+  // A call uses the actual gateway bridge and a keyless Gemini WebSocket.
+  // Its scripted requests exercise a real approved file write, ask_user with a
+  // spoken answer, acknowledged Stop, and the durable collapsed call record.
+  await page.getByRole("button", { name: "Call", exact: true }).click()
+  const call = page.getByRole("region", { name: "Voice call", exact: true })
+  await expect(call).toBeVisible()
+  await page
+    .locator("section", { hasText: "write_file needs approval" })
+    .getByRole("button", { name: "Approve", exact: true })
+    .click()
+  await expect
+    .poll(() =>
+      fs.readFile(path.join(workspace, "uat-call.txt"), "utf8").catch(() => ""),
+    )
+    .toBe("UAT_CALL_CONTENT")
+  await expect
+    .poll(
+      async () =>
+        (await (await request.get(`${fakeURL}/__uat/requests`)).json()).call
+          .spokenAnswers,
+    )
+    .toBeGreaterThan(0)
+  await expect(call.getByRole("list", { name: "Call tasks" })).toContainText(
+    "UAT_CALL_STOP",
+  )
+  await expect
+    .poll(
+      async () =>
+        (await (await request.get(`${fakeURL}/__uat/requests`)).json()).call
+          .waiting,
+    )
+    .toBe(true)
+  await call.getByRole("button", { name: "Stop task", exact: true }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Stop task", exact: true })
+    .click()
+  await expect(call.getByRole("list", { name: "Call tasks" })).toContainText(
+    "Stopped",
+  )
+  await call.getByRole("button", { name: "End call", exact: true }).click()
+  await expect(call).toBeHidden()
+  await expect(page.locator("summary", { hasText: /Call ·/ })).toBeVisible()
+  await page.reload()
+  const savedCall = page.locator("summary", { hasText: /Call ·/ })
+  await expect(savedCall).toBeVisible()
+  await savedCall.click()
+  await expect(page.getByLabel("Call transcript")).toContainText(
+    "UAT_CALL_WRITE",
+  )
 
   // 7. This same journey runs in desktop and mobile Playwright projects.
   const fakeState = await request.get(`${fakeURL}/__uat/requests`)
@@ -341,6 +485,15 @@ test("human-like core operator journey", async ({ page, request }) => {
       [...call.messages].reverse().find((message) => message.role === "user")
         ?.content === "UAT_VOICE_PROMPT",
   )
-  expect(submittedVoiceTurns).toHaveLength(2)
+  expect(submittedVoiceTurns).toHaveLength(1) // editable dictation, explicitly sent
+  expect(
+    observed.chat.some(
+      (call: { messages: Array<{ role?: string; content?: string }> }) =>
+        [...call.messages]
+          .reverse()
+          .find((message) => message.role === "user")
+          ?.content?.includes("[voice: UAT_VOICE_PROMPT]"),
+    ),
+  ).toBe(true)
   expect(browserErrors).toEqual([])
 })

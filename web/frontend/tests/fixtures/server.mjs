@@ -35,6 +35,7 @@ const requestListener = async (req, res) => {
   if (pathname === "/__fixture/reset" && req.method === "POST") {
     Object.assign(state, structuredClone(initialState))
     delete state.gatewayStatus
+    delete state.voice
     await persist()
     return json(res, { status: "ok" })
   }
@@ -54,6 +55,46 @@ const requestListener = async (req, res) => {
     return json(res, { status: "ok" })
   }
   if (pathname === "/api/sessions") return json(res, [])
+  if (pathname === "/api/voice/config") {
+    if (req.method === "PUT") state.voice = JSON.parse(await readBody(req))
+    return json(res, {
+      ok: true,
+      config: state.voice ?? {
+        enabled: false,
+        mode: "push_to_talk",
+        stt_target: "",
+        tts_target: "",
+        stt_via_chat: false,
+        tts_voice: "",
+        echo_transcription: false,
+      },
+    })
+  }
+  if (pathname === "/api/voice/options")
+    return json(res, { stt: [], tts: [], stt_chat: [] })
+  if (pathname === "/api/voice/call/test") return json(res, { ok: true })
+  if (pathname === "/__fixture/call/config" && req.method === "POST") {
+    state.voice = {
+      enabled: true,
+      mode: "push_to_talk",
+      stt_target: "fixture/stt",
+      tts_target: "fixture/tts",
+      speak_replies: false,
+      stt_via_chat: false,
+      tts_voice: "",
+      echo_transcription: false,
+      call: {
+        target: "fixture/gemini-live",
+        voice: "Puck",
+        language: "en",
+        max_minutes: 5,
+        idle_seconds: 30,
+        fallback: "none",
+        protocol: "gemini-live",
+      },
+    }
+    return json(res, { ok: true })
+  }
   if (pathname === "/api/channels/catalog")
     return json(res, {
       channels: [
@@ -149,6 +190,7 @@ const requestListener = async (req, res) => {
     )
     let sent = 0
     for (const client of wsClients) {
+      if (client.kind !== "chat") continue
       if (session_id && client.sessionId !== session_id) continue
       // The client keys cards by session, as the real gateway does.
       wsSend(client.socket, {
@@ -161,6 +203,15 @@ const requestListener = async (req, res) => {
     }
     return json(res, { sent })
   }
+  if (pathname === "/__fixture/call/push" && req.method === "POST") {
+    const { type, payload } = JSON.parse(await readBody(req))
+    for (const client of wsClients)
+      if (client.kind === "call")
+        wsSend(client.socket, { type, session_id: client.sessionId, payload })
+    return json(res, { ok: true })
+  }
+  if (pathname === "/__fixture/call/received")
+    return json(res, callReceived.splice(0))
   if (pathname === "/__fixture/ws/received") {
     const out = wsReceived.splice(0, wsReceived.length)
     return json(res, out)
@@ -168,7 +219,9 @@ const requestListener = async (req, res) => {
   if (pathname === "/__fixture/ws/sockets") {
     return json(
       res,
-      [...wsClients].map((client) => ({ session: client.sessionId })),
+      [...wsClients]
+        .filter((client) => client.kind === "chat")
+        .map((client) => ({ session: client.sessionId })),
     )
   }
   const path =
@@ -204,6 +257,74 @@ const server = createServer(requestListener)
 // and question.create frames and read back what the UI sends.
 const wsClients = new Set()
 const wsReceived = []
+const callReceived = []
+
+function callMessage(client, message) {
+  callReceived.push(message)
+  const send = (type, payload) =>
+    wsSend(client.socket, {
+      type,
+      session_id: client.sessionId,
+      payload,
+      timestamp: Date.now(),
+    })
+  if (message.type === "call.start") {
+    send("call.started", {
+      call_id: "call-fixture",
+      session_id: client.sessionId,
+      provider: "google",
+      model: "gemini-live",
+    })
+    send("call.state", { state: "listening" })
+    send("call.caption", {
+      speaker: "owner",
+      text: "Review the build",
+      start_ms: 0,
+      end_ms: 200,
+    })
+    send("call.caption", {
+      speaker: "assistant",
+      text: "Checking the build",
+      start_ms: 200,
+      end_ms: 400,
+    })
+    send("call.task", {
+      task_id: "fixture-task",
+      request: "Review the build",
+      revision: 1,
+      status: "running",
+    })
+    send("call.state", { state: "working" })
+  } else if (message.type === "call.mute")
+    send("call.state", { state: "working", muted: message.payload.muted })
+  else if (message.type === "call.stop_task") {
+    send("call.task", {
+      task_id: "fixture-task",
+      request: "Review the build",
+      revision: 1,
+      status: "running",
+      stop_requested: true,
+    })
+    setTimeout(
+      () =>
+        send("call.task", {
+          task_id: "fixture-task",
+          request: "Review the build",
+          revision: 1,
+          status: "stopped",
+        }),
+      30,
+    )
+  } else if (message.type === "call.end")
+    send("call.ended", {
+      reason: "owner",
+      duration_s: 12,
+      usage_s: 0,
+      confirmed: true,
+      fallback: "none",
+    })
+  else if (message.type === "ping") send("pong")
+}
 
 function wsSend(socket, message) {
   const data = Buffer.from(JSON.stringify(message))
@@ -254,6 +375,10 @@ function wsHandleData(client, chunk) {
     }
     if (opcode !== 0x1) continue
     try {
+      if (client.kind === "call") {
+        callMessage(client, JSON.parse(payload.toString("utf8")))
+        continue
+      }
       wsReceived.push({
         session: client.sessionId,
         message: JSON.parse(payload.toString("utf8")),
@@ -266,7 +391,7 @@ function wsHandleData(client, chunk) {
 
 server.on("upgrade", (req, socket) => {
   const url = new URL(req.url ?? "/", "http://fixture")
-  if (url.pathname !== "/web/ws") {
+  if (url.pathname !== "/web/ws" && url.pathname !== "/web/call") {
     socket.destroy()
     return
   }
@@ -289,6 +414,7 @@ server.on("upgrade", (req, socket) => {
     socket,
     sessionId: url.searchParams.get("session_id") ?? "",
     buffer: Buffer.alloc(0),
+    kind: url.pathname === "/web/call" ? "call" : "chat",
   }
   wsClients.add(client)
   socket.on("data", (chunk) => wsHandleData(client, chunk))
