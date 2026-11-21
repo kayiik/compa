@@ -6,6 +6,7 @@ package whatsapp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"mime"
 	"os"
@@ -23,6 +24,7 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/kayiik/compa/pkg/audio/tts"
 	"github.com/kayiik/compa/pkg/bus"
 	"github.com/kayiik/compa/pkg/channels"
 	"github.com/kayiik/compa/pkg/config"
@@ -60,6 +62,11 @@ type WhatsAppChannel struct {
 	wg           sync.WaitGroup // tracks the reconnect goroutine
 	// download fetches a file of a message; tests replace it.
 	download func(ctx context.Context, msg whatsmeow.DownloadableMessage) ([]byte, error)
+	// outbound is a client seam for focused tests. nil uses the live client.
+	outbound whatsappSender
+	// voiceReplies is set only by the explicit voice-note reply opt-in.
+	voiceReplies       tts.TTSProvider
+	voiceFormatWarning sync.Once
 }
 
 // NewWhatsAppChannel creates the WhatsApp channel. storePath is the
@@ -293,6 +300,9 @@ func (c *WhatsAppChannel) handleMessage(evt *events.Message, ownPhone, ownLID st
 	}
 
 	metadata := map[string]string{"message_id": info.ID, "peer_kind": "direct", "peer_id": senderID}
+	if evt.Message.GetAudioMessage().GetPTT() {
+		metadata[bus.MetadataKeyVoiceNote] = "true"
+	}
 	if info.PushName != "" {
 		metadata["user_name"] = info.PushName
 	}
@@ -427,7 +437,10 @@ func (c *WhatsAppChannel) Send(ctx context.Context, msg bus.OutboundMessage) ([]
 	}
 
 	c.mu.Lock()
-	client := c.client
+	client := c.outbound
+	if client == nil && c.client != nil {
+		client = c.client
+	}
 	c.mu.Unlock()
 	if client == nil || !client.IsConnected() {
 		return nil, fmt.Errorf("whatsapp connection not established: %w", channels.ErrTemporary)
@@ -438,6 +451,13 @@ func (c *WhatsAppChannel) Send(ctx context.Context, msg bus.OutboundMessage) ([]
 		return nil, fmt.Errorf("invalid chat id %q: %w", msg.ChatID, err)
 	}
 	waMsg := &waE2E.Message{Conversation: proto.String(msg.Content)}
+	if c.voiceReplies != nil && msg.Context.Raw[bus.MetadataKeyVoiceNote] == "true" && msg.Context.Raw["outbound_kind"] == "final" {
+		if voice, err := c.voiceReply(ctx, client, msg.Content); err == nil {
+			waMsg = voice
+		} else if !errors.Is(err, errVoiceFormat) {
+			logger.WarnCF("whatsapp", "Voice-note reply fell back to text", map[string]any{"error": err.Error()})
+		}
+	}
 
 	// Remember the ID before sending: the echo of this message on the linked
 	// account may arrive before SendMessage returns.

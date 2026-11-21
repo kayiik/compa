@@ -24,8 +24,8 @@ import (
 // target, or both: speech-to-text alone dictates what the user says, and
 // text-to-speech alone speaks the replies.
 const (
-	voiceModeCascade = "cascade"
-	voiceModeLive    = "live"
+	voiceModeCascade = config.VoiceModePushToTalk
+	voiceModeLive    = config.VoiceModeHandsFree
 )
 
 const (
@@ -45,6 +45,7 @@ func (h *Handler) registerVoiceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/voice/options", h.handleVoiceOptions)
 	mux.HandleFunc("POST /api/voice/transcribe", h.handleVoiceTranscribe)
 	mux.HandleFunc("POST /api/voice/synthesize", h.handleVoiceSynthesize)
+	mux.HandleFunc("POST /api/voice/call/test", h.handleTestVoiceCall)
 }
 
 // voiceSettings is the voice configuration the API reads and writes whole.
@@ -52,28 +53,38 @@ type voiceSettings struct {
 	Enabled bool   `json:"enabled"`
 	Mode    string `json:"mode"`
 	// STTTarget and TTSTarget are exact targets "instance-id/model-id".
-	STTTarget string `json:"stt_target"`
+	STTTarget   string `json:"stt_target"`
+	STTLanguage string `json:"stt_language"`
 	// STTViaChat makes STTTarget a chat model that transcribes.
 	STTViaChat bool   `json:"stt_via_chat"`
 	TTSTarget  string `json:"tts_target"`
 	// TTSVoice is the synthesis voice; empty uses the provider's default.
-	TTSVoice          string `json:"tts_voice"`
-	EchoTranscription bool   `json:"echo_transcription"`
+	TTSVoice          string                  `json:"tts_voice"`
+	EchoTranscription bool                    `json:"echo_transcription"`
+	SpeakReplies      bool                    `json:"speak_replies"`
+	ReplyToVoiceNotes bool                    `json:"reply_to_voice_notes"`
+	Call              *config.VoiceCallConfig `json:"call,omitempty"`
 }
 
 func voiceSettingsFromConfig(vc config.VoiceConfig) voiceSettings {
-	mode := vc.Mode
-	if mode == "" {
-		mode = voiceModeCascade
+	mode := config.NormalizeVoiceMode(vc.Mode)
+	var call *config.VoiceCallConfig
+	if vc.Call != (config.VoiceCallConfig{}) {
+		copy := vc.Call
+		call = &copy
 	}
 	return voiceSettings{
 		Enabled:           vc.Enabled,
 		Mode:              mode,
 		STTTarget:         vc.STTTarget,
+		STTLanguage:       vc.STTLanguage,
 		STTViaChat:        vc.STTViaChat,
 		TTSTarget:         vc.TTSTarget,
 		TTSVoice:          vc.TTSVoice,
 		EchoTranscription: vc.EchoTranscription,
+		SpeakReplies:      vc.SpeakReplies,
+		ReplyToVoiceNotes: vc.ReplyToVoiceNotes,
+		Call:              call,
 	}
 }
 
@@ -90,25 +101,35 @@ func (h *Handler) handleGetVoiceConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleUpdateVoiceConfig(w http.ResponseWriter, r *http.Request) {
-	var req voiceSettings
+	// Older clients omit the new preference, which takes the same default as
+	// an older config file. An explicit false still turns playback off.
+	req := voiceSettings{SpeakReplies: true}
 	if err := decodeStrictJSON(r, &req); err != nil {
 		http.Error(w, fmt.Sprintf("Invalid voice config: %v", err), http.StatusBadRequest)
 		return
 	}
 	settings := config.VoiceConfig{
 		Enabled:           req.Enabled,
-		Mode:              strings.TrimSpace(req.Mode),
+		Mode:              config.NormalizeVoiceMode(req.Mode),
 		STTTarget:         strings.TrimSpace(req.STTTarget),
+		STTLanguage:       strings.TrimSpace(req.STTLanguage),
 		STTViaChat:        req.STTViaChat,
 		TTSTarget:         strings.TrimSpace(req.TTSTarget),
 		TTSVoice:          strings.TrimSpace(req.TTSVoice),
 		EchoTranscription: req.EchoTranscription,
+		SpeakReplies:      req.SpeakReplies,
+		ReplyToVoiceNotes: req.ReplyToVoiceNotes,
 	}
-	if settings.Mode == "" {
-		settings.Mode = voiceModeCascade
+	if req.Call != nil {
+		settings.Call = *req.Call
+		settings.Call.Target = strings.TrimSpace(settings.Call.Target)
+		settings.Call.Voice = strings.TrimSpace(settings.Call.Voice)
+		settings.Call.Language = strings.TrimSpace(settings.Call.Language)
+		settings.Call.Protocol = strings.TrimSpace(settings.Call.Protocol)
+		settings.Call.Fallback = strings.TrimSpace(settings.Call.Fallback)
 	}
-	if settings.Mode != voiceModeCascade && settings.Mode != voiceModeLive {
-		http.Error(w, "Voice mode must be cascade or live", http.StatusBadRequest)
+	if err := settings.Validate(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	// Voice needs something to do: dictation, spoken replies, or both.
@@ -146,6 +167,29 @@ func (h *Handler) handleUpdateVoiceConfig(w http.ResponseWriter, r *http.Request
 	if settings.STTViaChat {
 		if err := checkChatTranscriptionTarget(cfg, settings.STTTarget); err != nil {
 			http.Error(w, fmt.Sprintf("Invalid %s target %q: %v", voice.SpeechToText, settings.STTTarget, err), http.StatusBadRequest)
+			return
+		}
+	}
+	// This dictation/playback API predates calls. Saving from an older client
+	// must not silently reset call settings maintained in config.json.
+	if req.Call == nil {
+		settings.Call = cfg.Voice.Call
+	}
+	if settings.Call.Target != "" {
+		target, _ := config.ParseExactModelTarget(settings.Call.Target)
+		var instance *config.ProviderInstanceConfig
+		for _, candidate := range cfg.ProviderInstances {
+			if candidate != nil && candidate.ID == target.InstanceID {
+				instance = candidate
+				break
+			}
+		}
+		if instance == nil || instance.State != config.ProviderInstanceStateEnabled {
+			http.Error(w, "The call provider instance is unavailable", http.StatusBadRequest)
+			return
+		}
+		if _, err := settings.Call.ResolveProtocol(instance); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 	}

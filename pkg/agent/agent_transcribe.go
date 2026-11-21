@@ -12,6 +12,9 @@ import (
 )
 
 func (al *AgentLoop) transcribeAudioInMessage(ctx context.Context, msg bus.InboundMessage) (bus.InboundMessage, bool) {
+	if recordedWebVoice(msg) {
+		return al.transcribeRecordedVoice(ctx, msg), true
+	}
 	if al.transcriber == nil || al.currentMediaStore() == nil || len(msg.Media) == 0 {
 		return msg, false
 	}

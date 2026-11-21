@@ -75,6 +75,7 @@ type Client struct {
 	role       Role
 	provider   core.Provider
 	credential coretransport.CredentialSource
+	language   string
 }
 
 // New returns the client of target for role, checking that the target's
@@ -107,6 +108,7 @@ func New(cfg *config.Config, target string, role Role, options Options) (*Client
 	return &Client{
 		Target: strings.TrimSpace(target), Model: resolved.Model, InstanceID: resolved.Instance.ID,
 		role: role, provider: provider, credential: credential,
+		language: strings.TrimSpace(cfg.Voice.STTLanguage),
 	}, nil
 }
 
@@ -192,6 +194,11 @@ func (c *Client) Transcribe(ctx context.Context, audio []byte, filename string) 
 	}
 	for name, value := range map[string]string{"model": c.Model, "response_format": "json"} {
 		if err := writer.WriteField(name, value); err != nil {
+			return nil, err
+		}
+	}
+	if c.language != "" {
+		if err := writer.WriteField("language", c.language); err != nil {
 			return nil, err
 		}
 	}

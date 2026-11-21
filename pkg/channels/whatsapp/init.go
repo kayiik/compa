@@ -1,6 +1,7 @@
 package whatsapp
 
 import (
+	"github.com/kayiik/compa/pkg/audio/tts"
 	"github.com/kayiik/compa/pkg/bus"
 	"github.com/kayiik/compa/pkg/channels"
 	"github.com/kayiik/compa/pkg/config"
@@ -16,7 +17,11 @@ func init() {
 				return nil, err
 			}
 			settings, _ := decoded.(*config.WhatsAppSettings)
-			return NewWhatsAppChannel(bc, channelName, b, StorePath(cfg, settings)), nil
+			channel := NewWhatsAppChannel(bc, channelName, b, StorePath(cfg, settings))
+			if cfg.Voice.Enabled && cfg.Voice.ReplyToVoiceNotes {
+				channel.voiceReplies = tts.DetectTTS(cfg)
+			}
+			return channel, nil
 		},
 	)
 }
