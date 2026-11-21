@@ -10,10 +10,13 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import {
+  type BundledSkillSupportItem,
   type SkillRegistrySearchResult,
   type SkillSearchResponse,
   type SkillSupportItem,
+  getBundledSkills,
   getSkills,
+  installBundledSkill,
   installSkill,
   searchSkills,
 } from "@/api/skills"
@@ -35,6 +38,14 @@ export function useHubMarketplace() {
   const { data: skillsData } = useQuery({
     queryKey: ["skills"],
     queryFn: getSkills,
+  })
+  const {
+    data: bundledSkillsData,
+    error: bundledSkillsError,
+    isPending: isBundledSkillsLoading,
+  } = useQuery({
+    queryKey: ["bundled-skills"],
+    queryFn: getBundledSkills,
   })
   const { data: toolsData } = useQuery({
     queryKey: ["tools"],
@@ -97,8 +108,26 @@ export function useHubMarketplace() {
       )
     },
   })
+  const installBundledMutation = useMutation({
+    mutationFn: installBundledSkill,
+    onSuccess: () => {
+      toast.success(t("pages.agent.skills.bundled_install_success"))
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : t("pages.agent.skills.bundled_install_error"),
+      )
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["skills"] })
+      void queryClient.invalidateQueries({ queryKey: ["bundled-skills"] })
+    },
+  })
 
   const allSkills = skillsData?.skills ?? []
+  const bundledSkills = bundledSkillsData?.skills ?? []
   const workspaceSkillsByName = new Map(
     allSkills
       .filter((skill) => skill.source === "workspace")
@@ -153,6 +182,10 @@ export function useHubMarketplace() {
     })
   }
 
+  const handleInstallBundled = (skill: BundledSkillSupportItem) => {
+    installBundledMutation.mutate(skill.name)
+  }
+
   const handleViewInstalled = () => {
     void navigate({ to: "/agent/skills" })
   }
@@ -188,12 +221,18 @@ export function useHubMarketplace() {
 
   const isInstallPending = (result: SkillRegistrySearchResult) =>
     installPendingKey === `${result.registry_name}:${result.slug}`
+  const isBundledInstallPending = (skill: BundledSkillSupportItem) =>
+    installBundledMutation.isPending &&
+    installBundledMutation.variables === skill.name
 
   return {
     marketQuery,
     submittedMarketQuery,
     canSearchMarketplace,
     canInstallFromMarketplace,
+    bundledSkills,
+    bundledSkillsError,
+    isBundledSkillsLoading,
     marketResults,
     marketSearchError,
     unavailableToolMessages,
@@ -203,9 +242,11 @@ export function useHubMarketplace() {
     setMarketQuery,
     handleSearchSubmit,
     handleInstall,
+    handleInstallBundled,
     handleViewInstalled,
     handleScroll,
     getInstalledSkill,
     isInstallPending,
+    isBundledInstallPending,
   }
 }

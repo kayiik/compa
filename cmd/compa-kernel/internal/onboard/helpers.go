@@ -65,6 +65,13 @@ func copyEmbeddedToTarget(targetDir string, force bool) (kept []string, err erro
 			return err
 		}
 
+		// Hardware guidance is shipped for an explicit install from the Skills
+		// hub, not copied into every new workspace. Existing user files are never
+		// pruned by onboarding, including when --force is used.
+		if path == "workspace/skills/hardware" && d.IsDir() {
+			return fs.SkipDir
+		}
+
 		// Skip directories
 		if d.IsDir() {
 			return nil

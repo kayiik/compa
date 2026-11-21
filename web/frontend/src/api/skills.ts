@@ -28,8 +28,19 @@ export interface SkillRegistrySearchResult {
   installed_name?: string
 }
 
+export interface BundledSkillSupportItem {
+  name: string
+  description: string
+  installed: boolean
+  installed_skill?: SkillSupportItem
+}
+
 interface SkillsResponse {
   skills: SkillSupportItem[]
+}
+
+export interface BundledSkillsResponse {
+  skills: BundledSkillSupportItem[]
 }
 
 export interface SkillSearchResponse {
@@ -61,6 +72,11 @@ export interface InstallSkillResponse {
   skill?: SkillSupportItem
 }
 
+export interface InstallBundledSkillResponse {
+  status: string
+  skill?: SkillSupportItem
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await launcherFetch(path, options)
   if (!res.ok) {
@@ -71,6 +87,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 export async function getSkills(): Promise<SkillsResponse> {
   return request<SkillsResponse>("/api/skills")
+}
+
+export async function getBundledSkills(): Promise<BundledSkillsResponse> {
+  return request<BundledSkillsResponse>("/api/skills/bundled")
 }
 
 export async function getSkill(name: string): Promise<SkillDetailResponse> {
@@ -98,6 +118,15 @@ export async function installSkill(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   })
+}
+
+export async function installBundledSkill(
+  name: string,
+): Promise<InstallBundledSkillResponse> {
+  return request<InstallBundledSkillResponse>(
+    `/api/skills/bundled/${encodeURIComponent(name)}/install`,
+    { method: "POST" },
+  )
 }
 
 export async function importSkill(file: File): Promise<SkillActionResponse> {

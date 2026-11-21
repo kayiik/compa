@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next"
 
 import { PageHeader } from "@/components/page-header"
 
+import { BundledSkillsPanel } from "./bundled-skills-panel"
 import { ResultsPanel } from "./results-panel"
 import { SearchPanel } from "./search-panel"
 import { useHubMarketplace } from "./use-hub-marketplace"
@@ -27,6 +28,15 @@ export function HubPage() {
               unavailableToolMessages={hub.unavailableToolMessages}
               onMarketQueryChange={hub.setMarketQuery}
               onSearchSubmit={hub.handleSearchSubmit}
+            />
+
+            <BundledSkillsPanel
+              skills={hub.bundledSkills}
+              isLoading={hub.isBundledSkillsLoading}
+              error={hub.bundledSkillsError}
+              isInstallPending={hub.isBundledInstallPending}
+              onInstall={hub.handleInstallBundled}
+              onViewInstalled={hub.handleViewInstalled}
             />
 
             <ResultsPanel
