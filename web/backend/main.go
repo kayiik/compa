@@ -438,7 +438,7 @@ func launcherAllowlistBypassLogPolicy(
 }
 
 func main() {
-	port := flag.String("port", "18800", "Port to listen on")
+	port := flag.String("port", "18800", "Port to listen on (0 selects an available port)")
 	host := flag.String("host", "", "Host to listen on (overrides -public when set)")
 	public := flag.Bool("public", false, "Listen on all interfaces (dual-stack) instead of localhost only")
 	noBrowser = flag.Bool("no-browser", false, "Do not auto-open browser on startup")
@@ -622,12 +622,13 @@ func main() {
 	}
 
 	portNum, err := strconv.Atoi(effectivePort)
-	if err != nil || portNum < 1 || portNum > 65535 {
+	if err != nil || portNum < 0 || portNum > 65535 {
 		if err == nil {
-			err = errors.New("must be in range 1-65535")
+			err = errors.New("must be in range 0-65535")
 		}
 		logger.Fatalf("Invalid port %q: %v", effectivePort, err)
 	}
+	effectivePort = strconv.Itoa(portNum)
 
 	// Open the bcrypt password store (creates the DB file on first run).
 	passwordStore, closeStore, sqliteErr, authStoreErr := openPasswordStore(homeDir, launcherPath, launcherCfg)
@@ -682,6 +683,10 @@ func main() {
 		logger.Fatalf("Failed to open launcher listener(s): %v", err)
 	}
 	listeners := openResult.Listeners
+	// netbind holds the OS-selected port; all URLs/runtime options must report
+	// that address rather than the requested port 0.
+	effectivePort = openResult.Port
+	portNum, _ = strconv.Atoi(effectivePort)
 
 	dashboardSession, dashErr := middleware.NewLauncherDashboardSession()
 	if dashErr != nil {

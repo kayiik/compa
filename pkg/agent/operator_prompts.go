@@ -55,6 +55,8 @@ type operatorPrompt struct {
 	// chat is the chat a question waits in; at most one per chat.
 	chat      string
 	questions []bus.Question
+	// requestID correlates an owner question with its runtime/hook event ID.
+	requestID string
 	answer    chan promptAnswer
 }
 
@@ -138,10 +140,14 @@ func (r *operatorPrompts) deliver(id string, kind promptKind, answer promptAnswe
 
 // question returns the question prompt waiting in chat, if any.
 func (r *operatorPrompts) question(chat string) (string, []bus.Question, bool) {
+	return r.questionForRequest(chat, "")
+}
+
+func (r *operatorPrompts) questionForRequest(chat, requestID string) (string, []bus.Question, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for id, p := range r.pending {
-		if p.kind == promptQuestion && p.chat == chat {
+		if p.kind == promptQuestion && p.chat == chat && (requestID == "" || p.requestID == requestID) {
 			return id, p.questions, true
 		}
 	}

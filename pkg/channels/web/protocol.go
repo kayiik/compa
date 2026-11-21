@@ -23,9 +23,11 @@ const (
 	TypeMessageCreate = "message.create"
 	TypeMessageUpdate = "message.update"
 	TypeMessageDelete = "message.delete"
-	TypeMediaCreate   = "media.create"
-	TypeTypingStart   = "typing.start"
-	TypeTypingStop    = "typing.stop"
+	// TypeMessageTranscript updates the owner's recorded message.
+	TypeMessageTranscript = "message.transcript"
+	TypeMediaCreate       = "media.create"
+	TypeTypingStart       = "typing.start"
+	TypeTypingStop        = "typing.stop"
 	// TypeTurnStart and TypeTurnEnd frame each turn that answers the
 	// session's messages; turn.end comes after every frame of the reply.
 	TypeTurnStart = "turn.start"

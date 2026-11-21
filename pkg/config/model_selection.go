@@ -64,6 +64,7 @@ func (c *Config) ValidateModelSelections() error {
 	for _, target := range []configField{
 		{"voice.stt_target", c.Voice.STTTarget},
 		{"voice.tts_target", c.Voice.TTSTarget},
+		{"voice.call.target", c.Voice.Call.Target},
 	} {
 		if strings.TrimSpace(target.value) == "" {
 			continue

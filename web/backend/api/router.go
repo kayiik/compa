@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"golang.org/x/time/rate"
+
 	"github.com/kayiik/compa/pkg/modelservice"
 	"github.com/kayiik/compa/web/backend/launcherconfig"
 )
@@ -43,6 +45,10 @@ type Handler struct {
 	// may not have reached the running gateway yet; while it is not zero,
 	// the gateway status leaves the live parts of the config out.
 	pendingLiveApplies atomic.Int32
+	// automationLimiters is keyed by immutable trigger-token ID, not display
+	// name, so renaming a token can never reset its request budget.
+	automationMu       sync.Mutex
+	automationLimiters map[string]*rate.Limiter
 	extensionFlowsState
 }
 
@@ -53,6 +59,7 @@ func NewHandler(configPath string) *Handler {
 		serverPort:                 launcherconfig.DefaultPort,
 		serverAllowLocalhostBypass: launcherconfig.Default().AllowLocalhostBypass,
 		extensionFlowsState:        extensionFlowsState{extensionFlows: make(map[string]*extensionFlow)},
+		automationLimiters:         make(map[string]*rate.Limiter),
 	}
 	h.providerCredentialResolver = modelservice.ResolveCredentialReference
 	h.providerCatalogHTTPClient = http.DefaultClient
@@ -124,6 +131,9 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	// Skills and tools support/actions
 	h.registerSkillRoutes(mux)
 	h.registerToolRoutes(mux)
+
+	// Main-agent automation trigger tokens and machine turn endpoint.
+	h.registerAutomationRoutes(mux)
 
 	// OS startup / launch-at-login
 	h.registerStartupRoutes(mux)

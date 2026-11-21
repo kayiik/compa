@@ -151,7 +151,7 @@ func (al *AgentLoop) resolveQuestions(
 	}
 	// The owner may take ownerQuestionTimeout to answer, so the owner is
 	// asked outside the hooks' timeout.
-	return al.askOwnerQuestions(ctx, inbound, questions)
+	return al.askOwnerQuestions(ctx, inbound, questions, id, meta)
 }
 
 // askOwnerQuestions asks the owner questions where an approval would be
@@ -161,6 +161,8 @@ func (al *AgentLoop) askOwnerQuestions(
 	ctx context.Context,
 	inbound *bus.InboundContext,
 	questions []bus.Question,
+	requestID string,
+	meta HookMeta,
 ) questionResult {
 	if al.questions == nil {
 		return questionResult{outcome: questionUnavailable, reason: questionNoChatReason}
@@ -187,7 +189,9 @@ func (al *AgentLoop) askOwnerQuestions(
 		kind:      promptQuestion,
 		chat:      chatKey(target.channel, target.chatID, target.topicID()),
 		questions: questions,
+		requestID: requestID,
 	}, timeout, func(id string) error {
+		al.emitEvent(runtimeevents.KindQuestionWaiting, meta, QuestionRequestedPayload{QuestionID: requestID, Questions: cloneQuestions(questions)})
 		if presenter == nil {
 			if err := al.postApprovalRequest(ctx, target, questionText(questions)); err != nil {
 				return err
@@ -471,11 +475,24 @@ func optionLabel(q bus.Question, label string) (string, bool) {
 // other text starting with "/" (a path, say) is an answer. Only the owner's
 // answer counts.
 func (al *AgentLoop) questionReply(ctx context.Context, msg bus.InboundMessage) (reply string, handled bool) {
-	if al.questions == nil || isScheduledTurn(ctx) {
+	if al.questions == nil || isScheduledTurn(ctx) || inboundFromAutomation(&msg.Context) {
 		return "", false
 	}
-	id, questions, waiting := al.questions.prompts.question(chatKey(msg.Channel, msg.ChatID, msg.Context.TopicID))
+	expected := ""
+	if fromVoiceCall(msg.Context) && msg.Context.Raw[bus.MetadataKeyCallControl] == "" {
+		expected = msg.Context.Raw[bus.MetadataKeyCallQuestionID]
+		if expected == "" {
+			return "", false
+		}
+	}
+	id, questions, waiting := al.questions.prompts.questionForRequest(chatKey(msg.Channel, msg.ChatID, msg.Context.TopicID), expected)
+	if expected != "" && !waiting {
+		return questionNotWaitingReply, true
+	}
 	name, isCommand := commands.CommandName(msg.Content)
+	if expected != "" {
+		isCommand = false
+	}
 	if isCommand && name != "cancel" && !al.isRegisteredCommand(name) {
 		isCommand = false
 	}
@@ -508,6 +525,9 @@ func (al *AgentLoop) questionReply(ctx context.Context, msg bus.InboundMessage) 
 		err = al.questions.respond(id, answers, false)
 	}
 	if errors.Is(err, errQuestionGone) {
+		if expected != "" {
+			return questionNotWaitingReply, true
+		}
 		// Answered or expired meanwhile: the message is an ordinary one.
 		return "", false
 	}

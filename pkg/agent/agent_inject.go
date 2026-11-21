@@ -147,7 +147,7 @@ func (al *AgentLoop) StateManager() *state.Manager {
 // a scheduled one, or on a channel that can't receive messages, such as the
 // terminal, leaves it unchanged.
 func (al *AgentLoop) recordOwnerChat(ctx context.Context, inbound *bus.InboundContext) {
-	if al.state == nil || inbound == nil || isScheduledTurn(ctx) || !inboundFromOwner(inbound) {
+	if al.state == nil || inbound == nil || isScheduledTurn(ctx) || inboundFromAutomation(inbound) || !inboundFromOwner(inbound) {
 		return
 	}
 	channel := strings.TrimSpace(inbound.Channel)

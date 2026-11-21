@@ -48,9 +48,12 @@ export async function loadSessionMessages(
 ): Promise<LoadedSession> {
   const detail = await getSessionHistory(sessionId)
   const messages = detail.messages.map((message, index) => ({
-    id: `hist-${index}-${Date.now()}`,
+    id: message.call
+      ? `record-${message.call.id}`
+      : message.voice?.message_id || `hist-${index}-${Date.now()}`,
     role: message.role,
     content: message.content,
+    origin: message.origin,
     kind: message.role === "assistant" ? (message.kind ?? "normal") : undefined,
     modelName: message.model_name,
     servedTarget: message.served_target,
@@ -64,6 +67,17 @@ export async function loadSessionMessages(
       attachments: message.attachments,
     }),
     timestamp: message.created_at ?? detail.updated,
+    call: message.call,
+    ...(message.voice
+      ? {
+          voice: {
+            url: message.voice.url,
+            durationMs: message.voice.duration_ms ?? 0,
+            transcript: message.voice.transcript,
+            error: message.voice.error,
+          },
+        }
+      : {}),
   }))
   const selection = [...detail.messages]
     .reverse()
@@ -83,6 +97,7 @@ function normalizeMessageTimestamp(timestamp: number | string): string {
 }
 
 function messageSignature(message: ChatMessage): string {
+  if (message.call) return `call\u0000${message.call.id}`
   const attachmentSignature = (message.attachments ?? [])
     .map(
       (attachment) =>
@@ -90,7 +105,7 @@ function messageSignature(message: ChatMessage): string {
     )
     .join("\u0002")
 
-  return `${message.role}\u0000${message.content}\u0000${normalizeMessageTimestamp(
+  return `${message.role}\u0000${message.origin ?? ""}\u0000${message.content}\u0000${normalizeMessageTimestamp(
     message.timestamp,
   )}\u0000${message.kind ?? ""}\u0000${message.modelName ?? ""}\u0000${attachmentSignature}\u0000${toolCallsSignature(
     message.toolCalls,
@@ -131,8 +146,12 @@ export function mergeHistoryMessages(
 // Live and saved copies of one message differ in id and timestamp, so after
 // a reconnect they are matched by what they say.
 function contentSignature(message: ChatMessage): string {
+  if (message.call) return `call\u0000${message.call.id}`
+  // The transcript may arrive while disconnected. Correlate recordings by
+  // the persisted client ID, not their changing transcript or data URL.
+  if (message.voice) return `voice\u0000${message.id}`
   const kind = message.role === "assistant" ? (message.kind ?? "normal") : ""
-  return `${message.role}\u0000${kind}\u0000${message.content.trim()}`
+  return `${message.role}\u0000${kind}\u0000${message.origin ?? ""}\u0000${message.content.trim()}`
 }
 
 /**

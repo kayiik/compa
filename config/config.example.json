@@ -300,11 +300,23 @@
   },
   "voice": {
     "enabled": false,
-    "mode": "cascade",
+    "mode": "push_to_talk",
     "stt_target": "",
+    "stt_language": "",
     "tts_target": "",
     "tts_voice": "",
-    "echo_transcription": false
+    "echo_transcription": false,
+    "speak_replies": true,
+    "reply_to_voice_notes": false,
+    "call": {
+      "target": "",
+      "voice": "",
+      "language": "",
+      "max_minutes": 30,
+      "idle_seconds": 120,
+      "fallback": "hands_free",
+      "protocol": ""
+    }
   },
   "hooks": {
     "enabled": true,

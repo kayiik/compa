@@ -433,34 +433,7 @@ func TestPublishOutboundMedia_MirrorsContextToLegacyFields(t *testing.T) {
 	}
 }
 
-func TestPublishAudioChunkSubscribe(t *testing.T) {
-	mb := NewMessageBus()
-	defer mb.Close()
-
-	chunk := AudioChunk{
-		SessionID: "voice-1",
-		SpeakerID: "speaker-1",
-		ChatID:    "chat-1",
-		Channel:   "discord",
-		Sequence:  7,
-		Format:    "opus",
-		Data:      []byte{0x01, 0x02},
-	}
-
-	if err := mb.PublishAudioChunk(context.Background(), chunk); err != nil {
-		t.Fatalf("PublishAudioChunk failed: %v", err)
-	}
-
-	got, ok := <-mb.AudioChunksChan()
-	if !ok {
-		t.Fatal("AudioChunksChan returned ok=false")
-	}
-	if got.SessionID != "voice-1" || got.Sequence != 7 {
-		t.Fatalf("unexpected audio chunk: %+v", got)
-	}
-}
-
-func TestPublishAudioChunk_BackpressureDropPublishesRuntimeEvent(t *testing.T) {
+func TestBudgetedPublishBackpressureDropPublishesRuntimeEvent(t *testing.T) {
 	eventBus := runtimeevents.NewBus()
 	defer func() {
 		if err := eventBus.Close(); err != nil {
@@ -480,85 +453,46 @@ func TestPublishAudioChunk_BackpressureDropPublishesRuntimeEvent(t *testing.T) {
 	defer mb.Close()
 	mb.SetEventPublisher(eventBus)
 
-	for i := range defaultBusBufferSize * 4 {
-		if pubErr := mb.PublishAudioChunk(context.Background(), AudioChunk{
-			SessionID: "voice-1",
-			SpeakerID: "speaker-1",
-			ChatID:    "chat-1",
-			Channel:   "discord",
-			Sequence:  uint64(i),
-			Format:    "opus",
-			Data:      []byte{0x01},
-		}); pubErr != nil {
+	msg := InboundMessage{Context: InboundContext{Channel: "web", ChatID: "room", SenderID: "owner"}, Content: "fill"}
+	for i := range defaultBusBufferSize {
+		if pubErr := mb.PublishInbound(context.Background(), msg); pubErr != nil {
 			t.Fatalf("fill failed at %d: %v", i, pubErr)
 		}
 	}
 
-	err = mb.PublishAudioChunk(context.Background(), AudioChunk{
-		SessionID: "voice-1",
-		SpeakerID: "speaker-1",
-		ChatID:    "chat-1",
-		Channel:   "discord",
-		Sequence:  999,
-		Format:    "opus",
-		Data:      []byte{0x01},
-	})
+	const budget = 20 * time.Millisecond
+	err = publish(context.Background(), mb, mb.inbound, msg, publishPolicy{stream: "inbound", timeout: budget}, &mb.inboundStats, runtimeScopeFromInboundContext(msg.Context))
 	if !errors.Is(err, ErrBusBackpressure) {
-		t.Fatalf("PublishAudioChunk() error = %v, want %v", err, ErrBusBackpressure)
+		t.Fatalf("budgeted publish error = %v, want %v", err, ErrBusBackpressure)
 	}
 
 	evt := receiveBusRuntimeEvent(t, eventsCh)
 	if evt.Kind != runtimeevents.KindBusMessageDropped ||
-		evt.Source.Name != "audio_chunk" ||
+		evt.Source.Name != "inbound" ||
 		evt.Severity != runtimeevents.SeverityWarn {
 		t.Fatalf("drop event = %+v", evt)
 	}
-	if evt.Scope.Channel != "discord" || evt.Scope.ChatID != "chat-1" {
+	if evt.Scope.Channel != "web" || evt.Scope.ChatID != "room" {
 		t.Fatalf("drop event scope = %+v", evt.Scope)
 	}
-	if evt.Attrs["stream"] != "audio_chunk" ||
+	if evt.Attrs["stream"] != "inbound" ||
 		evt.Attrs["reason"] != "queue_full_timeout" ||
-		evt.Attrs["wait_ms"] != defaultAudioPublishTimeout.Milliseconds() ||
-		evt.Attrs["queue_depth"] != defaultBusBufferSize*4 ||
-		evt.Attrs["queue_capacity"] != defaultBusBufferSize*4 ||
+		evt.Attrs["wait_ms"] != budget.Milliseconds() ||
+		evt.Attrs["queue_depth"] != defaultBusBufferSize ||
+		evt.Attrs["queue_capacity"] != defaultBusBufferSize ||
 		evt.Attrs["dropped_total"] != uint64(1) {
 		t.Fatalf("drop event attrs = %#v", evt.Attrs)
 	}
 
 	stats := mb.Stats()
-	if stats.AudioChunks.DroppedTotal != 1 {
-		t.Fatalf("AudioChunks dropped = %d, want 1", stats.AudioChunks.DroppedTotal)
+	if stats.Inbound.DroppedTotal != 1 {
+		t.Fatalf("inbound dropped = %d, want 1", stats.Inbound.DroppedTotal)
 	}
-	if stats.AudioChunks.Depth != defaultBusBufferSize*4 {
-		t.Fatalf("AudioChunks depth = %d, want %d", stats.AudioChunks.Depth, defaultBusBufferSize*4)
+	if stats.Inbound.Depth != defaultBusBufferSize {
+		t.Fatalf("inbound depth = %d, want %d", stats.Inbound.Depth, defaultBusBufferSize)
 	}
-	wantWaitMS := defaultAudioPublishTimeout.Milliseconds()
-	if stats.AudioChunks.LastDropWaitMillis != wantWaitMS {
-		t.Fatalf("AudioChunks last wait ms = %d, want %d", stats.AudioChunks.LastDropWaitMillis, wantWaitMS)
-	}
-}
-
-func TestPublishVoiceControlSubscribe(t *testing.T) {
-	mb := NewMessageBus()
-	defer mb.Close()
-
-	ctrl := VoiceControl{
-		SessionID: "voice-1",
-		ChatID:    "chat-1",
-		Type:      "command",
-		Action:    "start",
-	}
-
-	if err := mb.PublishVoiceControl(context.Background(), ctrl); err != nil {
-		t.Fatalf("PublishVoiceControl failed: %v", err)
-	}
-
-	got, ok := <-mb.VoiceControlsChan()
-	if !ok {
-		t.Fatal("VoiceControlsChan returned ok=false")
-	}
-	if got.Type != "command" || got.Action != "start" {
-		t.Fatalf("unexpected voice control: %+v", got)
+	if stats.Inbound.LastDropWaitMillis != budget.Milliseconds() {
+		t.Fatalf("inbound last wait ms = %d, want %d", stats.Inbound.LastDropWaitMillis, budget.Milliseconds())
 	}
 }
 
@@ -849,29 +783,20 @@ func TestMessageBusHealthCheckIncludesQueueDepthAndDrops(t *testing.T) {
 		t.Fatal("HealthCheck message should not be empty")
 	}
 
-	for i := range cap(mb.audioChunks) {
-		if err := mb.PublishAudioChunk(context.Background(), AudioChunk{
-			Channel:  "discord",
-			ChatID:   "voice-room",
-			Sequence: uint64(i),
-			Data:     []byte("fill"),
-		}); err != nil {
-			t.Fatalf("fill audio buffer at %d: %v", i, err)
+	msgIn := InboundMessage{Context: InboundContext{Channel: "web", ChatID: "room", SenderID: "owner"}, Content: "fill"}
+	for i := range cap(mb.inbound) {
+		if err := mb.PublishInbound(context.Background(), msgIn); err != nil {
+			t.Fatalf("fill inbound buffer at %d: %v", i, err)
 		}
 	}
-	_ = mb.PublishAudioChunk(context.Background(), AudioChunk{
-		Channel:  "discord",
-		ChatID:   "voice-room",
-		Sequence: 999,
-		Data:     []byte("overflow"),
-	})
+	_ = publish(context.Background(), mb, mb.inbound, msgIn, publishPolicy{stream: "inbound", timeout: time.Millisecond}, &mb.inboundStats, runtimeScopeFromInboundContext(msgIn.Context))
 
 	stats := mb.Stats()
-	if stats.AudioChunks.Depth != cap(mb.audioChunks) {
-		t.Fatalf("audio depth = %d, want %d", stats.AudioChunks.Depth, cap(mb.audioChunks))
+	if stats.Inbound.Depth != cap(mb.inbound) {
+		t.Fatalf("inbound depth = %d, want %d", stats.Inbound.Depth, cap(mb.inbound))
 	}
-	if stats.AudioChunks.DroppedTotal != 1 {
-		t.Fatalf("audio dropped = %d, want 1", stats.AudioChunks.DroppedTotal)
+	if stats.Inbound.DroppedTotal != 1 {
+		t.Fatalf("inbound dropped = %d, want 1", stats.Inbound.DroppedTotal)
 	}
 }
 

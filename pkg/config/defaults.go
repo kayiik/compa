@@ -264,7 +264,10 @@ func DefaultConfig() *Config {
 			MonitorUSB: true,
 		},
 		Voice: VoiceConfig{
+			Mode:              VoiceModePushToTalk,
 			EchoTranscription: false,
+			SpeakReplies:      true,
+			Call:              DefaultVoiceCallConfig(),
 		},
 		Commands: CommandsConfig{
 			OwnerOnly: true,

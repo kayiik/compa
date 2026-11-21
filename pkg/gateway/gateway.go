@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,7 +20,7 @@ import (
 	"github.com/kayiik/compa/internal/moduleagent"
 	"github.com/kayiik/compa/pkg/agent"
 	"github.com/kayiik/compa/pkg/audio/asr"
-	"github.com/kayiik/compa/pkg/audio/tts"
+	"github.com/kayiik/compa/pkg/automation"
 	"github.com/kayiik/compa/pkg/bus"
 	"github.com/kayiik/compa/pkg/channels"
 	_ "github.com/kayiik/compa/pkg/channels/slack"
@@ -105,16 +104,16 @@ func awaitReload(ctx context.Context, trigger func(done chan error) error) error
 }
 
 type services struct {
-	CronService      *cron.CronService
-	HeartbeatService *heartbeat.HeartbeatService
-	MediaStore       media.MediaStore
-	ChannelManager   *channels.Manager
-	DeviceService    *devices.Service
-	HealthServer     *health.Server
-	VoiceAgentCancel context.CancelFunc
-	manualReloadChan chan reloadRequest
-	reloading        atomic.Bool
-	authToken        string
+	CronService       *cron.CronService
+	HeartbeatService  *heartbeat.HeartbeatService
+	MediaStore        media.MediaStore
+	ChannelManager    *channels.Manager
+	AutomationService *automationService
+	DeviceService     *devices.Service
+	HealthServer      *health.Server
+	manualReloadChan  chan reloadRequest
+	reloading         atomic.Bool
+	authToken         string
 	// homePath is the Compa home, where the cron store lives.
 	homePath string
 }
@@ -125,27 +124,6 @@ const agentLoopCheck = "agent_loop"
 
 // heartbeatOK is the heartbeat reply that means nothing needs attention.
 const heartbeatOK = "HEARTBEAT_OK"
-
-func logChannelVoiceCapabilities(cm *channels.Manager, asrAvailable bool, ttsAvailable bool) {
-	if cm == nil {
-		return
-	}
-
-	names := cm.GetEnabledChannels()
-	sort.Strings(names)
-	for _, name := range names {
-		ch, ok := cm.GetChannel(name)
-		if !ok {
-			continue
-		}
-		caps := channels.DetectVoiceCapabilities(name, ch, asrAvailable, ttsAvailable)
-		logger.InfoCF("voice", "Channel voice capabilities", map[string]any{
-			"channel": name,
-			"asr":     caps.ASR,
-			"tts":     caps.TTS,
-		})
-	}
-}
 
 // newModelResolver resolves every model selection the gateway runs on — the
 // agents' default, image and light models, /switch model, hook rewrites and
@@ -254,7 +232,7 @@ func Run(debug bool, homePath, configPath string, allowEmptyStartup bool) (runEr
 	}
 
 	// Enforce singleton: write PID file with generated token.
-	pidData, err := pid.WritePidFile(homePath, bindPlan.ProbeHost, cfg.Gateway.Port)
+	pidData, err := pid.WritePidFile(homePath, bindPlan.ProbeHost, gatewayListenerPort(cfg.Gateway.Port, listenResult))
 	if err != nil {
 		logger.Warnf("write pid file failed: %v", err)
 		for _, ln := range listenResult.Listeners {
@@ -303,13 +281,17 @@ func Run(debug bool, homePath, configPath string, allowEmptyStartup bool) (runEr
 	if err != nil {
 		return err
 	}
-	// All services (channels + shared HTTP server) are up; mark the health
-	// server ready so GET /ready reports "ready". The health endpoints are
-	// mounted on the shared gateway mux, so Health.Server.Start() (which would
-	// otherwise set this) is never called — we flip the flag explicitly here.
+	callService, err := newCallService(agentLoop, msgBus, func() (*config.Config, error) {
+		return config.LoadConfig(configPath)
+	}, resolveCallTarget)
+	if err != nil {
+		return err
+	}
+	runningServices.ChannelManager.SetCallService(callService)
+	// Record the applied config before publishing readiness. Health endpoints
+	// share the gateway mux; ready is set below once their control callbacks are
+	// installed, rather than by Health.Server.Start().
 	runningServices.HealthServer.SetConfigDigest(config.NewRestartSignature(cfg).Digest())
-	runningServices.HealthServer.SetReady(true)
-	publishGatewayEvent(agentLoop, runtimeevents.KindGatewayReady, startedAt, nil)
 	// Prompts that waited when Compa last stopped are gone with their turn;
 	// tell the owner they were cancelled. Web chats usually have no socket
 	// open yet, so theirs wait for the session to reconnect.
@@ -355,7 +337,7 @@ func Run(debug bool, homePath, configPath string, allowEmptyStartup bool) (runEr
 	agentLoop.SetReloadFunc(func() error { return reloadTrigger(nil) })
 
 	for _, bindHost := range listenResult.BindHosts {
-		fmt.Printf("✓ Gateway started on %s\n", net.JoinHostPort(bindHost, strconv.Itoa(cfg.Gateway.Port)))
+		fmt.Printf("✓ Gateway started on %s\n", net.JoinHostPort(bindHost, listenResult.Port))
 	}
 	// Only someone at a terminal can press it; Compa's own logs never ask.
 	if term.IsTerminal(int(os.Stdout.Fd())) {
@@ -380,6 +362,10 @@ func Run(debug bool, homePath, configPath string, allowEmptyStartup bool) (runEr
 	// POST /shutdown is how the launcher stops the kernel where it can't
 	// send a SIGTERM (Windows); it shuts down the same way.
 	runningServices.HealthServer.SetShutdownFunc(shutdownRequester(sigChan))
+	// Ready means the control routes are installed too. Publishing it before
+	// SetShutdownFunc allowed a ready gateway to answer shutdown with 503.
+	runningServices.HealthServer.SetReady(true)
+	publishGatewayEvent(agentLoop, runtimeevents.KindGatewayReady, startedAt, nil)
 
 	for {
 		select {
@@ -427,8 +413,8 @@ func Run(debug bool, homePath, configPath string, allowEmptyStartup bool) (runEr
 }
 
 func preCheckConfig(cfg *config.Config) error {
-	if cfg.Gateway.Port <= 0 || cfg.Gateway.Port > 65535 {
-		return fmt.Errorf("invalid gateway port: %d, port must be between 1 and 65535", cfg.Gateway.Port)
+	if cfg.Gateway.Port < 0 || cfg.Gateway.Port > 65535 {
+		return fmt.Errorf("invalid gateway port: %d, port must be between 0 and 65535", cfg.Gateway.Port)
 	}
 	return nil
 }
@@ -626,8 +612,6 @@ func setupAndStartServices(
 		logger.InfoCF("voice", "Transcription enabled (agent-level)", map[string]any{"provider": transcriber.Name()})
 	}
 
-	ttsAvailable := tts.DetectTTS(cfg) != nil
-
 	enabledChannels := runningServices.ChannelManager.GetEnabledChannels()
 	if len(enabledChannels) > 0 {
 		fmt.Printf("✓ Channels enabled: %s\n", enabledChannels)
@@ -636,35 +620,35 @@ func setupAndStartServices(
 	}
 
 	runningServices.authToken = authToken
-	runningServices.HealthServer = health.NewServer(listenResult.ProbeHost, cfg.Gateway.Port, authToken)
+	boundPort := gatewayListenerPort(cfg.Gateway.Port, listenResult)
+	runningServices.HealthServer = health.NewServer(listenResult.ProbeHost, boundPort, authToken)
 
 	var listenAddr string
 	if len(listenResult.Listeners) > 0 {
 		listenAddr = listenResult.Listeners[0].Addr().String()
 	} else {
-		listenAddr = net.JoinHostPort(listenResult.ProbeHost, strconv.Itoa(cfg.Gateway.Port))
+		listenAddr = net.JoinHostPort(listenResult.ProbeHost, strconv.Itoa(boundPort))
 	}
 	runningServices.ChannelManager.SetupHTTPServerListeners(
 		listenResult.Listeners,
 		listenAddr,
 		runningServices.HealthServer,
 	)
+	runningServices.AutomationService, err = newAutomationService(msgBus, agentLoop.RuntimeEventBus(), authToken)
+	if err != nil {
+		return nil, fmt.Errorf("error setting up automation service: %w", err)
+	}
+	if err = runningServices.ChannelManager.RegisterHTTPHandler(automation.GatewayPathPrefix, runningServices.AutomationService); err != nil {
+		runningServices.AutomationService.Close()
+		return nil, fmt.Errorf("error registering automation service: %w", err)
+	}
 
 	if err = runningServices.ChannelManager.StartAll(context.Background()); err != nil {
+		runningServices.AutomationService.Close()
 		return nil, fmt.Errorf("error starting channels: %w", err)
 	}
 
-	logChannelVoiceCapabilities(runningServices.ChannelManager, transcriber != nil, ttsAvailable)
-
-	if transcriber != nil {
-		// Start Voice Agent Orchestrator after channels are ready.
-		vaCtx, vaCancel := context.WithCancel(context.Background())
-		runningServices.VoiceAgentCancel = vaCancel
-		voiceAgent := asr.NewAgent(msgBus, transcriber)
-		voiceAgent.Start(vaCtx)
-	}
-
-	healthAddr := net.JoinHostPort(listenResult.ProbeHost, strconv.Itoa(cfg.Gateway.Port))
+	healthAddr := net.JoinHostPort(listenResult.ProbeHost, strconv.Itoa(boundPort))
 	fmt.Printf(
 		"✓ Health endpoints available at http://%s/health, /ready and /reload (POST)\n",
 		healthAddr,
@@ -692,8 +676,8 @@ func stopAndCleanupServices(runningServices *services, shutdownTimeout time.Dura
 	if !isReload && runningServices.ChannelManager != nil {
 		runningServices.ChannelManager.StopAll(shutdownCtx)
 	}
-	if runningServices.VoiceAgentCancel != nil {
-		runningServices.VoiceAgentCancel()
+	if !isReload && runningServices.AutomationService != nil {
+		runningServices.AutomationService.Close()
 	}
 	if runningServices.DeviceService != nil {
 		runningServices.DeviceService.Stop()
@@ -868,18 +852,10 @@ func restartServices(
 	al.SetTranscriber(transcriber)
 	if transcriber != nil {
 		logger.InfoCF("voice", "Transcription re-enabled (agent-level)", map[string]any{"provider": transcriber.Name()})
-
-		// Start Voice Agent Orchestrator on reload
-		vaCtx, vaCancel := context.WithCancel(context.Background())
-		runningServices.VoiceAgentCancel = vaCancel
-		voiceAgent := asr.NewAgent(msgBus, transcriber)
-		voiceAgent.Start(vaCtx)
 	} else {
 		logger.InfoCF("voice", "Transcription disabled", nil)
 	}
 
-	ttsAvailable := tts.DetectTTS(cfg) != nil
-	logChannelVoiceCapabilities(runningServices.ChannelManager, transcriber != nil, ttsAvailable)
 	// NOTE: PID file is written once at startup and not updated on reload.
 	// Changing the gateway listen address requires a full restart.
 

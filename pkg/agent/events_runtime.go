@@ -1,13 +1,40 @@
 package agent
 
-import runtimeevents "github.com/kayiik/compa/pkg/events"
+import (
+	"context"
+
+	runtimeevents "github.com/kayiik/compa/pkg/events"
+)
 
 func (al *AgentLoop) publishRuntimeEvent(evt runtimeevents.Event) {
 	if al == nil || al.runtimeEvents == nil {
 		return
 	}
 
+	if isTurnStatusEvent(evt.Kind) {
+		// The launcher derives external automation status from these lifecycle
+		// events. Deliver them to its blocking tracker rather than dropping a
+		// terminal event when a subscriber queue is briefly full.
+		al.runtimeEvents.Publish(context.Background(), evt)
+		return
+	}
 	al.runtimeEvents.PublishNonBlocking(evt)
+}
+
+func isTurnStatusEvent(kind runtimeevents.Kind) bool {
+	switch kind {
+	case runtimeevents.KindAgentTurnStart,
+		runtimeevents.KindAgentSteeringInjected,
+		runtimeevents.KindAgentTurnEnd,
+		runtimeevents.KindAgentInputCancelled,
+		runtimeevents.KindApprovalRequested,
+		runtimeevents.KindApprovalResolved,
+		runtimeevents.KindQuestionWaiting,
+		runtimeevents.KindQuestionResolved:
+		return true
+	default:
+		return false
+	}
 }
 
 func runtimeScopeFromHookMeta(meta HookMeta, eventCtx *TurnContext) runtimeevents.Scope {

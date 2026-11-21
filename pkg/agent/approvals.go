@@ -360,7 +360,14 @@ type approvalChat struct {
 // that chat can't receive the request.
 func (al *AgentLoop) approvalTarget(ctx context.Context, inbound *bus.InboundContext) (approvalChat, bool) {
 	var target approvalChat
-	if turnSenderIsOwner(ctx, inbound) {
+	if inboundFromAutomation(inbound) {
+		// A trigger is an owner-originated message, but its synthetic session
+		// cannot answer an approval. Keep the configured policy and ask the
+		// actual owner chat exactly as a background/scheduled turn would.
+		if al.state != nil {
+			target.channel, target.chatID = al.state.GetOwnerChat()
+		}
+	} else if turnSenderIsOwner(ctx, inbound) {
 		target = approvalChat{channel: inbound.Channel, chatID: inbound.ChatID, inbound: inbound}
 	} else if al.state != nil {
 		target.channel, target.chatID = al.state.GetOwnerChat()
@@ -425,9 +432,18 @@ func parseApprovalReply(content string) (id string, approve, ok bool) {
 // returns the reply for msg's chat; handled is false for any other message.
 // Only the owner's answer counts, whatever commands.owner_only says.
 func (al *AgentLoop) approvalReply(ctx context.Context, msg bus.InboundMessage) (reply string, handled bool) {
+	if inboundFromAutomation(&msg.Context) {
+		return "", false
+	}
 	id, approve, ok := parseApprovalReply(msg.Content)
 	if !ok {
 		return "", false
+	}
+	if fromVoiceCall(msg.Context) {
+		if msg.Context.Raw[bus.MetadataKeyCallQuestionID] != "" {
+			return "", false
+		}
+		return "Please approve or deny on screen; spoken approvals do not count.", true
 	}
 	if isScheduledTurn(ctx) || !senderIsOwner(msg) {
 		logger.InfoCF("agent", "Approval answer refused: sender is not the owner",

@@ -48,6 +48,7 @@ const (
 	PromptSourceHierarchy      PromptSourceID = "runtime.hierarchy"
 	PromptSourceWorkspace      PromptSourceID = "workspace.definition"
 	PromptSourceRuntime        PromptSourceID = "runtime.context"
+	PromptSourceVoiceCall      PromptSourceID = "runtime.voice_call"
 	PromptSourceSummary        PromptSourceID = "context.summary"
 	PromptSourceMemory         PromptSourceID = "memory:workspace"
 	PromptSourceSkillCatalog   PromptSourceID = "skill:index"
@@ -115,6 +116,7 @@ type PromptBuildRequest struct {
 	ChatID            string
 	SenderID          string
 	SenderDisplayName string
+	VoiceCall         *providers.VoiceCallContext
 
 	ActiveSkills []string
 	Overlays     []PromptPart
@@ -226,6 +228,13 @@ func builtinPromptSources() []PromptSourceDescriptor {
 			ID:              PromptSourceRuntime,
 			Owner:           "agent",
 			Description:     "Per-request runtime context",
+			Allowed:         []PromptPlacement{{Layer: PromptLayerContext, Slot: PromptSlotRuntime}},
+			StableByDefault: false,
+		},
+		{
+			ID:              PromptSourceVoiceCall,
+			Owner:           "agent",
+			Description:     "Per-turn voice-call policy and quoted recent transcript",
 			Allowed:         []PromptPlacement{{Layer: PromptLayerContext, Slot: PromptSlotRuntime}},
 			StableByDefault: false,
 		},

@@ -133,8 +133,10 @@ func (p *Pipeline) SetupTurn(ctx context.Context, ts *turnState) (*turnExecution
 
 	if !ts.opts.NoHistory && (strings.TrimSpace(ts.userMessage) != "" || len(ts.media) > 0) {
 		rootMsg := userPromptMessage(ts.userMessage, ts.media)
+		rootMsg.Origin = inboundOrigin(ts.opts.Dispatch.InboundContext)
 		rootMsg.RequestedSelection = ts.opts.RequestedSelection
-		if len(rootMsg.Media) > 0 || rootMsg.RequestedSelection != "" {
+		rootMsg.Voice = recordedVoiceMetadata(ts.opts.Dispatch.InboundContext)
+		if len(rootMsg.Media) > 0 || rootMsg.Origin != "" || rootMsg.RequestedSelection != "" || rootMsg.Voice != nil {
 			ts.noteSessionWrite(ctx, p.al, ts.agent.Sessions.AddFullMessage(ts.sessionKey, rootMsg))
 		} else {
 			ts.noteSessionWrite(ctx, p.al, ts.agent.Sessions.AddMessage(ts.sessionKey, rootMsg.Role, rootMsg.Content))

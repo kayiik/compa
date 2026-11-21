@@ -18,4 +18,17 @@ describe("buildChatMessagePayload", () => {
       buildChatMessagePayload({ content: "/context", selection: "primary" }),
     ).toEqual({ content: "/context", media: [], selection: "primary" })
   })
+
+  it("sends the recording independently from images and its untrusted duration", () => {
+    expect(
+      buildChatMessagePayload({
+        content: "",
+        voice: { dataUrl: "data:audio/wav;base64,recording", durationMs: 1000 },
+      }),
+    ).toEqual({
+      content: "",
+      media: [],
+      voice: "data:audio/wav;base64,recording",
+    })
+  })
 })

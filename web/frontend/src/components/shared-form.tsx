@@ -263,6 +263,7 @@ export function SwitchCardField({
 
 interface AdvancedSectionProps {
   children: ReactNode
+  label?: ReactNode
   /** Shown beside the toggle, e.g. how many advanced settings are set. */
   summary?: ReactNode
   /** Controls the section; leave unset to let it manage itself. */
@@ -273,6 +274,7 @@ interface AdvancedSectionProps {
 
 export function AdvancedSection({
   children,
+  label,
   summary,
   open,
   defaultOpen = false,
@@ -289,7 +291,7 @@ export function AdvancedSection({
     >
       <CollapsibleTrigger className="group hover:bg-muted/40 flex w-full items-center justify-between gap-3 rounded-lg px-4 py-3 transition-colors">
         <span className="text-muted-foreground text-sm">
-          {t("common.advancedOptions")}
+          {label ?? t("common.advancedOptions")}
         </span>
         <span className="flex items-center gap-2">
           {summary}

@@ -24,6 +24,7 @@ import {
   setLauncherConfig as updateLauncherConfig,
 } from "@/api/system"
 import { ConfigChangeNotice } from "@/components/config-change-notice"
+import { AutomationTokensSection } from "@/components/config/automation-tokens-section"
 import {
   AgentDefaultsSection,
   ApprovalsSection,
@@ -1036,6 +1037,7 @@ export function ConfigPage() {
                   onFieldChange={updateLauncherField}
                   disabled={saving || isLauncherLoading}
                 />
+                <AutomationTokensSection />
               </ConfigGroup>
 
               <ConfigGroup group="agent">

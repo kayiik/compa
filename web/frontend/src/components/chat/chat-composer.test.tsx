@@ -35,7 +35,7 @@ describe("ChatComposer voice controls", () => {
   it("shows no voice control when voice is not set up", () => {
     renderComposer({})
     expect(
-      screen.queryByRole("button", { name: "Speak to agent" }),
+      screen.queryByRole("button", { name: "Dictate into message" }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: "Spoken replies" }),
@@ -51,7 +51,7 @@ describe("ChatComposer voice controls", () => {
       screen.getByRole("button", { name: "Spoken replies" }),
     ).toHaveAttribute("aria-pressed", "false")
     expect(
-      screen.queryByRole("button", { name: "Speak to agent" }),
+      screen.queryByRole("button", { name: "Dictate into message" }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: "Push-to-talk" }),
@@ -61,7 +61,7 @@ describe("ChatComposer voice controls", () => {
   it("shows only the microphone for dictation alone", () => {
     renderComposer({ canDictate: true })
     expect(
-      screen.getByRole("button", { name: "Speak to agent" }),
+      screen.getByRole("button", { name: "Dictate into message" }),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: "Spoken replies" }),
@@ -76,7 +76,7 @@ describe("ChatComposer voice controls", () => {
     const chip = screen.getByRole("button", { name: "Push-to-talk" })
     expect(chip).not.toHaveClass("font-mono")
     expect(
-      screen.getByRole("button", { name: "Speak to agent" }),
+      screen.getByRole("button", { name: "Dictate into message" }),
     ).toBeInTheDocument()
   })
 

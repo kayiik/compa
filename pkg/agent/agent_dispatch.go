@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/kayiik/compa/pkg/bus"
+	"github.com/kayiik/compa/pkg/commands"
 	runtimeevents "github.com/kayiik/compa/pkg/events"
 	"github.com/kayiik/compa/pkg/logger"
 	"github.com/kayiik/compa/pkg/providers"
@@ -55,6 +56,11 @@ func (al *AgentLoop) dispatchInbound(ctx context.Context, msg bus.InboundMessage
 	}
 
 	if al.intake.busy(sessionKey) {
+		// Owner commands, especially /stop, cannot wait behind the speech
+		// request they are meant to cancel.
+		if al.dispatchCommandDuringTurn(ctx, msg, sessionKey) {
+			return
+		}
 		// An earlier message of this session is still being transcribed:
 		// this one waits behind it, keeping the session's order.
 		al.queueIntake(ctx, msg, sessionKey, agentID)
@@ -65,37 +71,48 @@ func (al *AgentLoop) dispatchInbound(ctx context.Context, msg bus.InboundMessage
 
 // claimOrSteer starts a turn for msg when its session is idle. Otherwise msg
 // goes to the running turn: as a command meant for that moment, or as
-// steering. prepared reports whether msg was already transcribed.
+// steering. prepared reports whether msg was already transcribed. A non-nil
+// result closes when a new worker is done, so intake can hand its context over.
 func (al *AgentLoop) claimOrSteer(
 	ctx context.Context,
 	msg bus.InboundMessage,
 	sessionKey, agentID string,
 	prepared bool,
-) {
+) <-chan struct{} {
+	if ctx.Err() != nil || failedRecordedVoice(msg) {
+		return nil
+	}
 	// Atomically claim the session key with a unique placeholder sentinel to
 	// prevent a TOCTOU race where multiple messages for the same session pass
 	// the Load check before either registers. The placeholder ensures
 	// GetActiveTurnBySession() never returns nil during turn setup, and its
 	// unique turnID prevents cross-worker cleanup issues.
 	placeholder := &turnState{
-		turnID: makePendingTurnID(sessionKey, al.turnSeq.Add(1)),
-		phase:  TurnPhaseSetup,
+		turnID:     makePendingTurnID(sessionKey, al.turnSeq.Add(1)),
+		phase:      TurnPhaseSetup,
+		agentID:    agentID,
+		sessionKey: sessionKey,
 	}
 	placeholder.opts.Dispatch.InboundContext = cloneInboundContext(&msg.Context)
+	placeholder.addRequestIDs(msg.Context.MessageID)
 	if _, loaded := al.activeTurnStates.LoadOrStore(sessionKey, placeholder); !loaded {
-		go al.runSessionWorker(ctx, msg, sessionKey, placeholder)
-		return
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			al.runSessionWorker(ctx, msg, sessionKey, placeholder)
+		}()
+		return done
 	}
 
 	// Commands meant for this moment act now; the rest of what arrives joins
 	// the running turn as steering.
 	if al.dispatchCommandDuringTurn(ctx, msg, sessionKey) {
-		return
+		return nil
 	}
 	if !prepared && al.needsTranscription(msg) {
 		// Transcription calls a speech service: it runs off the receive loop.
 		al.queueIntake(ctx, msg, sessionKey, agentID)
-		return
+		return nil
 	}
 	if !prepared {
 		msg = bus.NormalizeInboundMessage(msg)
@@ -107,7 +124,7 @@ func (al *AgentLoop) claimOrSteer(
 		if err := al.deferTurn(sessionKey, msg); err != nil {
 			al.reportSteeringFailure(ctx, msg, sessionKey, err)
 		}
-		return
+		return nil
 	}
 
 	// Another turn is already active (or reserved) for this session: enqueue
@@ -115,12 +132,16 @@ func (al *AgentLoop) claimOrSteer(
 	if err := al.enqueueSteeringMessage(sessionKey, agentID, providers.Message{
 		Role:               "user",
 		Content:            msg.Content,
+		Origin:             inboundOrigin(&msg.Context),
 		Media:              append([]string(nil), msg.Media...),
 		RequestedSelection: strings.TrimSpace(msg.Context.Raw[bus.MetadataKeyModelSelection]),
 		MessageID:          msg.Context.MessageID,
+		Voice:              recordedVoiceMetadata(&msg.Context),
+		VoiceCall:          voiceCallContext(&msg.Context),
 	}); err != nil {
 		al.reportSteeringFailure(ctx, msg, sessionKey, err)
 	}
+	return nil
 }
 
 func (al *AgentLoop) reportSteeringFailure(ctx context.Context, msg bus.InboundMessage, sessionKey string, err error) {
@@ -157,6 +178,9 @@ func (al *AgentLoop) runWorker(ctx context.Context, fn func()) bool {
 // runSessionWorker runs the turn of m, whose session ph holds, once a worker
 // slot is free, and then whatever queued up for the session meanwhile.
 func (al *AgentLoop) runSessionWorker(ctx context.Context, m bus.InboundMessage, sessionKey string, ph *turnState) {
+	parentCtx := ctx
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	var releaseSession bool
 	// Acquire a worker slot (blocks while every slot is busy).
 	select {
@@ -164,7 +188,8 @@ func (al *AgentLoop) runSessionWorker(ctx context.Context, m bus.InboundMessage,
 	case <-ctx.Done():
 		// Canceled while waiting for a slot: release the placeholder so the
 		// session does not stay claimed.
-		al.releaseSessionTurnState(sessionKey, nil)
+		al.reportInputCancellation(m, ph)
+		al.releaseSessionTurnState(sessionKey, ph)
 		return
 	}
 
@@ -185,7 +210,7 @@ func (al *AgentLoop) runSessionWorker(ctx context.Context, m bus.InboundMessage,
 			return
 		}
 		if actual, ok := al.activeTurnStates.Load(sessionKey); ok {
-			if ts, ok := actual.(*turnState); ok && strings.HasPrefix(ts.turnID, pendingTurnPrefix) {
+			if ts, ok := actual.(*turnState); ok && ts == ph && strings.HasPrefix(ts.turnID, pendingTurnPrefix) {
 				// Placeholder still present — runTurn never replaced it.
 				al.releaseSessionTurnState(sessionKey, ts)
 			}
@@ -212,29 +237,63 @@ func (al *AgentLoop) runSessionWorker(ctx context.Context, m bus.InboundMessage,
 	}
 
 	if al.takePendingStop(sessionKey) {
-		al.releaseSessionTurnState(sessionKey, nil)
+		al.reportInputCancellation(m, ph)
+		al.releaseSessionTurnState(sessionKey, ph)
 		target := al.continuationTargetFor(m, sessionKey, "")
 		if err := al.drainQueuedSteeringContinuations(ctx, target); err != nil {
 			al.maybePublishErrorTo(ctx, target, err)
 		}
 		return
 	}
+	if ctx.Err() != nil {
+		al.reportInputCancellation(m, ph)
+		return
+	}
+	// A worker waiting for a slot keeps the existing pending-stop/steering
+	// behaviour. Only register direct cancellation once preprocessing can
+	// actually block, and never make an idle /stop cancel its own command.
+	command, _ := commands.CommandName(m.Content)
+	if command != "stop" {
+		ph.setTurnCancel(cancel)
+		if al.takePendingStop(sessionKey) {
+			cancel()
+		}
+	}
 
 	al.runTurnWithSteering(ctx, m)
-	al.runDeferredTurns(ctx, sessionKey)
+	if ctx.Err() != nil && al.getActiveTurnState(sessionKey) == ph {
+		al.reportInputCancellation(m, ph)
+	}
+	al.releaseSessionTurnState(sessionKey, ph)
+	// A Stop can cancel this worker's transcription or turn while a newer
+	// message queues behind its reservation. That new message belongs to the
+	// still-live receive loop, not the canceled work's context.
+	if parentCtx.Err() == nil && al.pendingSteeringCountForScope(sessionKey) > 0 {
+		target := al.continuationTargetFor(m, sessionKey, "")
+		if err := al.drainQueuedSteeringContinuations(parentCtx, target); err != nil {
+			al.maybePublishErrorTo(parentCtx, target, err)
+		}
+	}
+	al.runDeferredTurns(parentCtx, sessionKey)
 }
 
 // needsTranscription reports whether msg carries media a configured
 // transcriber may have to turn into text.
 func (al *AgentLoop) needsTranscription(msg bus.InboundMessage) bool {
-	return al.transcriber != nil && al.currentMediaStore() != nil && len(msg.Media) > 0
+	return recordedWebVoice(msg) || al.transcriber != nil && al.currentMediaStore() != nil && len(msg.Media) > 0
 }
 
 // sessionIntake orders the messages of a session that wait, off the receive
 // loop, for transcription, together with those that arrive behind them.
 type sessionIntake struct {
 	mu    sync.Mutex
-	tails map[string]chan struct{}
+	tails map[string]*intakeEntry
+}
+
+type intakeEntry struct {
+	done     chan struct{}
+	cancel   context.CancelFunc
+	previous *intakeEntry
 }
 
 func (in *sessionIntake) busy(sessionKey string) bool {
@@ -244,26 +303,47 @@ func (in *sessionIntake) busy(sessionKey string) bool {
 	return ok
 }
 
+func (in *sessionIntake) stop(sessionKey string) int {
+	in.mu.Lock()
+	var cancels []context.CancelFunc
+	for entry := in.tails[sessionKey]; entry != nil; entry = entry.previous {
+		cancels = append(cancels, entry.cancel)
+	}
+	delete(in.tails, sessionKey)
+	in.mu.Unlock()
+	for _, cancel := range cancels {
+		cancel()
+	}
+	return len(cancels)
+}
+
 // queueIntake prepares msg (transcribing its audio) in a goroutine, after
 // the session's earlier messages in intake, and then dispatches it.
 func (al *AgentLoop) queueIntake(ctx context.Context, msg bus.InboundMessage, sessionKey, agentID string) {
+	ctx, cancel := context.WithCancel(ctx)
 	al.intake.mu.Lock()
 	if al.intake.tails == nil {
-		al.intake.tails = make(map[string]chan struct{})
+		al.intake.tails = make(map[string]*intakeEntry)
 	}
 	previous := al.intake.tails[sessionKey]
-	done := make(chan struct{})
-	al.intake.tails[sessionKey] = done
+	entry := &intakeEntry{done: make(chan struct{}), cancel: cancel, previous: previous}
+	al.intake.tails[sessionKey] = entry
 	al.intake.mu.Unlock()
 
 	go func() {
+		cancelHere := true
+		defer func() {
+			if cancelHere {
+				cancel()
+			}
+		}()
 		defer func() {
 			al.intake.mu.Lock()
-			if al.intake.tails[sessionKey] == done {
+			if al.intake.tails[sessionKey] == entry {
 				delete(al.intake.tails, sessionKey)
 			}
 			al.intake.mu.Unlock()
-			close(done)
+			close(entry.done)
 		}()
 		defer func() {
 			if r := recover(); r != nil {
@@ -272,13 +352,27 @@ func (al *AgentLoop) queueIntake(ctx context.Context, msg bus.InboundMessage, se
 		}()
 		if previous != nil {
 			select {
-			case <-previous:
+			case <-previous.done:
 			case <-ctx.Done():
 				return
 			}
 		}
+		al.intake.mu.Lock()
+		entry.previous = nil // completed predecessors need not be retained
+		al.intake.mu.Unlock()
+		if ctx.Err() != nil {
+			return
+		}
 		prepared := al.prepareInboundMessageForAgent(ctx, msg)
-		al.claimOrSteer(ctx, prepared, sessionKey, agentID, true)
+		if ctx.Err() != nil {
+			return
+		}
+		if workerDone := al.claimOrSteer(ctx, prepared, sessionKey, agentID, true); workerDone != nil {
+			// A new turn borrows this context after intake returns. Retain it
+			// until the worker exits, rather than canceling its model at once.
+			cancelHere = false
+			go func() { <-workerDone; cancel() }()
+		}
 	}()
 }
 

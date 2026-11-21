@@ -186,6 +186,43 @@ export function handleWebChatMessage(
   const payload = message.payload || {}
 
   switch (message.type) {
+    case "message.transcript": {
+      const messageId = parseString(payload, "message_id")
+      const text = parseString(payload, "text")
+      const error =
+        payload.error === "failed" || payload.error === "no_speech"
+          ? payload.error
+          : undefined
+      if (!messageId || (!text && !error)) break
+      const url = parseString(payload, "url")
+      updateChatStore((prev) => {
+        if (
+          !prev.messages.some(
+            (msg) => msg.id === messageId && msg.role === "user" && msg.voice,
+          )
+        )
+          return prev
+        return {
+          messages: prev.messages.map((msg) =>
+            msg.id === messageId && msg.role === "user" && msg.voice
+              ? {
+                  ...msg,
+                  voice: {
+                    ...msg.voice,
+                    ...(url?.startsWith("/web/media/") ? { url } : {}),
+                    transcript: error ? undefined : text,
+                    error,
+                  },
+                }
+              : msg,
+          ),
+          ...(error && openTurnSession !== expectedSessionId
+            ? { isTyping: false, isTurnActive: false }
+            : {}),
+        }
+      })
+      break
+    }
     case "message.create":
     case "media.create": {
       const messageId = (payload.message_id as string) || `web-${Date.now()}`
@@ -207,6 +244,7 @@ export function handleWebChatMessage(
             role: "assistant",
             content,
             kind,
+            ...(isPlaceholder ? { placeholder: true } : {}),
             ...(servedTarget || modelName
               ? { modelName: servedTarget || modelName }
               : {}),
@@ -255,6 +293,9 @@ export function handleWebChatMessage(
               content,
               kind,
               toolCalls,
+              ...(msg.placeholder && typeof payload.content === "string"
+                ? { placeholder: undefined }
+                : {}),
               ...(servedTarget || modelName
                 ? { modelName: servedTarget || modelName }
                 : {}),
@@ -404,6 +445,18 @@ export function handleWebChatMessage(
               (msg) => msg.id === requestId && msg.role === "user",
             )
           : undefined
+        if (refused?.voice?.url) {
+          return {
+            messages: prev.messages.map((msg) =>
+              msg.id === requestId && msg.voice
+                ? { ...msg, voice: { ...msg.voice, error: "failed" as const } }
+                : msg,
+            ),
+            ...(openTurnSession !== expectedSessionId
+              ? { isTyping: false, isTurnActive: false }
+              : {}),
+          }
+        }
         return {
           messages: requestId
             ? prev.messages.filter((msg) => msg.id !== requestId)

@@ -55,15 +55,15 @@ func TestRun_StartupFailuresReturnErrorAndEmitStructuredLog(t *testing.T) {
 			prepare: func(t *testing.T, dir string) string {
 				t.Helper()
 				cfg := config.DefaultConfig()
-				cfg.Gateway.Port = 0
+				cfg.Gateway.Port = -1
 				cfgPath := filepath.Join(dir, "config.json")
 				if err := config.SaveConfig(cfgPath, cfg); err != nil {
 					t.Fatalf("SaveConfig() error = %v", err)
 				}
 				return cfgPath
 			},
-			wantErr:    "config pre-check failed: invalid gateway port: 0",
-			wantLogSub: "config pre-check failed: invalid gateway port: 0",
+			wantErr:    "config pre-check failed: invalid gateway port: -1",
+			wantLogSub: "config pre-check failed: invalid gateway port: -1",
 		},
 	}
 
@@ -293,8 +293,8 @@ func TestShutdownGatewayClosesMessageBus(t *testing.T) {
 	if evt.Kind != runtimeevents.KindBusCloseCompleted {
 		t.Fatalf("shutdown event kind = %q, want %q", evt.Kind, runtimeevents.KindBusCloseCompleted)
 	}
-	if err := msgBus.PublishVoiceControl(context.Background(), bus.VoiceControl{}); !errors.Is(err, bus.ErrBusClosed) {
-		t.Fatalf("PublishVoiceControl after shutdown error = %v, want %v", err, bus.ErrBusClosed)
+	if err := msgBus.PublishInbound(context.Background(), bus.InboundMessage{Context: bus.InboundContext{Channel: "web", ChatID: "closed"}, Content: "after shutdown"}); !errors.Is(err, bus.ErrBusClosed) {
+		t.Fatalf("PublishInbound after shutdown error = %v, want %v", err, bus.ErrBusClosed)
 	}
 }
 

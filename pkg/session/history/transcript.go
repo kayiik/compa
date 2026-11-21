@@ -17,6 +17,7 @@ import (
 	"github.com/kayiik/compa/pkg/providers"
 	"github.com/kayiik/compa/pkg/providers/messageutil"
 	"github.com/kayiik/compa/pkg/session"
+	"github.com/kayiik/compa/pkg/session/callrecord"
 	"github.com/kayiik/compa/pkg/utils"
 )
 
@@ -43,6 +44,7 @@ type Summary struct {
 type Message struct {
 	Role               string                  `json:"role"`
 	Content            string                  `json:"content"`
+	Origin             string                  `json:"origin,omitempty"`
 	Kind               string                  `json:"kind,omitempty"`
 	ModelName          string                  `json:"model_name,omitempty"`
 	RequestedSelection string                  `json:"requested_selection,omitempty"`
@@ -51,7 +53,9 @@ type Message struct {
 	CreatedAt          *time.Time              `json:"created_at,omitempty"`
 	Media              []string                `json:"media,omitempty"`
 	Attachments        []Attachment            `json:"attachments,omitempty"`
+	Voice              *providers.VoiceMessage `json:"voice,omitempty"`
 	ToolCalls          []utils.VisibleToolCall `json:"tool_calls,omitempty"`
+	Call               *callrecord.Record      `json:"call,omitempty"`
 }
 
 type Attachment struct {
@@ -337,6 +341,7 @@ func truncateRunes(s string, maxLen int) string {
 
 func sessionChatMessageVisible(msg Message) bool {
 	return strings.TrimSpace(msg.Content) != "" ||
+		msg.Voice != nil ||
 		len(msg.Media) > 0 ||
 		len(msg.Attachments) > 0 ||
 		len(msg.ToolCalls) > 0
@@ -390,11 +395,13 @@ func sessionTranscriptMessages(
 			chatMsg := Message{
 				Role:               "user",
 				Content:            msg.Content,
+				Origin:             msg.Origin,
 				ModelName:          msg.ModelName,
 				RequestedSelection: msg.RequestedSelection,
 				CreatedAt:          msg.CreatedAt,
 				Media:              append([]string(nil), msg.Media...),
 				Attachments:        attachments,
+				Voice:              msg.Voice,
 			}
 			if sessionChatMessageVisible(chatMsg) {
 				transcript = append(transcript, chatMsg)
@@ -655,6 +662,7 @@ func parseMessageToolContent(argsJSON string) (string, bool) {
 type sessionListCandidate struct {
 	ref     webChatJSONLSessionRef
 	updated time.Time
+	call    *callrecord.Summary
 }
 
 // listWebChatSessions returns one page of web chat sessions, most recently
@@ -664,8 +672,7 @@ func listWebChatSessions(dir string, offset, limit, toolFeedbackMaxArgsLength in
 	items := []Summary{}
 	refs, err := findWebChatJSONLSessions(dir)
 	if err != nil {
-		// The directory doesn't exist yet: no sessions.
-		return items
+		refs = nil
 	}
 
 	candidates := make([]sessionListCandidate, 0, len(refs))
@@ -676,6 +683,21 @@ func listWebChatSessions(dir string, offset, limit, toolFeedbackMaxArgsLength in
 		}
 		_, updated := sessionTimes(ref.meta, info.ModTime())
 		candidates = append(candidates, sessionListCandidate{ref: ref, updated: updated})
+	}
+	byID := make(map[string]int)
+	for i, candidate := range candidates {
+		byID[strings.ToLower(candidate.ref.ID)] = i
+	}
+	for _, summary := range (callrecord.Store{Dir: dir}).Summaries() {
+		copy := summary
+		if i, exists := byID[strings.ToLower(summary.SessionID)]; exists {
+			candidates[i].call = &copy
+			if summary.Updated.After(candidates[i].updated) {
+				candidates[i].updated = summary.Updated
+			}
+		} else {
+			candidates = append(candidates, sessionListCandidate{ref: webChatJSONLSessionRef{ID: summary.SessionID}, updated: summary.Updated, call: &copy})
+		}
 	}
 	sort.Slice(candidates, func(i, j int) bool {
 		if !candidates[i].updated.Equal(candidates[j].updated) {
@@ -691,13 +713,28 @@ func listWebChatSessions(dir string, offset, limit, toolFeedbackMaxArgsLength in
 		if len(items) >= limit {
 			break
 		}
-		sess, loadErr := readJSONLSessionWithMeta(dir, candidate.ref.Key, candidate.ref.meta)
-		if loadErr != nil || isEmptySession(sess) {
+		var sess sessionFile
+		var loadErr error
+		if candidate.ref.Key != "" {
+			sess, loadErr = readJSONLSessionWithMeta(dir, candidate.ref.Key, candidate.ref.meta)
+		}
+		if (loadErr != nil || isEmptySession(sess)) && candidate.call == nil {
 			// Metadata can't tell a history of only unreadable lines from a
 			// real one; the next session takes this one's place.
 			continue
 		}
-		items = append(items, buildSessionListItem(candidate.ref.ID, sess, toolFeedbackMaxArgsLength))
+		item := buildSessionListItem(candidate.ref.ID, sess, toolFeedbackMaxArgsLength)
+		if call := candidate.call; call != nil {
+			item.MessageCount += call.Count
+			if isEmptySession(sess) {
+				item.Title, item.Preview = call.Preview, call.Preview
+			}
+			if sess.Created.IsZero() || call.Created.Before(sess.Created) {
+				item.Created = call.Created.Format(time.RFC3339)
+			}
+			item.Updated = candidate.updated.Format(time.RFC3339)
+		}
+		items = append(items, item)
 	}
 	return items
 }

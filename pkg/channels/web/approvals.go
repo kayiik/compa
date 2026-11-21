@@ -26,9 +26,9 @@ type webApproval struct {
 
 var _ channels.ApprovalPresenter = (*WebChannel)(nil)
 
-// ShowApproval implements channels.ApprovalPresenter. Like a question, it
-// fails when no socket of the chat is open to show it: nobody would see it,
-// and the turn would wait unseen.
+// ShowApproval implements channels.ApprovalPresenter. A disconnected owner
+// still has to be able to approve the turn after reconnecting, so a pending
+// approval stays queued when there is no socket to receive it yet.
 //
 // The frames are written under approvalsMu, as resendApprovals writes its
 // own, so a socket never gets an approval.create after that approval's
@@ -54,7 +54,7 @@ func (c *WebChannel) ShowApproval(
 	}
 	byID[prompt.ID] = webApproval{prompt: prompt, respond: respond}
 
-	if err := c.broadcastToSession(chatID, approvalCreateFrame(prompt)); err != nil {
+	if err := c.broadcastToSession(chatID, approvalCreateFrame(prompt)); err != nil && !errors.Is(err, channels.ErrSendFailed) {
 		c.dropApprovalLocked(chatID, prompt.ID)
 		return err
 	}

@@ -5,6 +5,9 @@ const (
 	KindAgentTurnStart Kind = "agent.turn.start"
 	// KindAgentTurnEnd is emitted when an agent turn ends.
 	KindAgentTurnEnd Kind = "agent.turn.end"
+	// KindAgentInputCancelled acknowledges cancellation before an input
+	// entered a model turn (worker queue or transcription).
+	KindAgentInputCancelled Kind = "agent.input.cancelled"
 
 	// KindAgentLLMRequest is emitted before an LLM request.
 	KindAgentLLMRequest Kind = "agent.llm.request"
@@ -117,6 +120,9 @@ const (
 	// KindQuestionRequested is emitted when the agent asks the owner
 	// questions (the ask_user tool), before the hooks or the owner answer.
 	KindQuestionRequested Kind = "question.requested"
+	// KindQuestionWaiting means the owner-answer registry is ready, after
+	// question hooks. Its payload is the correlated question request.
+	KindQuestionWaiting Kind = "question.waiting"
 	// KindQuestionResolved is emitted when the questions are answered,
 	// cancelled, expire, or the turn ends first.
 	KindQuestionResolved Kind = "question.resolved"
@@ -125,6 +131,7 @@ const (
 var knownKinds = []Kind{
 	KindAgentTurnStart,
 	KindAgentTurnEnd,
+	KindAgentInputCancelled,
 	KindAgentLLMRequest,
 	KindAgentLLMDelta,
 	KindAgentLLMResponse,
@@ -174,6 +181,7 @@ var knownKinds = []Kind{
 	KindApprovalRequested,
 	KindApprovalResolved,
 	KindQuestionRequested,
+	KindQuestionWaiting,
 	KindQuestionResolved,
 }
 

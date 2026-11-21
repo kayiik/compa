@@ -1,10 +1,10 @@
 import {
   IconArrowUp,
   IconLoader2,
-  IconMicrophone,
   IconPhotoPlus,
   IconPlayerStop,
   IconRadio,
+  IconTextRecognition,
   IconVolume,
   IconVolumeOff,
   IconX,
@@ -13,13 +13,16 @@ import {
   type ClipboardEvent as ReactClipboardEvent,
   type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   useRef,
+  useState,
 } from "react"
 import { useTranslation } from "react-i18next"
 import TextareaAutosize from "react-textarea-autosize"
 
 import { ContextUsageRing } from "@/components/chat/context-usage-ring"
 import { Button } from "@/components/ui/button"
+import type { VoiceMode } from "@/features/voice/voice-client"
 import { cn } from "@/lib/utils"
 import type { ChatAttachment, ContextUsage } from "@/store/chat"
 
@@ -62,8 +65,8 @@ interface ChatComposerProps {
   canDictate?: boolean
   /** The voice config speaks replies: the spoken-replies toggle shows. */
   canSpeak?: boolean
-  voiceMode?: "cascade" | "live"
-  onVoiceModeChange?: (mode: "cascade" | "live") => void
+  voiceMode?: VoiceMode
+  onVoiceModeChange?: (mode: VoiceMode) => void
   isRecording?: boolean
   isTranscribing?: boolean
   recordingSeconds?: number
@@ -77,6 +80,9 @@ interface ChatComposerProps {
   onToggleAutoSpeak?: () => void
   /** Voice cannot be used right now, e.g. while Chat is unavailable. */
   voiceDisabled?: boolean
+  voiceMessageRecorder?: (panel: HTMLDivElement | null) => ReactNode
+  isSpeaking?: boolean
+  onStopSpeaking?: () => void
 }
 
 export function ChatComposer({
@@ -98,7 +104,7 @@ export function ChatComposer({
   contextUsage,
   canDictate = false,
   canSpeak = false,
-  voiceMode = "cascade",
+  voiceMode = "push_to_talk",
   onVoiceModeChange,
   isRecording = false,
   isTranscribing = false,
@@ -112,10 +118,14 @@ export function ChatComposer({
   isAutoSpeak = false,
   onToggleAutoSpeak,
   voiceDisabled = false,
+  voiceMessageRecorder,
+  isSpeaking = false,
+  onStopSpeaking,
 }: ChatComposerProps) {
   const { t } = useTranslation()
   const canInput = inputDisabledReason === null
   const composingRef = useRef(false)
+  const [voicePanel, setVoicePanel] = useState<HTMLDivElement | null>(null)
   const hasInput = input.trim().length > 0
   // "No model" reads the same here as in the empty chat above it.
   const disabledMessage =
@@ -127,13 +137,13 @@ export function ChatComposer({
   const placeholder = disabledMessage ?? t("chat.placeholder")
   // Hands-free listens and answers aloud, so it needs both directions.
   const canHandsFree = canDictate && canSpeak
-  const mode = canHandsFree ? voiceMode : "cascade"
+  const mode = canHandsFree ? voiceMode : "push_to_talk"
   const autoSpeakLabel = isAutoSpeak
     ? t("chat.voice.autoSpeakOn")
     : t("chat.voice.autoSpeakOff")
   const recordLabel = isRecording
     ? t("chat.voice.stopAndTranscribe")
-    : t("chat.voice.speak")
+    : t("chat.voice.dictate")
 
   const handleKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     const nativeEvent = e.nativeEvent as Event & {
@@ -166,6 +176,7 @@ export function ChatComposer({
           onDragOver={onDragOver}
           onDrop={onDrop}
         >
+          <div ref={setVoicePanel} />
           {isDragActive && (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-violet-400/70 bg-violet-500/10">
               <div className="bg-background/95 text-foreground rounded-full px-4 py-2 text-sm font-medium shadow-sm">
@@ -299,7 +310,7 @@ export function ChatComposer({
                 <IconPhotoPlus className="size-4" />
               </Button>
 
-              {mode === "cascade" ? (
+              {mode === "push_to_talk" ? (
                 <>
                   {canDictate && (
                     <Button
@@ -324,7 +335,7 @@ export function ChatComposer({
                       ) : isRecording ? (
                         <IconPlayerStop className="size-4" />
                       ) : (
-                        <IconMicrophone className="size-4" />
+                        <IconTextRecognition className="size-4" />
                       )}
                     </Button>
                   )}
@@ -381,14 +392,16 @@ export function ChatComposer({
                   type="button"
                   onClick={() =>
                     onVoiceModeChange(
-                      voiceMode === "cascade" ? "live" : "cascade",
+                      voiceMode === "push_to_talk"
+                        ? "hands_free"
+                        : "push_to_talk",
                     )
                   }
                   disabled={isLiveConnected}
                   className="border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50 ml-1 truncate rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors"
                   title={t("chat.voice.switchMode")}
                 >
-                  {voiceMode === "cascade"
+                  {voiceMode === "push_to_talk"
                     ? t("chat.voice.pushToTalk")
                     : t("chat.voice.handsFree")}
                 </button>
@@ -396,6 +409,20 @@ export function ChatComposer({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
+              {voiceMessageRecorder?.(voicePanel)}
+              {isSpeaking && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={onStopSpeaking}
+                  aria-label={t("chat.voice.stopSpeaking")}
+                  title={t("chat.voice.stopSpeaking")}
+                  className="size-8 rounded-full"
+                >
+                  <IconPlayerStop className="size-4" />
+                </Button>
+              )}
               {contextUsage && (
                 <ContextUsageRing
                   usage={contextUsage}

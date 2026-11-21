@@ -20,6 +20,8 @@ type (
 	ContentBlock           = protocoltypes.ContentBlock
 	CacheControl           = protocoltypes.CacheControl
 	Attachment             = protocoltypes.Attachment
+	VoiceMessage           = protocoltypes.VoiceMessage
+	VoiceCallContext       = protocoltypes.VoiceCallContext
 )
 
 type LLMProvider interface {

@@ -373,6 +373,31 @@ func TestOwnerCancelsAQuestion(t *testing.T) {
 	}
 }
 
+func TestAutomationCannotAnswerQuestion(t *testing.T) {
+	al, msgBus := newApprovalTestLoop(t)
+	owner := ownerTelegram("chat-1")
+	done := askQuestionsInBackground(al, context.Background(), owner, colorQuestion(false))
+	nextPost(t, msgBus)
+
+	automation := *owner
+	automation.Raw = map[string]string{bus.MetadataKeyAutomation: bus.AutomationMarkerTrue}
+	if _, handled := questionAnswer(al, &automation, "1"); handled {
+		t.Fatal("automation input answered a question")
+	}
+	select {
+	case result := <-done:
+		t.Fatalf("automation resolved question: %+v", result)
+	default:
+	}
+
+	if reply, handled := questionAnswer(al, owner, "1"); !handled || reply != questionAnsweredReply {
+		t.Fatalf("owner answer = %q, handled=%v", reply, handled)
+	}
+	if result := waitQuestionResult(t, done); result.outcome != bus.QuestionAnswered {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
 func TestQuestionExpiresAndEnds(t *testing.T) {
 	al, msgBus := newApprovalTestLoop(t)
 	al.questions.timeout = 30 * time.Millisecond

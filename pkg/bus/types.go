@@ -1,5 +1,46 @@
 package bus
 
+// Voice metadata belongs to the host's recorded message, not the model. Only
+// the authenticated web channel sets the recording's identity and URL.
+const (
+	MetadataKeyVoiceID         = "voice_id"
+	MetadataKeyVoiceURL        = "voice_url"
+	MetadataKeyVoiceMediaRef   = "voice_media_ref"
+	MetadataKeyVoiceDuration   = "voice_duration_ms"
+	MetadataKeyVoiceTranscript = "voice_transcript"
+	MetadataKeyVoiceError      = "voice_error"
+	MetadataKeyVoiceNote       = "voice_note"
+	MetadataKeyVoiceText       = "voice_text"
+)
+
+// Call metadata is set by the authenticated gateway bridge, never by the
+// talker's tool arguments. A speech request and a screen control are distinct.
+const (
+	MetadataKeyOrigin = "origin"
+	// MetadataKeyAutomation is set only by the authenticated launcher-to-
+	// gateway bridge. It distinguishes an owner-originated automation message
+	// from a dashboard owner's interactive message.
+	MetadataKeyAutomation     = "automation"
+	AutomationMarkerTrue      = "true"
+	OriginCall                = "call"
+	MetadataKeyCallID         = "call_id"
+	MetadataKeyDelegationID   = "delegation_id"
+	MetadataKeyCallRevision   = "revision"
+	MetadataKeyCallTranscript = "call_transcript"
+	MetadataKeyCallQuestionID = "call_question_id"
+	MetadataKeyCallControl    = "call_control"
+	CallControlStop           = "stop"
+)
+
+// VoiceTranscript reports transcription of a recorded web message. Error is
+// a protocol code (failed or no_speech), never a provider's raw error.
+type VoiceTranscript struct {
+	RecordingID string
+	MessageID   string
+	Text        string
+	Error       string
+}
+
 // SenderInfo provides structured sender identity information.
 type SenderInfo struct {
 	Platform    string `json:"platform,omitempty"`     // "slack", "whatsapp", ...
@@ -135,28 +176,6 @@ type OutboundMediaMessage struct {
 	SessionKey string         `json:"session_key,omitempty"`
 	Scope      *OutboundScope `json:"scope,omitempty"`
 	Parts      []MediaPart    `json:"parts"`
-}
-
-// AudioChunk represents a chunk of streaming voice data.
-type AudioChunk struct {
-	SessionID  string `json:"session_id"`
-	SpeakerID  string `json:"speaker_id"` // User ID or SSRC
-	ChatID     string `json:"chat_id"`    // Where to respond
-	Channel    string `json:"channel"`    // Source channel type (e.g. "slack")
-	Sequence   uint64 `json:"sequence"`
-	Timestamp  uint32 `json:"timestamp"`
-	SampleRate int    `json:"sample_rate"`
-	Channels   int    `json:"channels"`
-	Format     string `json:"format"` // "opus", "pcm", etc
-	Data       []byte `json:"data"`
-}
-
-// VoiceControl represents state or commands for voice sessions.
-type VoiceControl struct {
-	SessionID string `json:"session_id"`
-	ChatID    string `json:"chat_id"`
-	Type      string `json:"type"`   // "state", "command"
-	Action    string `json:"action"` // "idle", "listening", "start", "stop", "leave"
 }
 
 // MetadataKeySelectedModule carries the module a user pointed the agent at for

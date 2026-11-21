@@ -50,13 +50,27 @@ func inboundFromOwner(inbound *bus.InboundContext) bool {
 	return channel == config.ChannelWeb || constants.IsInternalChannel(channel)
 }
 
+// inboundFromAutomation marks a trusted launcher bridge request. It is still
+// an owner message for the model and policy, but it must not acquire owner-chat
+// control privileges such as slash commands or replacing the approval target.
+func inboundFromAutomation(inbound *bus.InboundContext) bool {
+	return inbound != nil && inbound.Raw[bus.MetadataKeyAutomation] == bus.AutomationMarkerTrue
+}
+
 // commandsAllowed reports whether a slash command in msg may run. A
 // scheduled turn never runs one -- a job whose message is "/reload" must not
 // reload on every run -- and with commands.owner_only only the owner's run.
 // Anyone else's command is plain text for the model.
 func (al *AgentLoop) commandsAllowed(ctx context.Context, msg bus.InboundMessage) bool {
+	if inboundFromAutomation(&msg.Context) {
+		return false
+	}
 	if isScheduledTurn(ctx) {
 		return false
+	}
+	if fromVoiceCall(msg.Context) {
+		name, command := commands.CommandName(msg.Content)
+		return command && name == "stop" && msg.Context.Raw[bus.MetadataKeyCallControl] == bus.CallControlStop && senderIsOwner(msg)
 	}
 	cfg := al.GetConfig()
 	if cfg == nil || !cfg.Commands.OwnerOnly {
@@ -69,8 +83,14 @@ func (al *AgentLoop) commandsAllowed(ctx context.Context, msg bus.InboundMessage
 // as text.
 func logCommandRefused(ctx context.Context, msg bus.InboundMessage) {
 	reason := "sender is not the owner (commands.owner_only)"
+	if inboundFromAutomation(&msg.Context) {
+		reason = "automation messages do not execute slash commands"
+	}
 	if isScheduledTurn(ctx) {
 		reason = "scheduled turn"
+	}
+	if fromVoiceCall(msg.Context) {
+		reason = "call speech does not execute slash commands"
 	}
 	logger.InfoCF("agent", "Slash command treated as text", map[string]any{
 		"channel": msg.Channel,

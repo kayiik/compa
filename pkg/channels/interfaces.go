@@ -81,6 +81,12 @@ type TurnObserver interface {
 	TurnEnded(ctx context.Context, chatID string, turn bus.TurnNotice) error
 }
 
+// VoiceTranscriptObserver updates a recorded message in its originating chat.
+// A transcription is metadata on the owner's message, not an assistant reply.
+type VoiceTranscriptObserver interface {
+	VoiceTranscribed(ctx context.Context, chatID string, result bus.VoiceTranscript) error
+}
+
 // QuestionPresenter is implemented by channels that show the agent's
 // questions with their choices and send the owner's answers back, such as the
 // web chat. Other channels get the questions as a numbered text message.

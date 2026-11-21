@@ -179,6 +179,32 @@ func TestOwnerApprovalDeny(t *testing.T) {
 	}
 }
 
+func TestAutomationCannotAnswerApproval(t *testing.T) {
+	al, msgBus := newApprovalTestLoop(t)
+	owner := ownerTelegram("chat-1")
+	done := askOwnerInBackground(al, context.Background(), owner, "exec", runCommand("ls"))
+	_, id := nextApprovalRequest(t, msgBus)
+
+	automation := *owner
+	automation.Raw = map[string]string{bus.MetadataKeyAutomation: bus.AutomationMarkerTrue}
+	msg := bus.NormalizeInboundMessage(bus.InboundMessage{Context: automation, Content: "/approve " + id})
+	if _, handled := al.approvalReply(context.Background(), msg); handled {
+		t.Fatal("automation input answered an approval")
+	}
+	select {
+	case answer := <-done:
+		t.Fatalf("automation resolved approval: %+v", answer)
+	default:
+	}
+
+	if got := reply(al, owner, "/approve "+id); got != "Approved." {
+		t.Fatalf("owner approval reply = %q", got)
+	}
+	if answer := waitOwnerAnswer(t, done); !answer.approved {
+		t.Fatalf("answer = %+v, want approved", answer)
+	}
+}
+
 func TestOwnerApprovalExpires(t *testing.T) {
 	al, msgBus := newApprovalTestLoop(t)
 	al.approvals.timeout = 50 * time.Millisecond

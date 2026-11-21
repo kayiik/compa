@@ -85,9 +85,28 @@ type Attachment struct {
 	ContentType string `json:"content_type,omitempty"`
 }
 
+// VoiceMessage is session/UI metadata for a recorded user message. Provider
+// adapters choose their own request fields and do not send this metadata.
+type VoiceMessage struct {
+	MessageID  string `json:"message_id"`
+	URL        string `json:"url"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+	Transcript string `json:"transcript,omitempty"`
+	Error      string `json:"error,omitempty"`
+}
+
+// VoiceCallContext follows a live inbound request through steering. It is
+// transient prompt context, never persisted session or provider metadata.
+type VoiceCallContext struct {
+	Transcript string
+}
+
 type Message struct {
-	Role               string         `json:"role"`
-	Content            string         `json:"content"`
+	Role    string `json:"role"`
+	Content string `json:"content"`
+	// Origin records a trusted source label for a user message in persisted
+	// history, such as automation:<token name>. Providers ignore it.
+	Origin             string         `json:"origin,omitempty"`
 	ModelName          string         `json:"model_name,omitempty"`
 	RequestedSelection string         `json:"requested_selection,omitempty"`
 	ServedTarget       string         `json:"served_target,omitempty"`
@@ -95,6 +114,7 @@ type Message struct {
 	CreatedAt          *time.Time     `json:"created_at,omitempty"`
 	Media              []string       `json:"media,omitempty"`
 	Attachments        []Attachment   `json:"attachments,omitempty"`
+	Voice              *VoiceMessage  `json:"voice,omitempty"`
 	ReasoningContent   string         `json:"reasoning_content,omitempty"`
 	SystemParts        []ContentBlock `json:"system_parts,omitempty"` // structured system blocks for cache-aware adapters
 	ToolCalls          []ToolCall     `json:"tool_calls,omitempty"`
@@ -109,7 +129,8 @@ type Message struct {
 	// MessageID is the channel's ID of the inbound message a user message
 	// came from, such as the id of a web chat message.send frame. It is
 	// internal too: it reaches neither a provider nor the session.
-	MessageID string `json:"-"`
+	MessageID string            `json:"-"`
+	VoiceCall *VoiceCallContext `json:"-"`
 }
 
 type ToolDefinition struct {

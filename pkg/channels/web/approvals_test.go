@@ -103,6 +103,30 @@ func TestApprovalResentOnConnect(t *testing.T) {
 	}
 }
 
+func TestApprovalWithoutASocketIsQueuedForReconnect(t *testing.T) {
+	ch := newTestWebChannel(t)
+	if err := ch.Start(context.Background()); err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	defer ch.Stop(context.Background())
+	if err := ch.ShowApproval(context.Background(), "web:sess-1", testApprovalPrompt(),
+		func(bool) error { return nil }); err != nil {
+		t.Fatalf("ShowApproval() with no socket = %v", err)
+	}
+	if _, ok := ch.waitingApproval("web:sess-1", "ab12cd"); !ok {
+		t.Fatal("queued approval is missing")
+	}
+	clientConn, received, cleanup := newTestWebSocket(t)
+	defer cleanup()
+	pc := &webConn{id: "conn-1", conn: clientConn, sessionID: "sess-1"}
+	ch.addConnForTest(pc)
+	ch.resendApprovals(pc)
+	if create := mustReceiveWebMessage(t, received); create.Type != TypeApprovalCreate ||
+		create.Payload[PayloadKeyApprovalID] != "ab12cd" {
+		t.Fatalf("reconnected approval = %+v", create)
+	}
+}
+
 func TestRestartNoticesReplayOnConnect(t *testing.T) {
 	ch := newTestWebChannel(t)
 	if err := ch.Start(context.Background()); err != nil {

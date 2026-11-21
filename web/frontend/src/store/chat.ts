@@ -1,6 +1,7 @@
 import { atom, getDefaultStore } from "jotai"
 import { atomWithStorage } from "jotai/utils"
 
+import type { CallRecord } from "@/features/call/protocol"
 import {
   ASSISTANT_DETAIL_VISIBILITY_STORAGE_KEY,
   type AssistantDetailVisibility,
@@ -36,18 +37,29 @@ export interface ChatToolCall {
   extraContent?: ChatToolCallExtraContent
 }
 
-export type AssistantMessageKind = "normal" | "thought" | "tool_calls"
+export type AssistantMessageKind = "normal" | "thought" | "tool_calls" | "call"
+
+export interface ChatVoiceMessage {
+  url: string
+  durationMs: number
+  transcript?: string
+  error?: "failed" | "no_speech"
+}
 
 export interface ChatMessage {
   id: string
   role: "user" | "assistant"
   content: string
+  origin?: string
   timestamp: number | string
   kind?: AssistantMessageKind
+  placeholder?: boolean
   modelName?: string
   servedTarget?: string
   servedIdentity?: string
   attachments?: ChatAttachment[]
+  voice?: ChatVoiceMessage
+  call?: CallRecord
   toolCalls?: ChatToolCall[]
 }
 

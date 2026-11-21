@@ -1,5 +1,9 @@
-import { IconAdjustmentsHorizontal, IconPlus } from "@tabler/icons-react"
-import { CatchBoundary } from "@tanstack/react-router"
+import {
+  IconAdjustmentsHorizontal,
+  IconPhoneCall,
+  IconPlus,
+} from "@tabler/icons-react"
+import { CatchBoundary, Link } from "@tanstack/react-router"
 import { useAtom } from "jotai"
 import {
   type ChangeEvent,
@@ -16,10 +20,12 @@ import { toast } from "sonner"
 
 import { ApprovalCard } from "@/components/chat/approval-card"
 import { AssistantMessage } from "@/components/chat/assistant-message"
+import { CallNotice } from "@/components/chat/call-notice"
+import { CallPanel } from "@/components/chat/call-panel"
+import { CallRecordItem } from "@/components/chat/call-record"
 import {
   ChatComposer,
   type ChatInputDisabledReason,
-  type LiveVoiceStatus,
 } from "@/components/chat/chat-composer"
 import { ChatEmptyState } from "@/components/chat/chat-empty-state"
 import { ModelSelector } from "@/components/chat/model-selector"
@@ -28,6 +34,7 @@ import { QuestionCard } from "@/components/chat/question-card"
 import { SessionHistoryMenu } from "@/components/chat/session-history-menu"
 import { TypingIndicator } from "@/components/chat/typing-indicator"
 import { UserMessage } from "@/components/chat/user-message"
+import { VoiceMessageRecorder } from "@/components/chat/voice-message-recorder"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import {
@@ -43,6 +50,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { appendCallRecord, appendCallRequest } from "@/features/call/chat-sync"
+import {
+  shouldOfferHandsFree,
+  shouldStartHandsFree,
+} from "@/features/call/fallback"
+import { useCall } from "@/features/call/use-call"
+import { stopChatSession } from "@/features/chat/controller"
 import { finishedReply } from "@/features/chat/finished-reply"
 import {
   CHAT_IMAGE_ACCEPT,
@@ -54,12 +68,17 @@ import {
   type ChatModelAvailability,
   resolveChatModelAvailability,
 } from "@/features/chat/model-availability"
+import { HandsFreeStopError } from "@/features/voice/hands-free"
 import { speakableText } from "@/features/voice/speakable-text"
+import { useHandsFree } from "@/features/voice/use-hands-free"
 import { useVoicePlayer } from "@/features/voice/use-voice-player"
 import { useVoiceRecording } from "@/features/voice/use-voice-recording"
 import {
+  type CallConfig,
   NoSpeechError,
   type VoiceCapabilities,
+  type VoiceMode,
+  callConfig,
   fetchVoiceConfig,
   voiceCapabilities,
 } from "@/features/voice/voice-client"
@@ -108,7 +127,9 @@ const ChatMessageItem = memo(function ChatMessageItem({
           console.error("Failed to render a chat message:", error)
         }
       >
-        {message.role === "assistant" ? (
+        {message.call ? (
+          <CallRecordItem record={message.call} />
+        ) : message.role === "assistant" ? (
           <AssistantMessage
             content={message.content}
             attachments={message.attachments}
@@ -121,8 +142,10 @@ const ChatMessageItem = memo(function ChatMessageItem({
         ) : (
           <UserMessage
             content={message.content}
+            origin={message.origin}
             attachments={message.attachments}
             timestamp={message.timestamp}
+            voice={message.voice}
           />
         )}
       </CatchBoundary>
@@ -303,7 +326,10 @@ export function ChatPage() {
     handleDeleteSession,
   } = useSessionHistory({
     activeSessionId,
-    onDeletedActiveSession: newChat,
+    onDeletedActiveSession: () => {
+      handsFree.end()
+      newChat()
+    },
   })
 
   const syncScrollState = (element: HTMLDivElement) => {
@@ -328,16 +354,12 @@ export function ChatPage() {
     // view unless the owner scrolled up.
   }, [messages, isTyping, isAtBottom, questions, approvals])
 
-  const [voiceMode, setVoiceMode] = useState<"cascade" | "live">("cascade")
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>("push_to_talk")
+  const [calls, setCalls] = useState<CallConfig>(() => callConfig())
   const [voice, setVoice] = useState<VoiceCapabilities>(NO_VOICE)
   const [isAutoSpeak, setIsAutoSpeak] = useState(false)
-  const [isHandsFree, setIsHandsFree] = useState(false)
-  const [liveStatus, setLiveStatus] = useState<LiveVoiceStatus>("idle")
+  const [isVoiceMessageRecording, setIsVoiceMessageRecording] = useState(false)
   const [moduleCount, setModuleCount] = useState(0)
-  const handsFreeRef = useRef(false)
-  const handsFreeGenerationRef = useRef(0)
-  const pendingHandsFreeReplyRef = useRef(false)
-  const handsFreeReplyTimerRef = useRef<number | null>(null)
   // A turn ran since the last reply was spoken, so the next finished reply
   // answers it. Replies loaded from history are never spoken.
   const replyExpectedRef = useRef(false)
@@ -350,7 +372,7 @@ export function ChatPage() {
   }, [selection, selectedModule])
   // Hands-free listens and answers aloud, so it needs both directions.
   const canHandsFree = voice.dictation && voice.spokenReplies
-  const activeVoiceMode = canHandsFree ? voiceMode : "cascade"
+  const activeVoiceMode = canHandsFree ? voiceMode : "push_to_talk"
 
   const {
     isRecording,
@@ -360,30 +382,94 @@ export function ChatPage() {
     startRecording,
     stopRecording,
     cancelRecording,
-    captureUtterance,
   } = useVoiceRecording()
 
-  const { speakText, stopSpeaking } = useVoicePlayer()
+  const { speakText, stopSpeaking, isPlaying, prepareMeter, playbackLevel } =
+    useVoicePlayer()
+  const handsFree = useHandsFree({
+    sessionId: activeSessionId,
+    messages,
+    turnActive: isTurnActive,
+    send: async (text, sessionId, signal) => {
+      const { selection: turnSelection, selectedModule: turnModule } =
+        turnContextRef.current
+      const sent = await sendVoiceMessage(
+        {
+          content: text,
+          voiceText: true,
+          selection: turnSelection,
+          module: turnModule,
+          sessionId,
+        },
+        5000,
+        signal,
+      )
+      if (!sent && !signal.aborted && sessionId === activeSessionId)
+        setInput((previous) => [previous, text].filter(Boolean).join("\n"))
+      return sent
+    },
+    stopTask: stopChatSession,
+    speak: speakText,
+    playbackLevel,
+    onError: (cause) => {
+      console.error("Hands-free voice failed:", cause)
+      toast.error(
+        t(
+          cause instanceof HandsFreeStopError
+            ? "chat.voice.stopFailed"
+            : "chat.voice.handsFreeFailed",
+        ),
+      )
+    },
+  })
+  const isHandsFree = handsFree.active
+  const liveStatus = handsFree.status
+  const call = useCall({
+    sessionId: activeSessionId,
+    selection,
+    module: selectedModule,
+    language: calls.language,
+    fallback: calls.fallback,
+    onTask: appendCallRequest,
+    onEnded: (sessionId, state) => {
+      if (sessionId !== activeSessionId) return
+      appendCallRecord(sessionId, state)
+      if (state.ended?.record_failed) toast.error(t("call.record.saveFailed"))
+      replyExpectedRef.current = false
+      if (
+        shouldStartHandsFree(
+          sessionId,
+          activeSessionId,
+          state,
+          canHandsFree,
+          gwState === "running",
+        )
+      ) {
+        toast.info(t("call.fallbackStarted"))
+        void prepareMeter().catch(playbackFailed)
+        void handsFree.start(false)
+      }
+    },
+  })
+  const startCall = () => {
+    if (!canInput || call.active) return
+    replyExpectedRef.current = false
+    handsFree.end(false)
+    cancelRecording()
+    stopSpeaking()
+    void call.start()
+  }
 
   useEffect(() => {
     void fetchVoiceConfig()
       .then((config) => {
         setVoice(voiceCapabilities(config))
-        setVoiceMode(config.mode || "cascade")
+        setVoiceMode(config.mode || "push_to_talk")
+        setIsAutoSpeak(config.speak_replies !== false)
+        setCalls(callConfig(config.call))
       })
       .catch(() => setVoice(NO_VOICE))
   }, [])
-
-  useEffect(
-    () => () => {
-      handsFreeRef.current = false
-      handsFreeGenerationRef.current += 1
-      pendingHandsFreeReplyRef.current = false
-      if (handsFreeReplyTimerRef.current !== null)
-        window.clearTimeout(handsFreeReplyTimerRef.current)
-    },
-    [],
-  )
 
   useEffect(() => {
     if (isTurnActive) replyExpectedRef.current = true
@@ -404,28 +490,11 @@ export function ChatPage() {
           return
         }
 
-        setInput(cleaned)
-        const canReconnectChat =
-          inputDisabledReason === "websocketConnecting" ||
-          inputDisabledReason === "websocketDisconnected" ||
-          inputDisabledReason === "websocketError"
-        if (!canInput && !canReconnectChat) {
-          toast.error(t("chat.voice.unavailable"))
-          return
-        }
-
-        if (
-          await sendVoiceMessage({
-            content: cleaned,
-            attachments: [],
-            module: selectedModule,
-            selection,
-          })
-        ) {
-          setInput("")
-        } else {
-          toast.error(t("chat.voice.transcriptKept"))
-        }
+        // Dictation is editable text. Only the separate recording control
+        // sends audio, and only after the owner presses Send recording.
+        setInput((previous) =>
+          [previous.trim(), cleaned].filter(Boolean).join(" "),
+        )
       } catch (err: unknown) {
         // Nothing was said: there is no message to send.
         if (err instanceof NoSpeechError) {
@@ -443,6 +512,7 @@ export function ChatPage() {
       }
     } else {
       try {
+        stopSpeaking()
         await startRecording()
       } catch (err: unknown) {
         console.error("Failed to start the microphone:", err)
@@ -451,96 +521,30 @@ export function ChatPage() {
     }
   }
 
-  const stopHandsFree = () => {
-    handsFreeRef.current = false
-    setIsHandsFree(false)
-    setLiveStatus("idle")
-  }
-
-  const runHandsFreeTurn = async (generation: number) => {
-    if (!handsFreeRef.current || generation !== handsFreeGenerationRef.current)
-      return
-    try {
-      setLiveStatus("listening")
-      let cleaned = ""
-      try {
-        cleaned = (await captureUtterance()).trim()
-      } catch (cause) {
-        // Silence or noise is not a turn: keep listening.
-        if (!(cause instanceof NoSpeechError)) throw cause
-      }
-      if (
-        !handsFreeRef.current ||
-        generation !== handsFreeGenerationRef.current
-      )
-        return
-      if (!cleaned || NON_SPEECH_TRANSCRIPT.test(cleaned)) {
-        void runHandsFreeTurn(generation)
-        return
-      }
-      setLiveStatus("transcribing")
-      setInput(cleaned)
-      pendingHandsFreeReplyRef.current = true
-      const { selection: turnSelection, selectedModule: turnModule } =
-        turnContextRef.current
-      const sent = await sendVoiceMessage({
-        content: cleaned,
-        attachments: [],
-        module: turnModule,
-        selection: turnSelection,
-      })
-      if (!sent) {
-        pendingHandsFreeReplyRef.current = false
-        toast.error(t("chat.voice.transcriptKept"))
-        stopHandsFree()
-        return
-      }
-      setInput("")
-      setLiveStatus("waiting")
-      if (handsFreeReplyTimerRef.current !== null)
-        window.clearTimeout(handsFreeReplyTimerRef.current)
-      handsFreeReplyTimerRef.current = window.setTimeout(() => {
-        if (!pendingHandsFreeReplyRef.current) return
-        pendingHandsFreeReplyRef.current = false
-        stopHandsFree()
-        toast.error(t("chat.voice.turnTimedOut"))
-      }, 90_000)
-    } catch (cause) {
-      console.error("Hands-free voice failed:", cause)
-      toast.error(t("chat.voice.handsFreeFailed"))
-      stopHandsFree()
-    }
-  }
-
   const handleToggleLive = () => {
-    if (handsFreeRef.current) {
-      handsFreeRef.current = false
-      handsFreeGenerationRef.current += 1
-      pendingHandsFreeReplyRef.current = false
-      if (handsFreeReplyTimerRef.current !== null) {
-        window.clearTimeout(handsFreeReplyTimerRef.current)
-        handsFreeReplyTimerRef.current = null
-      }
-      cancelRecording()
+    replyExpectedRef.current = false
+    if (isHandsFree) {
+      handsFree.end()
       stopSpeaking()
-      stopHandsFree()
       return
     }
     if (!canInput) {
       toast.error(t("chat.voice.unavailable"))
       return
     }
-    handsFreeRef.current = true
-    handsFreeGenerationRef.current += 1
-    setIsHandsFree(true)
-    void runHandsFreeTurn(handsFreeGenerationRef.current)
+    stopSpeaking()
+    void prepareMeter().catch(playbackFailed)
+    void handsFree.start()
   }
 
   const canAutoSpeak =
     isAutoSpeak &&
     voice.spokenReplies &&
-    activeVoiceMode === "cascade" &&
-    !isHandsFree
+    activeVoiceMode === "push_to_talk" &&
+    !isHandsFree &&
+    !isRecording &&
+    !isVoiceMessageRecording &&
+    !call.active
 
   const playbackFailed = (cause: unknown) => {
     console.error("Failed to play the reply:", cause)
@@ -548,30 +552,9 @@ export function ChatPage() {
   }
 
   // Speaks a reply once it is complete: a streamed reply grows until its turn
-  // ends, so speaking earlier would read only its first chunk. Hands-free
-  // listens again only after the reply has been spoken.
+  // ends. Hands-free has its own sentence stream and persistent microphone.
   const onReplyFinished = useEffectEvent((content: string) => {
     const text = speakableText(content)
-    if (handsFreeRef.current && pendingHandsFreeReplyRef.current) {
-      pendingHandsFreeReplyRef.current = false
-      replyExpectedRef.current = false
-      if (handsFreeReplyTimerRef.current !== null) {
-        window.clearTimeout(handsFreeReplyTimerRef.current)
-        handsFreeReplyTimerRef.current = null
-      }
-      const generation = handsFreeGenerationRef.current
-      setLiveStatus("speaking")
-      void speakText(text)
-        .catch(playbackFailed)
-        .finally(() => {
-          if (
-            handsFreeRef.current &&
-            generation === handsFreeGenerationRef.current
-          )
-            void runHandsFreeTurn(generation)
-        })
-      return
-    }
     if (!replyExpectedRef.current) return
     replyExpectedRef.current = false
     if (canAutoSpeak && text) void speakText(text).catch(playbackFailed)
@@ -714,7 +697,7 @@ export function ChatPage() {
     <div className="bg-background/95 flex h-full flex-col">
       <PageHeader
         title={t("navigation.chat")}
-        className={`transition-shadow ${
+        className={`h-auto min-h-14 flex-wrap gap-y-2 pb-2 transition-shadow ${
           hasScrolled ? "shadow-xs" : "shadow-none"
         }`}
         titleExtra={
@@ -739,6 +722,19 @@ export function ChatPage() {
           </div>
         }
       >
+        {calls.target && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={t("call.start")}
+            onClick={startCall}
+            disabled={!canInput || call.active || isVoiceMessageRecording}
+          >
+            <IconPhoneCall className="size-4" />
+            <span className="hidden sm:inline">{t("call.start")}</span>
+          </Button>
+        )}
         <DropdownMenu>
           <Tooltip delayDuration={500}>
             <TooltipTrigger asChild>
@@ -777,7 +773,10 @@ export function ChatPage() {
         <Button
           variant="secondary"
           size="sm"
-          onClick={newChat}
+          onClick={() => {
+            handsFree.end()
+            newChat()
+          }}
           className="h-9 gap-2"
           aria-label={t("chat.newChat")}
         >
@@ -797,7 +796,10 @@ export function ChatPage() {
               void loadSessions(true)
             }
           }}
-          onSwitchSession={switchSession}
+          onSwitchSession={(id) => {
+            handsFree.end()
+            return switchSession(id)
+          }}
           onDeleteSession={handleDeleteSession}
         />
       </PageHeader>
@@ -829,7 +831,7 @@ export function ChatPage() {
                 className="h-6 shrink-0 text-xs text-red-500 hover:text-red-600"
                 onClick={handleToggleLive}
               >
-                {t("chat.voice.endCall")}
+                {t("chat.voice.endHandsFree")}
               </Button>
             </div>
           )}
@@ -910,6 +912,35 @@ export function ChatPage() {
         </div>
       )}
 
+      {call.active && (
+        <CallPanel
+          state={call.state}
+          onMute={call.mute}
+          onStopTask={call.stopTask}
+          onEnd={call.end}
+        />
+      )}
+      {!call.active && call.state.ended?.error_code && (
+        <CallNotice
+          state={call.state}
+          onDismiss={call.dismiss}
+          onFallback={
+            !isHandsFree &&
+            shouldOfferHandsFree(
+              activeSessionId,
+              activeSessionId,
+              call.state,
+              canHandsFree,
+              gwState === "running",
+            )
+              ? () => {
+                  void prepareMeter().catch(playbackFailed)
+                  void handsFree.start(false)
+                }
+              : undefined
+          }
+        />
+      )}
       <ChatComposer
         input={input}
         attachments={attachments}
@@ -933,7 +964,7 @@ export function ChatPage() {
         canSend={canSubmit}
         isDragActive={isDragActive}
         contextUsage={contextUsage}
-        canDictate={voice.dictation}
+        canDictate={voice.dictation && !call.active}
         canSpeak={voice.spokenReplies}
         voiceMode={activeVoiceMode}
         onVoiceModeChange={setVoiceMode}
@@ -947,8 +978,53 @@ export function ChatPage() {
         onCancelRecord={cancelRecording}
         onToggleLive={handleToggleLive}
         isAutoSpeak={isAutoSpeak}
-        onToggleAutoSpeak={() => setIsAutoSpeak((prev) => !prev)}
-        voiceDisabled={activeVoiceMode === "cascade" && !canInput}
+        onToggleAutoSpeak={() => {
+          if (isAutoSpeak) stopSpeaking()
+          setIsAutoSpeak((prev) => !prev)
+        }}
+        voiceDisabled={
+          call.active ||
+          (activeVoiceMode === "push_to_talk" &&
+            (!canInput || isVoiceMessageRecording))
+        }
+        isSpeaking={isPlaying}
+        onStopSpeaking={() => {
+          handsFree.stopSpeaking()
+          stopSpeaking()
+        }}
+        voiceMessageRecorder={
+          voice.dictation && activeVoiceMode === "push_to_talk"
+            ? (panel) => (
+                <VoiceMessageRecorder
+                  key={activeSessionId}
+                  disabled={
+                    !canInput || isRecording || isTranscribing || call.active
+                  }
+                  onStart={stopSpeaking}
+                  onRecordingChange={setIsVoiceMessageRecording}
+                  panel={panel}
+                  onSend={(voice) =>
+                    sendVoiceMessage({
+                      content: "",
+                      voice,
+                      module: selectedModule,
+                      selection,
+                      sessionId: activeSessionId,
+                    })
+                  }
+                />
+              )
+            : activeVoiceMode === "push_to_talk"
+              ? () => (
+                  <Link
+                    to="/config/voice"
+                    className="text-muted-foreground inline-flex min-h-8 items-center text-xs whitespace-nowrap underline underline-offset-4"
+                  >
+                    {t("chat.voice.setupVoice")}
+                  </Link>
+                )
+              : undefined
+        }
       />
     </div>
   )
