@@ -20,7 +20,7 @@ func TestBrowserTurnsRunInTheBrowserImageWithALiveViewPort(t *testing.T) {
 		return strings.Join(cmd.Args, " ")
 	}
 	plain := join(Turn{CompitaID: "ana", Isolation: IsolationContainer, Session: "s", Message: "hi"})
-	if strings.Contains(plain, "--shm-size") || strings.Contains(plain, "6080") || !strings.Contains(plain, DefaultImage) {
+	if strings.Contains(plain, "--shm-size") || strings.Contains(plain, "6080") || !strings.Contains(plain, DefaultImage()) {
 		t.Fatalf("a Compita without a browser must not get one: %s", plain)
 	}
 	for _, want := range []string{"--memory 2g", "--cpus 2", "--pids-limit 1024", "--cap-drop ALL", "--security-opt no-new-privileges"} {
@@ -38,7 +38,7 @@ func TestBrowserTurnsRunInTheBrowserImageWithALiveViewPort(t *testing.T) {
 		t.Fatalf("a machine without user ids must not pass --user: %s", plain)
 	}
 	web := join(Turn{CompitaID: "ana", Isolation: IsolationContainer, Session: "s", Message: "hi", Browser: true})
-	for _, want := range []string{DefaultBrowserImage, "--shm-size 1g", "-p 127.0.0.1::6080", "--memory 3g"} {
+	for _, want := range []string{DefaultBrowserImage(), "--shm-size 1g", "-p 127.0.0.1::6080", "--memory 3g"} {
 		if !strings.Contains(web, want) {
 			t.Fatalf("browser turn missing %q: %s", want, web)
 		}

@@ -6,10 +6,6 @@ import (
 	"path/filepath"
 )
 
-// DefaultBrowserImage is the image for Compitas with a browser. Build it with
-// docker/Dockerfile.compita-browser, after the default image.
-const DefaultBrowserImage = "compa-compita-browser:local"
-
 // NoVNCPort is where the browser image serves its live view (websockify, the
 // WebSocket side of the display's VNC server), inside the container. The
 // machine publishes it on a free loopback port; see LiveAddr.

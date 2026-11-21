@@ -13,6 +13,7 @@ package docker_test
 // it.
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"os"
@@ -22,6 +23,39 @@ import (
 	"testing"
 	"time"
 )
+
+// AC6: exercise only the Compita release image. No gateway, model account or
+// browser journey is needed to prove that the release kernel runs as non-root.
+func TestCompitaImage(t *testing.T) {
+	if os.Getenv("COMPA_TEST_IMAGE") == "" {
+		t.Skip("set COMPA_TEST_IMAGE to build and start the image (needs Docker)")
+	}
+	arch := os.Getenv("COMPA_TEST_IMAGE_ARCH")
+	if arch == "" {
+		arch = "amd64"
+	}
+	buildContext := t.TempDir()
+	bin := filepath.Join(buildContext, "bin", "linux_"+arch)
+	run(t, []string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=" + arch},
+		"go", "build", "-trimpath", "-ldflags", "-X github.com/kayiik/compa/pkg/config.Version=1.2.3",
+		"-o", filepath.Join(bin, "compa-kernel"), "../cmd/compa-kernel")
+	copyFile(t, "Dockerfile.compita.release", filepath.Join(buildContext, "Dockerfile"))
+	copyFile(t, "../LICENSE", filepath.Join(buildContext, "LICENSE"))
+	copyFile(t, "../NOTICE", filepath.Join(buildContext, "NOTICE"))
+	if err := os.WriteFile(filepath.Join(bin, "THIRD_PARTY_NOTICES"), []byte("smoke test\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	name := "compa-compita-smoke-" + strings.ToLower(rand.Text()[:10])
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_ = exec.CommandContext(ctx, "docker", "rmi", "-f", name).Run()
+	})
+	run(t, nil, "docker", "build", "--platform", "linux/"+arch, "-t", name, buildContext)
+	run(t, nil, "docker", "run", "--rm", "--pull=never", "--platform", "linux/"+arch,
+		"--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--entrypoint", "sh", name, "-ec",
+		`test "$(id -u)" = 10001; test "$COMPA_HOME" = /data; test -w /data; compa-kernel version | grep -F 'compa-kernel 1.2.3'`)
+}
 
 func TestImageStartsBehindItsPassword(t *testing.T) {
 	if os.Getenv("COMPA_TEST_IMAGE") == "" {
@@ -115,7 +149,10 @@ func TestImageStartsBehindItsPassword(t *testing.T) {
 
 func run(t *testing.T, env []string, name string, args ...string) {
 	t.Helper()
-	cmd := exec.Command(name, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = 5 * time.Second
 	cmd.Env = append(os.Environ(), env...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%s %s: %v\n%s", name, strings.Join(args, " "), err, out)

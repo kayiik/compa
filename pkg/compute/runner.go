@@ -14,10 +14,6 @@ import (
 	"time"
 )
 
-// DefaultImage is the container image used for container isolation. Build it
-// with docker/Dockerfile.compita.
-const DefaultImage = "compa-compita:local"
-
 // containerHome is where a Compita's directory is mounted in its container.
 const containerHome = "/data"
 
@@ -62,6 +58,9 @@ type Runner struct {
 	BrowserImage string
 	// Peer lets the Compita message its peers. Optional.
 	Peer *Peer
+
+	// dockerCommand is a subprocess seam for tests. A nil value uses Docker.
+	dockerCommand func(context.Context, ...string) *exec.Cmd
 }
 
 // seedFiles are copied from the machine home into each Compita home.
@@ -227,18 +226,9 @@ func (r Runner) command(ctx context.Context, t Turn) (*exec.Cmd, error) {
 		}
 	}
 	if iso == IsolationContainer {
-		image := r.Image
-		if image == "" {
-			image = DefaultImage
-		}
-		if t.Browser {
-			image = r.BrowserImage
-			if image == "" {
-				image = DefaultBrowserImage
-			}
-		}
+		image := r.image(t.Browser)
 		name := fmt.Sprintf("compa-compita-%s-%d", id, time.Now().UnixNano())
-		dargs := []string{"run", "--rm", "--name", name, "--label", compitaLabel + "=" + id,
+		dargs := []string{"run", "--rm", "--pull=never", "--name", name, "--label", compitaLabel + "=" + id,
 			"--add-host", "host.docker.internal:host-gateway"}
 		if uid := os.Getuid(); uid >= 0 {
 			// What the container writes in the Compita's directory belongs to
@@ -258,10 +248,12 @@ func (r Runner) command(ctx context.Context, t Turn) (*exec.Cmd, error) {
 		for _, e := range env {
 			dargs = append(dargs, "-e", e)
 		}
-		cmd := exec.CommandContext(ctx, "docker", append(append(dargs, image), args...)...)
+		cmd := r.docker(ctx, append(append(dargs, image), args...)...)
 		// Killing the docker client alone would leave the container running.
 		cmd.Cancel = func() error {
-			_ = exec.Command("docker", "rm", "-f", name).Run()
+			cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			_ = r.docker(cleanup, "rm", "-f", name).Run()
 			return cmd.Process.Kill()
 		}
 		cmd.WaitDelay = 10 * time.Second
@@ -295,15 +287,15 @@ func memory(browser bool) string {
 // removeContainers removes any container left from an earlier turn of this
 // Compita, such as after the launcher was killed. The host runs one turn at a
 // time per Compita, so none of them is live.
-func removeContainers(id string) {
+func (r Runner) removeContainers(id string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "docker", "ps", "-aq", "--filter", "label="+compitaLabel+"="+id).Output()
+	out, err := r.docker(ctx, "ps", "-aq", "--filter", "label="+compitaLabel+"="+id).Output()
 	if err != nil {
 		return
 	}
 	if ids := strings.Fields(string(out)); len(ids) > 0 {
-		_ = exec.CommandContext(ctx, "docker", append([]string{"rm", "-f"}, ids...)...).Run()
+		_ = r.docker(ctx, append([]string{"rm", "-f"}, ids...)...).Run()
 	}
 }
 

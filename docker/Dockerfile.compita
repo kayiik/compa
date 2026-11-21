@@ -10,8 +10,12 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/compa-kernel ./cmd/compa-kernel
 
 FROM debian:stable-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --user-group --home-dir /data --no-create-home compa \
+    && mkdir /data && chown compa:compa /data
 COPY --from=build /out/compa-kernel /usr/local/bin/compa-kernel
 ENV COMPA_HOME=/data
 VOLUME /data
+USER compa
 ENTRYPOINT ["compa-kernel"]

@@ -101,7 +101,7 @@ func newServeCommand() *cobra.Command {
 	cmd.Flags().StringVar(&listen, "listen", "", "Dial-in mode: address to listen on, such as :8787")
 	cmd.Flags().StringVar(&secret, "secret", "", "Dial-in mode: the secret Compa presents")
 	cmd.Flags().BoolVar(&useTLS, "tls", false, "Dial-in mode: serve HTTPS with a self-signed certificate and print its fingerprint")
-	cmd.Flags().StringVar(&image, "image", compute.DefaultImage, "Container image for container isolation")
+	cmd.Flags().StringVar(&image, "image", compute.DefaultImage(), "Container image for container isolation")
 	return cmd
 }
 

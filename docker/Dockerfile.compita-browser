@@ -7,8 +7,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends novnc websockify x11vnc \
     && rm -rf /var/lib/apt/lists/* \
     && ln -sf /app/cli.js /usr/local/bin/playwright-mcp \
+    && useradd --system --uid 10001 --user-group --home-dir /data --no-create-home compa \
     && mkdir -p /data \
-    && chmod 0777 /data
+    && chown compa:compa /data
 COPY --from=kernel /usr/local/bin/compa-kernel /usr/local/bin/compa-kernel
 COPY docker/browser-entrypoint.sh /usr/local/bin/browser-entrypoint.sh
 RUN chmod 0755 /usr/local/bin/browser-entrypoint.sh /usr/local/bin/compa-kernel
@@ -19,4 +20,5 @@ ENV COMPA_HOME=/data \
     PLAYWRIGHT_SKIP_BROWSER_GC=1 \
     COMPA_BROWSER_NO_SANDBOX=1
 VOLUME /data
+USER compa
 ENTRYPOINT ["/usr/local/bin/browser-entrypoint.sh", "compa-kernel"]

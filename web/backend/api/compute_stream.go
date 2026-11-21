@@ -108,7 +108,12 @@ func (h *streamHub) apply(id string, ev compute.StreamEvent) {
 		} else {
 			for i := len(s.tools) - 1; i >= 0; i-- {
 				if s.tools[i].Tool == ev.Tool && s.tools[i].State == "start" {
-					s.tools[i].State = ev.State
+					if ev.State != "progress" {
+						s.tools[i].State = ev.State
+					}
+					if ev.Detail != "" {
+						s.tools[i].Detail = ev.Detail
+					}
 					break
 				}
 			}

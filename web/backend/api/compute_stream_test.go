@@ -195,6 +195,26 @@ func TestStreamHubDropsASubscriberThatCannotKeepUp(t *testing.T) {
 	}
 }
 
+func TestStreamHubKeepsImagePullProgressOnOneActiveEntry(t *testing.T) {
+	h := &streamHub{byID: map[string]*liveStream{}}
+	h.begin("a")
+	h.apply("a", compute.StreamEvent{Type: "tool", Tool: "docker pull", State: "start", Detail: "test/image:1"})
+	h.apply("a", compute.StreamEvent{Type: "tool", Tool: "docker pull", State: "progress", Detail: "layer: Downloading 50%"})
+	raw, _, cancel := h.subscribe("a")
+	defer cancel()
+	var s snapshot
+	if err := json.Unmarshal(raw, &s); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Tools) != 1 || s.Tools[0].State != "start" || s.Tools[0].Detail != "layer: Downloading 50%" {
+		t.Fatalf("reconnecting during a pull: %+v", s)
+	}
+	h.apply("a", compute.StreamEvent{Type: "tool", Tool: "docker pull", State: "error", Detail: "registry unavailable"})
+	if got := h.byID["a"].tools; len(got) != 1 || got[0].State != "error" || got[0].Detail != "registry unavailable" {
+		t.Fatalf("pull failure: %+v", got)
+	}
+}
+
 func TestDialOutComputeStreamsThroughTheEventsEndpoint(t *testing.T) {
 	writeStreamingKernel(t)
 	mux := computeMux(t)

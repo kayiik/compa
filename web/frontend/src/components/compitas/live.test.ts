@@ -63,4 +63,52 @@ describe("applyLive", () => {
     expect(many.tools).toHaveLength(30)
     expect(many.tools[0].tool).toBe("t10")
   })
+
+  it("updates image download progress without completing or duplicating it", () => {
+    const pulling = run([
+      { type: "begin" },
+      { type: "tool", tool: "docker pull", state: "start", detail: "image:1" },
+      {
+        type: "tool",
+        tool: "docker pull",
+        state: "progress",
+        detail: "layer: Downloading 50%",
+      },
+    ])
+    expect(pulling.tools).toEqual([
+      {
+        tool: "docker pull",
+        state: "start",
+        detail: "layer: Downloading 50%",
+      },
+    ])
+    expect(
+      run(
+        [
+          {
+            type: "tool",
+            tool: "docker pull",
+            state: "done",
+            detail: "image:1",
+          },
+        ],
+        pulling,
+      ).tools,
+    ).toEqual([{ tool: "docker pull", state: "done", detail: "image:1" }])
+    expect(
+      run(
+        [
+          {
+            type: "tool",
+            tool: "docker pull",
+            state: "error",
+            detail: "registry unavailable",
+          },
+        ],
+        pulling,
+      ).tools,
+    ).toEqual([
+      { tool: "docker pull", state: "error", detail: "registry unavailable" },
+    ])
+  })
 })

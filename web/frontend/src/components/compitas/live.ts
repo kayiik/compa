@@ -68,7 +68,11 @@ export function applyLive(state: LiveState, ev: LiveEvent): LiveState {
       const tools = [...state.tools]
       for (let i = tools.length - 1; i >= 0; i--) {
         if (tools[i].tool === ev.tool && tools[i].state === "start") {
-          tools[i] = { ...tools[i], state: ev.state }
+          tools[i] = {
+            ...tools[i],
+            state: ev.state === "progress" ? "start" : ev.state,
+            detail: ev.detail || tools[i].detail,
+          }
           break
         }
       }

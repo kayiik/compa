@@ -27,9 +27,15 @@ var errNoEventsFlag = errors.New("compute: this kernel cannot stream")
 // RunStream is Run that also reports what the turn does as it happens. A
 // kernel that cannot stream still answers: the turn runs whole.
 func (r Runner) RunStream(ctx context.Context, t Turn, onEvent func(StreamEvent)) (string, error) {
+	if !validID(t.CompitaID) {
+		return "", fmt.Errorf("compute: %q is not a Compita id", t.CompitaID)
+	}
 	defer lockCompita(t.CompitaID)()
 	if t.Isolation == IsolationContainer {
-		removeContainers(t.CompitaID)
+		r.removeContainers(t.CompitaID)
+		if err := r.ensureImage(ctx, r.image(t.Browser), onEvent); err != nil {
+			return "", err
+		}
 	}
 	t.Events = onEvent != nil
 	reply, err := r.runOnce(ctx, t, onEvent)
