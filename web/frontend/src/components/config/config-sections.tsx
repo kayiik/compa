@@ -1544,6 +1544,7 @@ export function LauncherSection({
 
       <SwitchCardField
         label={t("pages.config.allow_lan_without_password")}
+        hint={t("pages.config.allow_lan_without_password_hint")}
         layout="setting-row"
         checked={launcherForm.allowLANWithoutPassword}
         disabled={disabled}

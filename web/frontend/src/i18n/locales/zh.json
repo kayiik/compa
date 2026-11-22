@@ -1328,7 +1328,8 @@
         "json_string": "{{label}}.{{key}} 必须是字符串。"
       },
       "reset_section_title": "重置所有设置",
-      "reset_section_desc": "将所有设置恢复为默认值。您的 API 密钥和登录信息会保留，并会先保存当前设置的备份。"
+      "reset_section_desc": "将所有设置恢复为默认值。您的 API 密钥和登录信息会保留，并会先保存当前设置的备份。",
+      "allow_lan_without_password_hint": "关闭更安全。开启后，即使尚未设置密码，Compa 也会接受来自您网络的连接，以便从另一台设备完成首次设置。"
     },
     "logs": {
       "log_level_error": "更新日志等级失败。",

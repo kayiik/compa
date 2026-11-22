@@ -57,6 +57,8 @@ Notable changes to Compa, newest first. Versions follow
   its models to Chat.
 - Factory Reset moved out of the Save row into its own block at the bottom of
   the settings page.
+- **Allow LAN Without Password** has a line that says what it does and that off
+  is safer.
 
 ### Removed
 
