@@ -68,6 +68,8 @@ Notable changes to Compa, newest first. Versions follow
   so a ready gateway can be stopped immediately through its authenticated API.
 - The Tools page no longer says that shell commands run in a sandbox. They run
   as your user account, starting in the workspace folder.
+- The Compitas page scrolls, so its lower sections can be reached in a short
+  window or on a phone.
 
 ## 0.0.3 - 2026-10-13
 
