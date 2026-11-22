@@ -1345,7 +1345,9 @@
       },
       "reset_section_title": "Obnovit všechna nastavení",
       "reset_section_desc": "Vrátí všechna nastavení na výchozí hodnoty. Vaše klíče API a přihlašovací údaje zůstanou zachovány a nejprve se uloží záloha aktuálního nastavení.",
-      "allow_lan_without_password_hint": "Vypnuto je bezpečnější. Když je zapnuto, Compa přijímá připojení z vaší sítě i před nastavením hesla, aby šlo první nastavení provést z jiného zařízení."
+      "allow_lan_without_password_hint": "Vypnuto je bezpečnější. Když je zapnuto, Compa přijímá připojení z vaší sítě i před nastavením hesla, aby šlo první nastavení provést z jiného zařízení.",
+      "show_advanced": "Zobrazit pokročilá nastavení",
+      "show_advanced_hint": "Síťové podrobnosti, limity agenta, nástroje, automatizace a protokolování. Většina lidí je nikdy nepotřebuje."
     },
     "logs": {
       "log_level_error": "Aktualizace úrovně logování selhala.",

@@ -8,6 +8,10 @@ Compa's web UI is at http://localhost:18800. The sidebar has **Chat**,
 Settings written like `tools.approval` are keys in `~/.compa/config.json`,
 which **Settings** → **Raw Config** edits.
 
+The **Settings** page opens with the everyday settings. Turn on **Show
+advanced settings** there to see the rest: everything else this guide names
+under **Settings**, and **Raw Config**.
+
 ## Password
 
 The first time, Compa asks you to set a password of at least 8 characters. Only

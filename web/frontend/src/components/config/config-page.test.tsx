@@ -134,6 +134,7 @@ let requests: { method: string; path: string; body?: unknown }[] = []
 let config: unknown = CONFIG
 
 beforeEach(() => {
+  localStorage.setItem("compa-show-advanced-settings", "true")
   requests = []
   config = CONFIG
   vi.mocked(toast.error).mockClear()
@@ -229,6 +230,42 @@ function renderPage() {
 }
 
 describe("ConfigPage", () => {
+  it("opens with the everyday settings and shows the rest on request", async () => {
+    localStorage.removeItem("compa-show-advanced-settings")
+    renderPage()
+    const toggle = await screen.findByRole("switch", {
+      name: "Show advanced settings",
+    })
+    expect(toggle).not.toBeChecked()
+    expect(
+      screen.getByRole("switch", { name: "Launch at Login" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("switch", { name: "Owner-Only Commands" }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole("region", { name: "Reset all settings" }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole("navigation", { name: "On this page" }),
+    ).toBeNull()
+    expect(screen.queryByText("Raw Config")).toBeNull()
+
+    fireEvent.click(toggle)
+
+    expect(
+      await screen.findByRole("switch", { name: "Owner-Only Commands" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("region", { name: "Reset all settings" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("navigation", { name: "On this page" }),
+    ).toBeInTheDocument()
+    expect(screen.getByText("Raw Config")).toBeInTheDocument()
+    expect(localStorage.getItem("compa-show-advanced-settings")).toBe("true")
+  })
+
   it("keeps Launch at Login in the Compa app card", async () => {
     renderPage()
     const launch = await screen.findByRole("switch", {

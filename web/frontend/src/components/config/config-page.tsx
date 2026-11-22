@@ -54,6 +54,7 @@ import {
   unmaskSecretValues,
 } from "@/components/config/form-model"
 import { PageHeader } from "@/components/page-header"
+import { SwitchCardField } from "@/components/shared-form"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -69,10 +70,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard"
 import { showSaveSuccessOrRestartToast } from "@/lib/restart-required"
+import { readStoredValue, writeStoredValue } from "@/lib/storage"
 import { isReleaseVersion } from "@/lib/version"
 import { refreshGatewayState } from "@/store/gateway"
 
 type ConfigGroupKey = "access" | "agent" | "tools" | "advanced"
+
+const SHOW_ADVANCED_KEY = "compa-show-advanced-settings"
 
 const CONFIG_GROUPS: readonly ConfigGroupKey[] = [
   "access",
@@ -203,6 +207,13 @@ export function ConfigPage() {
   const [autoStartEnabled, setAutoStartEnabled] = useState(false)
   const [autoStartBaseline, setAutoStartBaseline] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [showAdvanced, setShowAdvanced] = useState(
+    () => readStoredValue(SHOW_ADVANCED_KEY) === "true",
+  )
+  const changeShowAdvanced = (next: boolean) => {
+    setShowAdvanced(next)
+    writeStoredValue(SHOW_ADVANCED_KEY, next ? "true" : "false")
+  }
   const [showFactoryResetDialog, setShowFactoryResetDialog] = useState(false)
 
   const { data, isLoading, error } = useQuery({
@@ -977,14 +988,16 @@ export function ConfigPage() {
           )
         }
         children={
-          <Button variant="outline" asChild>
-            <Link to="/config/raw" aria-label={t("pages.config.open_raw")}>
-              <IconCode className="size-4" />
-              <span className="hidden sm:inline">
-                {t("pages.config.open_raw")}
-              </span>
-            </Link>
-          </Button>
+          showAdvanced && (
+            <Button variant="outline" asChild>
+              <Link to="/config/raw" aria-label={t("pages.config.open_raw")}>
+                <IconCode className="size-4" />
+                <span className="hidden sm:inline">
+                  {t("pages.config.open_raw")}
+                </span>
+              </Link>
+            </Button>
+          )
         }
       />
       <div className="flex-1 overflow-auto p-3 lg:p-6">
@@ -1002,33 +1015,38 @@ export function ConfigPage() {
             </div>
           ) : (
             <div className="space-y-10">
-              <nav
-                aria-label={t("pages.config.onThisPage")}
-                className="bg-background/95 supports-backdrop-filter:bg-background/80 sticky -top-3 z-10 -mx-1 flex flex-wrap items-center gap-1.5 px-1 py-2 backdrop-blur lg:-top-6"
-              >
-                {CONFIG_GROUPS.map((group) => (
-                  <button
-                    key={group}
-                    type="button"
-                    className="bg-muted text-muted-foreground hover:text-foreground rounded-full px-3 py-1 text-xs font-medium transition-colors"
-                    onClick={() =>
-                      document
-                        .getElementById(groupElementId(group))
-                        ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                    }
-                  >
-                    {t(`pages.config.groups.${group}.title`)}
-                  </button>
-                ))}
-                <Link
-                  to="/config/voice"
-                  className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+              {showAdvanced && (
+                <nav
+                  aria-label={t("pages.config.onThisPage")}
+                  className="bg-background/95 supports-backdrop-filter:bg-background/80 sticky -top-3 z-10 -mx-1 flex flex-wrap items-center gap-1.5 px-1 py-2 backdrop-blur lg:-top-6"
                 >
-                  <IconMicrophone className="size-3.5" />
-                  {t("navigation.voice")}
-                  <IconArrowRight className="size-3" />
-                </Link>
-              </nav>
+                  {CONFIG_GROUPS.map((group) => (
+                    <button
+                      key={group}
+                      type="button"
+                      className="bg-muted text-muted-foreground hover:text-foreground rounded-full px-3 py-1 text-xs font-medium transition-colors"
+                      onClick={() =>
+                        document
+                          .getElementById(groupElementId(group))
+                          ?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "start",
+                          })
+                      }
+                    >
+                      {t(`pages.config.groups.${group}.title`)}
+                    </button>
+                  ))}
+                  <Link
+                    to="/config/voice"
+                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+                  >
+                    <IconMicrophone className="size-3.5" />
+                    {t("navigation.voice")}
+                    <IconArrowRight className="size-3" />
+                  </Link>
+                </nav>
+              )}
 
               <ConfigGroup group="access">
                 <LauncherSection
@@ -1045,57 +1063,73 @@ export function ConfigPage() {
                   }
                   onAutoStartChange={setAutoStartEnabled}
                 />
-                <AutomationTokensSection />
+                {showAdvanced && <AutomationTokensSection />}
               </ConfigGroup>
 
-              <ConfigGroup group="agent">
-                <AgentDefaultsSection
-                  form={form}
-                  onFieldChange={updateField}
-                  onTurnProfileFieldChange={handleTurnProfileFieldChange}
+              <div className="rounded-lg border px-4">
+                <SwitchCardField
+                  label={t("pages.config.show_advanced")}
+                  hint={t("pages.config.show_advanced_hint")}
+                  layout="setting-row"
+                  checked={showAdvanced}
+                  onCheckedChange={changeShowAdvanced}
                 />
-                <RuntimeSection form={form} onFieldChange={updateField} />
-              </ConfigGroup>
+              </div>
 
-              <ConfigGroup group="tools">
-                <ExecSection form={form} onFieldChange={updateField} />
-                <ApprovalsSection
-                  form={form}
-                  onFieldChange={updateField}
-                  onAddRule={handleApprovalRuleAdd}
-                  onRemoveRule={handleApprovalRuleRemove}
-                  onRuleFieldChange={handleApprovalRuleFieldChange}
-                />
-                <CronSection form={form} onFieldChange={updateField} />
-                <MCPSection
-                  form={form}
-                  onFieldChange={updateField}
-                  onAddServer={handleMCPServerAdd}
-                  onRemoveServer={handleMCPServerRemove}
-                  onServerFieldChange={handleMCPServerFieldChange}
-                />
-              </ConfigGroup>
+              {showAdvanced && (
+                <>
+                  <ConfigGroup group="agent">
+                    <AgentDefaultsSection
+                      form={form}
+                      onFieldChange={updateField}
+                      onTurnProfileFieldChange={handleTurnProfileFieldChange}
+                    />
+                    <RuntimeSection form={form} onFieldChange={updateField} />
+                  </ConfigGroup>
 
-              <ConfigGroup group="advanced">
-                <EvolutionSection form={form} onFieldChange={updateField} />
-                <DevicesSection form={form} onFieldChange={updateField} />
-                <LoggingSection form={form} onFieldChange={updateField} />
-              </ConfigGroup>
+                  <ConfigGroup group="tools">
+                    <ExecSection form={form} onFieldChange={updateField} />
+                    <ApprovalsSection
+                      form={form}
+                      onFieldChange={updateField}
+                      onAddRule={handleApprovalRuleAdd}
+                      onRemoveRule={handleApprovalRuleRemove}
+                      onRuleFieldChange={handleApprovalRuleFieldChange}
+                    />
+                    <CronSection form={form} onFieldChange={updateField} />
+                    <MCPSection
+                      form={form}
+                      onFieldChange={updateField}
+                      onAddServer={handleMCPServerAdd}
+                      onRemoveServer={handleMCPServerRemove}
+                      onServerFieldChange={handleMCPServerFieldChange}
+                    />
+                  </ConfigGroup>
+
+                  <ConfigGroup group="advanced">
+                    <EvolutionSection form={form} onFieldChange={updateField} />
+                    <DevicesSection form={form} onFieldChange={updateField} />
+                    <LoggingSection form={form} onFieldChange={updateField} />
+                  </ConfigGroup>
+                </>
+              )}
 
               {!isDirty && actionButtons}
 
-              <section
-                aria-labelledby="config-reset-title"
-                className="border-destructive/30 space-y-3 rounded-lg border p-4"
-              >
-                <h2 id="config-reset-title" className="text-base font-medium">
-                  {t("pages.config.reset_section_title")}
-                </h2>
-                <p className="text-muted-foreground text-sm">
-                  {t("pages.config.reset_section_desc")}
-                </p>
-                {factoryResetButton}
-              </section>
+              {showAdvanced && (
+                <section
+                  aria-labelledby="config-reset-title"
+                  className="border-destructive/30 space-y-3 rounded-lg border p-4"
+                >
+                  <h2 id="config-reset-title" className="text-base font-medium">
+                    {t("pages.config.reset_section_title")}
+                  </h2>
+                  <p className="text-muted-foreground text-sm">
+                    {t("pages.config.reset_section_desc")}
+                  </p>
+                  {factoryResetButton}
+                </section>
+              )}
             </div>
           )}
         </div>

@@ -1329,7 +1329,9 @@
       },
       "reset_section_title": "Redefinir todas as configurações",
       "reset_section_desc": "Restaura todas as configurações para o padrão. Suas chaves de API e dados de acesso são mantidos, e um backup das configurações atuais é salvo antes.",
-      "allow_lan_without_password_hint": "Desligado é mais seguro. Ligado, o Compa aceita conexões da sua rede mesmo antes de haver uma senha, para a primeira configuração a partir de outro dispositivo."
+      "allow_lan_without_password_hint": "Desligado é mais seguro. Ligado, o Compa aceita conexões da sua rede mesmo antes de haver uma senha, para a primeira configuração a partir de outro dispositivo.",
+      "show_advanced": "Mostrar configurações avançadas",
+      "show_advanced_hint": "Detalhes de rede, limites do agente, ferramentas, automação e registros. A maioria das pessoas nunca precisa deles."
     },
     "logs": {
       "log_level_error": "Falha ao atualizar nível de log.",

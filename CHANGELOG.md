@@ -63,6 +63,10 @@ Notable changes to Compa, newest first. Versions follow
   guides.
 - Launch at Login moved from the Devices settings to the Compa app card, beside
   the password and network access.
+- The Settings page opens with the everyday settings only: password, Launch at
+  Login and network access. A "Show advanced settings" switch, remembered in the
+  browser, brings back the other groups, the automation tokens, the reset block
+  and Raw Config.
 
 ### Removed
 

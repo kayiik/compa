@@ -1329,7 +1329,9 @@
       },
       "reset_section_title": "Reset all settings",
       "reset_section_desc": "Puts every setting back to its default. Your API keys and sign-in details are kept, and a backup of the current settings is saved first.",
-      "allow_lan_without_password_hint": "Off is safer. On lets Compa accept connections from your network even before a password is set, for first-time setup from another device."
+      "allow_lan_without_password_hint": "Off is safer. On lets Compa accept connections from your network even before a password is set, for first-time setup from another device.",
+      "show_advanced": "Show advanced settings",
+      "show_advanced_hint": "Network details, agent limits, tools, automation and logging. Most people never need them."
     },
     "logs": {
       "log_level_error": "Failed to update log level.",
