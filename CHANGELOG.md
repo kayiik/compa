@@ -50,6 +50,8 @@ Notable changes to Compa, newest first. Versions follow
   base URL.
 - Compita images default to a non-root user; Unix container turns still use the
   directory owner's UID/GID for private bind-mounted homes.
+- The welcome tour's last button is now "Set up models" and opens the Models
+  page instead of only closing the tour.
 
 ### Removed
 
