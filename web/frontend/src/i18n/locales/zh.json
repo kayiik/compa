@@ -723,7 +723,8 @@
       "connectedModels_one": "已连接 {{name}}，共 {{count}} 个模型。",
       "connectedModels_other": "已连接 {{name}}，共 {{count}} 个模型。",
       "connectedNoModels": "已连接 {{name}}，但其模型未能加载：{{error}}",
-      "saved": "已保存 {{name}}。"
+      "saved": "已保存 {{name}}。",
+      "nextStep": "下一步：在某个模型上点击“添加到对话”，即可在对话中选择它。"
     }
   },
   "channels": {

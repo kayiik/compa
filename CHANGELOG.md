@@ -53,6 +53,8 @@ Notable changes to Compa, newest first. Versions follow
 - The welcome tour's last button is now "Set up models" and opens the Models
   page instead of only closing the tour.
 - On Models, **Try free providers** is the main button until a model is in Chat.
+- After you connect a provider, the confirmation says the next step: add one of
+  its models to Chat.
 
 ### Removed
 

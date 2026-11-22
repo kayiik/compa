@@ -723,7 +723,8 @@
       "connectedModels_one": "Connected {{name}} with {{count}} model.",
       "connectedModels_other": "Connected {{name}} with {{count}} models.",
       "connectedNoModels": "Connected {{name}}, but its models didn't load: {{error}}",
-      "saved": "Saved {{name}}."
+      "saved": "Saved {{name}}.",
+      "nextStep": "Next: press Add to Chat on a model so you can pick it in Chat."
     }
   },
   "channels": {

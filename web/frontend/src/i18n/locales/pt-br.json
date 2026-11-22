@@ -723,7 +723,8 @@
       "connectedModels_one": "{{name}} conectado com {{count}} modelo.",
       "connectedModels_other": "{{name}} conectado com {{count}} modelos.",
       "connectedNoModels": "{{name}} conectado, mas os modelos não carregaram: {{error}}",
-      "saved": "{{name}} salvo."
+      "saved": "{{name}} salvo.",
+      "nextStep": "Em seguida: clique em Adicionar ao Chat em um modelo para poder escolhê-lo no Chat."
     }
   },
   "channels": {

@@ -736,7 +736,8 @@
       "connectedModels_few": "Připojeno: {{name}} s {{count}} modely.",
       "connectedModels_other": "Připojeno: {{name}} s {{count}} modely.",
       "connectedNoModels": "Připojeno: {{name}}, ale jeho modely se nenačetly: {{error}}",
-      "saved": "Uloženo: {{name}}."
+      "saved": "Uloženo: {{name}}.",
+      "nextStep": "Další krok: u modelu stiskněte Přidat do chatu, abyste ho mohli vybrat v Chatu."
     }
   },
   "channels": {

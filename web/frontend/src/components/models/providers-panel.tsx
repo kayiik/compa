@@ -308,6 +308,7 @@ export function ProvidersPanel({
                 name,
                 count: synced.total ?? synced.models?.length ?? 0,
               }),
+              { description: t("models.connect.nextStep") },
             )
           } catch (cause) {
             toast.warning(
@@ -318,7 +319,9 @@ export function ProvidersPanel({
             )
           }
         } else {
-          toast.success(t("models.connect.connected", { name }))
+          toast.success(t("models.connect.connected", { name }), {
+            description: t("models.connect.nextStep"),
+          })
         }
       }
       await reloadAll()
