@@ -34,6 +34,11 @@ Notable changes to Compa, newest first. Versions follow
   and arm64. A compute downloads a missing image before starting an isolated
   turn and shows pull progress or failure in the Compita's panel. Source builds
   keep using the images made by `make compita-images`.
+- Automation triggers: n8n, Home Assistant, a script or any other tool can hand
+  Compa a task. Create a token under Access & startup in the settings, then send
+  the task to `POST /api/agent/turns` with that token. The task runs as a chat
+  turn, approval rules apply as usual, and each token is rate limited and can be
+  revoked.
 
 ### Changed
 
