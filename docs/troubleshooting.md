@@ -17,7 +17,7 @@ and the status menu at the top of the page shows **Gateway: Stopped** or
      folder, and otherwise looks on your `PATH`; `launcher.log` then warns that
      it found no `compa-kernel` in Compa's folder. Install again, or keep both
      programs in one folder.
-   - `config.json` doesn't load, for example after a hand edit. The Config page
+   - `config.json` doesn't load, for example after a hand edit. The Settings page
      then says **Failed to load configuration**, and the error names the line
      or the unknown key. Fix the file, or use **Factory Reset** (see
      [Start over](#start-over)).
@@ -29,10 +29,10 @@ and the status menu at the top of the page shows **Gateway: Stopped** or
   `launcher.log` says `Failed to open launcher listener(s)`. Often Compa is
   already running: look for its tray icon and choose **Open Console**.
   Otherwise start Compa on another port, `compa -port 18801`; to keep that
-  port, set **Service Port** under **Config** → **Compa app**.
+  port, set **Service Port** under **Settings** → **Compa app**.
 - **18790, the gateway.** The gateway stops soon after it starts, and **Logs**
   or `gateway.log` shows the port error. Close the program using the port, or
-  give the gateway another one in `~/.compa/config.json` (or **Config** →
+  give the gateway another one in `~/.compa/config.json` (or **Settings** →
   **Raw Config**), then restart the gateway:
 
   ```json
@@ -62,7 +62,7 @@ The **Logs** page shows the gateway's recent output and has a level menu. For
 more detail everywhere, start Compa with `compa -d`.
 
 `launcher.log` and `gateway.log` start over in a new file at 10 MB, and Compa
-keeps up to 5 of each (**Config** → **Logging**). With **Redact Secrets**, on
+keeps up to 5 of each (**Settings** → **Logging**). With **Redact Secrets**, on
 by default, Compa masks the keys and tokens it knows before it writes a log
 line.
 
@@ -145,7 +145,7 @@ Other settings apply the next time the gateway starts or reloads;
 
 ## Start over
 
-- **Settings only**: **Config** → **Factory Reset**, or
+- **Settings only**: **Settings** → **Factory Reset**, or
   `compa-kernel config reset`. This saves a dated backup beside `config.json`,
   then resets it to the defaults. The secrets in `.security.yml` and
   `auth.json` stay, but provider connections are part of `config.json`, so you
@@ -258,7 +258,7 @@ before you turn it on.
   system folders read-only, `~/.compa` and the folders in
   `isolation.expose_paths`; on Windows with a restricted token. It isn't
   available on macOS.
-- Turn tools off on the **Tools** page; **Config** → **Run Commands** →
+- Turn tools off on the **Tools** page; **Settings** → **Run Commands** →
   **Allow Commands** turns commands off.
 - **Allow Remote Commands** is on by default, so the browser chat and the chat
   apps you connect can run commands. A channel answers only the accounts in

@@ -880,7 +880,7 @@
         "bundled_local": "Místní",
         "bundled_hardware_title": "Pokyny pro hardware",
         "bundled_hardware_description": "Pokyny pro I2C a SPI pro desky Sipeed, včetně LicheeRV Nano, MaixCAM a NanoKVM.",
-        "bundled_safety": "Instalují se pouze pokyny. I2C, SPI a serial zůstávají v Nástrojích vypnuté; Zařízení zůstávají v Konfiguraci vypnutá.",
+        "bundled_safety": "Instalují se pouze pokyny. I2C, SPI a serial zůstávají v Nástrojích vypnuté; Zařízení zůstávají v Nastavení vypnutá.",
         "bundled_install_action": "Nainstalovat místně",
         "bundled_installing": "Instaluji...",
         "bundled_installed": "Nainstalováno",
@@ -1288,7 +1288,7 @@
         "logging": "Protokolování"
       },
       "open_raw": "Raw konfigurace",
-      "back_to_visual": "Vizuální konfigurace",
+      "back_to_visual": "Zpět do Nastavení",
       "raw_json_title": "Raw JSON konfigurace",
       "json_placeholder": "Zadejte platnou JSON konfiguraci...",
       "save_success": "Konfigurace úspěšně uložena.",

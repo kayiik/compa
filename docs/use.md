@@ -2,11 +2,11 @@
 
 Compa's web UI is at http://localhost:18800. The sidebar has **Chat**,
 **Models** and **Channels**; under **Agent**, **Skill hub**, **Skills**,
-**Modules**, **Compitas** and **Tools**; under **Services**, **Config**,
+**Modules**, **Compitas** and **Tools**; under **Services**, **Settings**,
 **Voice** and **Logs**.
 
 Settings written like `tools.approval` are keys in `~/.compa/config.json`,
-which **Config** → **Raw Config** edits.
+which **Settings** → **Raw Config** edits.
 
 ## Password
 
@@ -16,7 +16,7 @@ if you closed the page, choose **Open Console** in the tray menu. When Compa
 opens your browser itself, it signs you in. Restarting Compa signs every
 browser out.
 
-- Change it: **Config** → **Compa app** → **Login Password**.
+- Change it: **Settings** → **Compa app** → **Login Password**.
 - Sign out every browser: the sign-out button in the top bar → **Sign out
   everywhere**.
 - Forgot it: see [Troubleshooting](troubleshooting.md#forgot-the-password).
@@ -72,18 +72,18 @@ reads pages, schedules reminders and recurring jobs, and finds and installs
 skills. Scheduled jobs run while Compa runs. The **Tools** page turns each tool
 on or off.
 
-File tools work in the workspace, `~/.compa/workspace` by default (**Config** →
+File tools work in the workspace, `~/.compa/workspace` by default (**Settings** →
 **Agent** → **Workspace Directory**). With **Restrict to Workspace** on, the
 default, they refuse paths outside it, except Compa's attachment and skill
 folders and the paths `tools.allow_read_paths` and `tools.allow_write_paths`
 match (regular expressions on the full path). Commands start in the workspace
 and run as your user account: the restriction is a guard, not a sandbox.
-**Config** → **Run Commands** controls commands.
+**Settings** → **Run Commands** controls commands.
 
 ### Automation triggers
 
 An external service can start a turn with your main agent without sharing the
-dashboard password or gateway control token. In **Config** → **Access & startup**
+dashboard password or gateway control token. In **Settings** → **Access & startup**
 → **Automation triggers**, create a named token and save it immediately: Compa
 shows the raw value once, stores only its hash, and cannot recover it later.
 Revoke a token there when a service no longer needs access.
@@ -137,7 +137,7 @@ first, add an `ask` rule for `message` (see [Approvals](#approvals)).
 
 ### MCP servers
 
-MCP servers add tools from other programs. Turn on **Config** → **MCP** →
+MCP servers add tools from other programs. Turn on **Settings** → **MCP** →
 **Enable MCP** and add a server there, or run
 [`compa-kernel mcp add`](cli.md#mcp). A new or changed server starts when the
 gateway restarts. Two settings are only in `config.json` and on the command
@@ -194,7 +194,7 @@ the enabled webhooks, but you answer in your chat. Interactive
 `compa-kernel agent` asks in the terminal. If Compa restarts while it waits
 for you, your chat is told the request was cancelled.
 
-**Config** → **Approvals** edits the rules; saving applies them at once. A
+**Settings** → **Approvals** edits the rules; saving applies them at once. A
 `rules` list you write replaces the defaults, so keep the ones you want:
 
 ```json
@@ -365,7 +365,7 @@ page (at most 3 requests, kept 1 hour). **Approve** makes it the only entry in
 of your own, edit **Allow From**.
 
 Whoever can write from an account in **Allow From** can use Compa and its
-tools, including commands (**Config** → **Run Commands** → **Allow Remote
+tools, including commands (**Settings** → **Run Commands** → **Allow Remote
 Commands**, on by default). To be asked first, add an `ask` rule for `exec`
 from `chat`.
 
@@ -433,7 +433,7 @@ before you install it. It also lists local guidance that ships with Compa. New
 workspaces do not include the optional **Hardware guidance** skill: in **Skill
 hub**, choose **Install locally** to copy its Sipeed I2C/SPI guidance without a
 registry or network request. That only installs instructions. It does not turn
-on **I2C**, **SPI**, or **Serial** on **Tools**, or **Devices** under **Config**;
+on **I2C**, **SPI**, or **Serial** on **Tools**, or **Devices** under **Settings**;
 enable only the hardware access you intend to use. **Skills** lists the
 installed ones; **Import Skill** adds a Markdown or ZIP file up to 1 MB. The
 agent can find and install skills itself, after asking you.

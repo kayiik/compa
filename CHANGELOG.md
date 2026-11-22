@@ -59,6 +59,8 @@ Notable changes to Compa, newest first. Versions follow
   the settings page.
 - **Allow LAN Without Password** has a line that says what it does and that off
   is safer.
+- The **Config** page is now called **Settings**, in the sidebar and in the
+  guides.
 
 ### Removed
 
