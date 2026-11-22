@@ -104,7 +104,7 @@ var toolCatalog = []toolCatalogEntry{
 	},
 	{
 		Name:        "exec",
-		Description: "Run shell commands inside the configured workspace sandbox.",
+		Description: "Run shell commands on this computer as your user account, starting in the workspace folder.",
 		Category:    "filesystem",
 		ConfigKey:   "exec",
 	},

@@ -66,6 +66,8 @@ Notable changes to Compa, newest first. Versions follow
 
 - Gateway readiness waits until its reload and shutdown controls are installed,
   so a ready gateway can be stopped immediately through its authenticated API.
+- The Tools page no longer says that shell commands run in a sandbox. They run
+  as your user account, starting in the workspace folder.
 
 ## 0.0.3 - 2026-10-13
 
