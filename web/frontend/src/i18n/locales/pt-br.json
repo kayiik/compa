@@ -1326,7 +1326,9 @@
         "json": "{{label}} deve ser um JSON válido.",
         "json_object": "{{label}} deve ser um objeto JSON.",
         "json_string": "{{label}}.{{key}} deve ser uma string."
-      }
+      },
+      "reset_section_title": "Redefinir todas as configurações",
+      "reset_section_desc": "Restaura todas as configurações para o padrão. Suas chaves de API e dados de acesso são mantidos, e um backup das configurações atuais é salvo antes."
     },
     "logs": {
       "log_level_error": "Falha ao atualizar nível de log.",

@@ -229,6 +229,17 @@ function renderPage() {
 }
 
 describe("ConfigPage", () => {
+  it("keeps Factory Reset away from Save, in its own block", async () => {
+    renderPage()
+    const save = await screen.findByRole("button", { name: "Save" })
+    const block = screen.getByRole("region", { name: "Reset all settings" })
+    const reset = within(block).getByRole("button", { name: "Factory Reset" })
+    expect(save.parentElement?.contains(reset)).toBe(false)
+    expect(
+      screen.getAllByRole("button", { name: "Factory Reset" }),
+    ).toHaveLength(1)
+  })
+
   it("saves the command and logging settings with the config", async () => {
     renderPage()
     const ownerOnly = await screen.findByRole("switch", {

@@ -1342,7 +1342,9 @@
         "json": "{{label}}: musí být platný JSON.",
         "json_object": "{{label}}: musí být objekt JSON.",
         "json_string": "{{label}}.{{key}}: musí být řetězec."
-      }
+      },
+      "reset_section_title": "Obnovit všechna nastavení",
+      "reset_section_desc": "Vrátí všechna nastavení na výchozí hodnoty. Vaše klíče API a přihlašovací údaje zůstanou zachovány a nejprve se uloží záloha aktuálního nastavení."
     },
     "logs": {
       "log_level_error": "Aktualizace úrovně logování selhala.",

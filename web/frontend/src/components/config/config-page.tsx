@@ -946,7 +946,6 @@ export function ConfigPage() {
 
   const actionButtons = (
     <div className="flex justify-end gap-2">
-      {factoryResetButton}
       <Button
         variant="outline"
         onClick={handleReset}
@@ -1087,6 +1086,19 @@ export function ConfigPage() {
               </ConfigGroup>
 
               {!isDirty && actionButtons}
+
+              <section
+                aria-labelledby="config-reset-title"
+                className="border-destructive/30 space-y-3 rounded-lg border p-4"
+              >
+                <h2 id="config-reset-title" className="text-base font-medium">
+                  {t("pages.config.reset_section_title")}
+                </h2>
+                <p className="text-muted-foreground text-sm">
+                  {t("pages.config.reset_section_desc")}
+                </p>
+                {factoryResetButton}
+              </section>
             </div>
           )}
         </div>

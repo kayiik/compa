@@ -55,6 +55,8 @@ Notable changes to Compa, newest first. Versions follow
 - On Models, **Try free providers** is the main button until a model is in Chat.
 - After you connect a provider, the confirmation says the next step: add one of
   its models to Chat.
+- Factory Reset moved out of the Save row into its own block at the bottom of
+  the settings page.
 
 ### Removed
 
