@@ -70,6 +70,7 @@ Notable changes to Compa, newest first. Versions follow
   as your user account, starting in the workspace folder.
 - The Compitas page scrolls, so its lower sections can be reached in a short
   window or on a phone.
+- The Modules page scrolls when its content is taller than the window.
 
 ## 0.0.3 - 2026-10-13
 
