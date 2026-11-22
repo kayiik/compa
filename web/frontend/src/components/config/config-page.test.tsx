@@ -229,6 +229,16 @@ function renderPage() {
 }
 
 describe("ConfigPage", () => {
+  it("keeps Launch at Login in the Compa app card", async () => {
+    renderPage()
+    const launch = await screen.findByRole("switch", {
+      name: "Launch at Login",
+    })
+    const card = launch.closest<HTMLElement>('[data-slot="card"]')
+    if (!card) throw new Error("Launch at Login is not inside a card")
+    expect(within(card).getByText("Compa app")).toBeInTheDocument()
+  })
+
   it("keeps Factory Reset away from Save, in its own block", async () => {
     renderPage()
     const save = await screen.findByRole("button", { name: "Save" })

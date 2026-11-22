@@ -1294,7 +1294,7 @@
       "groups": {
         "access": {
           "title": "访问与启动",
-          "description": "如何访问 Compa：地址、网络访问和密码。"
+          "description": "如何访问 Compa：密码、开机自启、网络访问和地址。"
         },
         "agent": {
           "title": "智能体",
@@ -1306,7 +1306,7 @@
         },
         "advanced": {
           "title": "高级",
-          "description": "从过往工作中学习、硬件设备以及开机自启。"
+          "description": "从过往工作中学习、硬件设备以及日志。"
         }
       },
       "errors": {

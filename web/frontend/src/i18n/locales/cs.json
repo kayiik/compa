@@ -1310,7 +1310,7 @@
       "groups": {
         "access": {
           "title": "Přístup a spouštění",
-          "description": "Jak se ke Compa dostanete: jeho adresa, přístup ze sítě a heslo."
+          "description": "Jak se ke Compa dostanete: heslo, spuštění při přihlášení, přístup ze sítě a adresa."
         },
         "agent": {
           "title": "Agent",
@@ -1322,7 +1322,7 @@
         },
         "advanced": {
           "title": "Pokročilé",
-          "description": "Učení z předchozí práce, hardwarová zařízení a spuštění při přihlášení."
+          "description": "Učení z předchozí práce, hardwarová zařízení a protokolování."
         }
       },
       "errors": {

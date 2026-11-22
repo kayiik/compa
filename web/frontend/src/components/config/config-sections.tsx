@@ -1463,12 +1463,20 @@ interface LauncherSectionProps {
   launcherForm: LauncherForm
   onFieldChange: UpdateLauncherField
   disabled: boolean
+  autoStartEnabled: boolean
+  autoStartHint: string
+  autoStartDisabled: boolean
+  onAutoStartChange: (checked: boolean) => void
 }
 
 export function LauncherSection({
   launcherForm,
   onFieldChange,
   disabled,
+  autoStartEnabled,
+  autoStartHint,
+  autoStartDisabled,
+  onAutoStartChange,
 }: LauncherSectionProps) {
   const { t } = useTranslation()
 
@@ -1532,6 +1540,15 @@ export function LauncherSection({
           />
         </Field>
       )}
+
+      <SwitchCardField
+        label={t("pages.config.autostart_label")}
+        hint={autoStartHint}
+        layout="setting-row"
+        checked={autoStartEnabled}
+        disabled={autoStartDisabled}
+        onCheckedChange={onAutoStartChange}
+      />
 
       <SwitchCardField
         label={t("pages.config.lan_access")}
@@ -1653,20 +1670,9 @@ export function LauncherSection({
 interface DevicesSectionProps {
   form: CoreConfigForm
   onFieldChange: UpdateCoreField
-  autoStartEnabled: boolean
-  autoStartHint: string
-  autoStartDisabled: boolean
-  onAutoStartChange: (checked: boolean) => void
 }
 
-export function DevicesSection({
-  form,
-  onFieldChange,
-  autoStartEnabled,
-  autoStartHint,
-  autoStartDisabled,
-  onAutoStartChange,
-}: DevicesSectionProps) {
+export function DevicesSection({ form, onFieldChange }: DevicesSectionProps) {
   const { t } = useTranslation()
 
   return (
@@ -1685,15 +1691,6 @@ export function DevicesSection({
         layout="setting-row"
         checked={form.monitorUSB}
         onCheckedChange={(checked) => onFieldChange("monitorUSB", checked)}
-      />
-
-      <SwitchCardField
-        label={t("pages.config.autostart_label")}
-        hint={autoStartHint}
-        layout="setting-row"
-        checked={autoStartEnabled}
-        disabled={autoStartDisabled}
-        onCheckedChange={onAutoStartChange}
       />
     </ConfigSectionCard>
   )

@@ -1294,7 +1294,7 @@
       "groups": {
         "access": {
           "title": "Access & startup",
-          "description": "How you reach Compa: its address, network access and password."
+          "description": "How you reach Compa: its password, launch at login, network access and address."
         },
         "agent": {
           "title": "Agent",
@@ -1306,7 +1306,7 @@
         },
         "advanced": {
           "title": "Advanced",
-          "description": "Learning from past work, hardware devices and launch at login."
+          "description": "Learning from past work, hardware devices and logging."
         }
       },
       "errors": {

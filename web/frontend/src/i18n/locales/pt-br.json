@@ -1294,7 +1294,7 @@
       "groups": {
         "access": {
           "title": "Acesso e inicialização",
-          "description": "Como você acessa o Compa: endereço, acesso pela rede e senha."
+          "description": "Como você acessa o Compa: senha, inicialização no login, acesso pela rede e endereço."
         },
         "agent": {
           "title": "Agente",
@@ -1306,7 +1306,7 @@
         },
         "advanced": {
           "title": "Avançado",
-          "description": "Aprendizado com trabalhos anteriores, dispositivos de hardware e inicialização no login."
+          "description": "Aprendizado com trabalhos anteriores, dispositivos de hardware e logs."
         }
       },
       "errors": {

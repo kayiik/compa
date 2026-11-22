@@ -1035,6 +1035,15 @@ export function ConfigPage() {
                   launcherForm={launcherForm}
                   onFieldChange={updateLauncherField}
                   disabled={saving || isLauncherLoading}
+                  autoStartEnabled={autoStartEnabled}
+                  autoStartHint={autoStartHint}
+                  autoStartDisabled={
+                    isAutoStartLoading ||
+                    Boolean(autoStartError) ||
+                    !autoStartSupported ||
+                    saving
+                  }
+                  onAutoStartChange={setAutoStartEnabled}
                 />
                 <AutomationTokensSection />
               </ConfigGroup>
@@ -1069,19 +1078,7 @@ export function ConfigPage() {
 
               <ConfigGroup group="advanced">
                 <EvolutionSection form={form} onFieldChange={updateField} />
-                <DevicesSection
-                  form={form}
-                  onFieldChange={updateField}
-                  autoStartEnabled={autoStartEnabled}
-                  autoStartHint={autoStartHint}
-                  autoStartDisabled={
-                    isAutoStartLoading ||
-                    Boolean(autoStartError) ||
-                    !autoStartSupported ||
-                    saving
-                  }
-                  onAutoStartChange={setAutoStartEnabled}
-                />
+                <DevicesSection form={form} onFieldChange={updateField} />
                 <LoggingSection form={form} onFieldChange={updateField} />
               </ConfigGroup>
 

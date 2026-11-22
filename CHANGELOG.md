@@ -61,6 +61,8 @@ Notable changes to Compa, newest first. Versions follow
   is safer.
 - The **Config** page is now called **Settings**, in the sidebar and in the
   guides.
+- Launch at Login moved from the Devices settings to the Compa app card, beside
+  the password and network access.
 
 ### Removed
 
