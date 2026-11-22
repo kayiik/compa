@@ -67,6 +67,9 @@ Notable changes to Compa, newest first. Versions follow
   Login and network access. A "Show advanced settings" switch, remembered in the
   browser, brings back the other groups, the automation tokens, the reset block
   and Raw Config.
+- On the Settings page, the "Compa app" card shows its service port, network
+  ranges, allowed hosts, proxies and remote-images choice only with "Show
+  advanced settings" on.
 
 ### Removed
 

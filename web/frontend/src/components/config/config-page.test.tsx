@@ -230,6 +230,28 @@ function renderPage() {
 }
 
 describe("ConfigPage", () => {
+  it("keeps the Compa app card short until advanced settings are on", async () => {
+    localStorage.removeItem("compa-show-advanced-settings")
+    renderPage()
+    expect(await screen.findByText("Login Password")).toBeInTheDocument()
+    expect(
+      screen.getByRole("switch", { name: "Enable LAN Access" }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText("Service Port")).toBeNull()
+    expect(
+      screen.queryByRole("switch", { name: "Allow LAN Without Password" }),
+    ).toBeNull()
+
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Show advanced settings" }),
+    )
+
+    expect(await screen.findByText("Service Port")).toBeInTheDocument()
+    expect(
+      screen.getByRole("switch", { name: "Allow LAN Without Password" }),
+    ).toBeInTheDocument()
+  })
+
   it("opens with the everyday settings and shows the rest on request", async () => {
     localStorage.removeItem("compa-show-advanced-settings")
     renderPage()

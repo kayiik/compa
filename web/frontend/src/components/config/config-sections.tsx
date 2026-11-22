@@ -1460,6 +1460,8 @@ export function CronSection({ form, onFieldChange }: CronSectionProps) {
 }
 
 interface LauncherSectionProps {
+  /** Off hides the network details most people never change. */
+  showAdvanced: boolean
   launcherForm: LauncherForm
   onFieldChange: UpdateLauncherField
   disabled: boolean
@@ -1470,6 +1472,7 @@ interface LauncherSectionProps {
 }
 
 export function LauncherSection({
+  showAdvanced,
   launcherForm,
   onFieldChange,
   disabled,
@@ -1559,110 +1562,118 @@ export function LauncherSection({
         onCheckedChange={(checked) => onFieldChange("publicAccess", checked)}
       />
 
-      <SwitchCardField
-        label={t("pages.config.allow_lan_without_password")}
-        hint={t("pages.config.allow_lan_without_password_hint")}
-        layout="setting-row"
-        checked={launcherForm.allowLANWithoutPassword}
-        disabled={disabled}
-        onCheckedChange={(checked) =>
-          onFieldChange("allowLANWithoutPassword", checked)
-        }
-      />
+      {showAdvanced && (
+        <>
+          <SwitchCardField
+            label={t("pages.config.allow_lan_without_password")}
+            hint={t("pages.config.allow_lan_without_password_hint")}
+            layout="setting-row"
+            checked={launcherForm.allowLANWithoutPassword}
+            disabled={disabled}
+            onCheckedChange={(checked) =>
+              onFieldChange("allowLANWithoutPassword", checked)
+            }
+          />
 
-      <Field
-        label={t("pages.config.server_port")}
-        hint={t("pages.config.server_port_hint")}
-        layout="setting-row"
-      >
-        <Input
-          type="number"
-          min={1}
-          max={65535}
-          value={launcherForm.port}
-          disabled={disabled}
-          onChange={(e) => onFieldChange("port", e.target.value)}
-        />
-      </Field>
+          <Field
+            label={t("pages.config.server_port")}
+            hint={t("pages.config.server_port_hint")}
+            layout="setting-row"
+          >
+            <Input
+              type="number"
+              min={1}
+              max={65535}
+              value={launcherForm.port}
+              disabled={disabled}
+              onChange={(e) => onFieldChange("port", e.target.value)}
+            />
+          </Field>
 
-      <Field
-        label={t("pages.config.allowed_cidrs")}
-        hint={t("pages.config.allowed_cidrs_hint")}
-        layout="setting-row"
-        controlClassName="md:max-w-md"
-      >
-        <Textarea
-          value={launcherForm.allowedCIDRsText}
-          disabled={disabled}
-          placeholder={t("pages.config.allowed_cidrs_placeholder")}
-          className="min-h-[88px]"
-          onChange={(e) => onFieldChange("allowedCIDRsText", e.target.value)}
-        />
-      </Field>
+          <Field
+            label={t("pages.config.allowed_cidrs")}
+            hint={t("pages.config.allowed_cidrs_hint")}
+            layout="setting-row"
+            controlClassName="md:max-w-md"
+          >
+            <Textarea
+              value={launcherForm.allowedCIDRsText}
+              disabled={disabled}
+              placeholder={t("pages.config.allowed_cidrs_placeholder")}
+              className="min-h-[88px]"
+              onChange={(e) =>
+                onFieldChange("allowedCIDRsText", e.target.value)
+              }
+            />
+          </Field>
 
-      <Field
-        label={t("pages.config.allowed_hosts")}
-        layout="setting-row"
-        controlClassName="md:max-w-md"
-      >
-        <Textarea
-          value={launcherForm.allowedHostsText}
-          disabled={disabled}
-          placeholder="compa.example.com"
-          className="min-h-[88px]"
-          onChange={(e) => onFieldChange("allowedHostsText", e.target.value)}
-        />
-      </Field>
+          <Field
+            label={t("pages.config.allowed_hosts")}
+            layout="setting-row"
+            controlClassName="md:max-w-md"
+          >
+            <Textarea
+              value={launcherForm.allowedHostsText}
+              disabled={disabled}
+              placeholder="compa.example.com"
+              className="min-h-[88px]"
+              onChange={(e) =>
+                onFieldChange("allowedHostsText", e.target.value)
+              }
+            />
+          </Field>
 
-      <SwitchCardField
-        label={t("pages.config.allow_localhost_bypass")}
-        hint={t("pages.config.allow_localhost_bypass_hint")}
-        layout="setting-row"
-        checked={launcherForm.allowLocalhostBypass}
-        disabled={disabled}
-        onCheckedChange={(checked) =>
-          onFieldChange("allowLocalhostBypass", checked)
-        }
-      />
+          <SwitchCardField
+            label={t("pages.config.allow_localhost_bypass")}
+            hint={t("pages.config.allow_localhost_bypass_hint")}
+            layout="setting-row"
+            checked={launcherForm.allowLocalhostBypass}
+            disabled={disabled}
+            onCheckedChange={(checked) =>
+              onFieldChange("allowLocalhostBypass", checked)
+            }
+          />
 
-      <Field
-        label={t("pages.config.trusted_proxy_cidrs")}
-        hint={t("pages.config.trusted_proxy_cidrs_hint")}
-        layout="setting-row"
-        controlClassName="md:max-w-md"
-      >
-        <Textarea
-          value={launcherForm.trustedProxyCIDRsText}
-          disabled={disabled}
-          placeholder={t("pages.config.trusted_proxy_cidrs_placeholder")}
-          className="min-h-[88px]"
-          onChange={(e) =>
-            onFieldChange("trustedProxyCIDRsText", e.target.value)
-          }
-        />
-      </Field>
+          <Field
+            label={t("pages.config.trusted_proxy_cidrs")}
+            hint={t("pages.config.trusted_proxy_cidrs_hint")}
+            layout="setting-row"
+            controlClassName="md:max-w-md"
+          >
+            <Textarea
+              value={launcherForm.trustedProxyCIDRsText}
+              disabled={disabled}
+              placeholder={t("pages.config.trusted_proxy_cidrs_placeholder")}
+              className="min-h-[88px]"
+              onChange={(e) =>
+                onFieldChange("trustedProxyCIDRsText", e.target.value)
+              }
+            />
+          </Field>
 
-      <Field label={t("pages.config.remote_images")} layout="setting-row">
-        <Select
-          value={launcherForm.remoteImages}
-          disabled={disabled}
-          onValueChange={(value) =>
-            onFieldChange("remoteImages", value as RemoteImages)
-          }
-        >
-          <SelectTrigger aria-label={t("pages.config.remote_images")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="click">
-              {t("pages.config.remote_images_click")}
-            </SelectItem>
-            <SelectItem value="always">
-              {t("pages.config.remote_images_always")}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </Field>
+          <Field label={t("pages.config.remote_images")} layout="setting-row">
+            <Select
+              value={launcherForm.remoteImages}
+              disabled={disabled}
+              onValueChange={(value) =>
+                onFieldChange("remoteImages", value as RemoteImages)
+              }
+            >
+              <SelectTrigger aria-label={t("pages.config.remote_images")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="click">
+                  {t("pages.config.remote_images_click")}
+                </SelectItem>
+                <SelectItem value="always">
+                  {t("pages.config.remote_images_always")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+        </>
+      )}
     </ConfigSectionCard>
   )
 }

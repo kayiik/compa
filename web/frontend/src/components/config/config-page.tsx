@@ -1053,6 +1053,7 @@ export function ConfigPage() {
                   launcherForm={launcherForm}
                   onFieldChange={updateLauncherField}
                   disabled={saving || isLauncherLoading}
+                  showAdvanced={showAdvanced}
                   autoStartEnabled={autoStartEnabled}
                   autoStartHint={autoStartHint}
                   autoStartDisabled={
