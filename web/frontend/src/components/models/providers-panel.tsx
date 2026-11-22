@@ -628,7 +628,7 @@ function ModelsInChat({
         </div>
         <Button
           size="sm"
-          variant="outline"
+          variant={activeModels.length === 0 ? "default" : "outline"}
           className="self-start sm:self-auto"
           disabled={autoConnecting}
           onClick={onTryFree}
