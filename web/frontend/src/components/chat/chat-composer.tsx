@@ -3,6 +3,7 @@ import {
   IconLoader2,
   IconPhotoPlus,
   IconPlayerStop,
+  IconPlayerStopFilled,
   IconRadio,
   IconTextRecognition,
   IconVolume,
@@ -83,6 +84,9 @@ interface ChatComposerProps {
   voiceMessageRecorder?: (panel: HTMLDivElement | null) => ReactNode
   isSpeaking?: boolean
   onStopSpeaking?: () => void
+  /** A reply is in progress: show Stop beside Send. */
+  isTurnActive?: boolean
+  onStopTurn?: () => void
 }
 
 export function ChatComposer({
@@ -121,6 +125,8 @@ export function ChatComposer({
   voiceMessageRecorder,
   isSpeaking = false,
   onStopSpeaking,
+  isTurnActive = false,
+  onStopTurn,
 }: ChatComposerProps) {
   const { t } = useTranslation()
   const canInput = inputDisabledReason === null
@@ -428,6 +434,19 @@ export function ChatComposer({
                   usage={contextUsage}
                   onDetailClick={onContextDetail}
                 />
+              )}
+              {isTurnActive && onStopTurn && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={onStopTurn}
+                  aria-label={t("chat.stopTask")}
+                  title={t("chat.stopTask")}
+                  className="size-8 rounded-full"
+                >
+                  <IconPlayerStopFilled className="size-4" />
+                </Button>
               )}
               {canInput ? (
                 <span tabIndex={!canSend ? 0 : undefined}>

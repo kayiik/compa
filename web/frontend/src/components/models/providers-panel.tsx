@@ -81,6 +81,7 @@ import {
   isExtensionManaged,
   isKnownSurface,
   loadFreeTest,
+  orderShelfCards,
   saveFreeTest,
   surfacesText,
 } from "./provider-model"
@@ -372,7 +373,10 @@ export function ProvidersPanel({
   })
   const shelves = SHELF_ORDER.map((key) => ({
     key,
-    cards: filteredCards.filter((card) => cardShelf(card) === key),
+    cards: orderShelfCards(
+      key,
+      filteredCards.filter((card) => cardShelf(card) === key),
+    ),
   })).filter((shelf) => shelf.cards.length > 0)
   const connectedCount = cards.filter(isCardConnected).length
 

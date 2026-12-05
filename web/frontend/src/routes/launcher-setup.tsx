@@ -7,6 +7,7 @@ import {
   postLauncherDashboardSetup,
 } from "@/api/launcher-auth"
 import { AuthShell } from "@/components/auth/auth-shell"
+import { SetupLinkNeeded } from "@/components/auth/setup-link-needed"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -83,6 +84,9 @@ function LauncherSetupPage() {
       setSubmitting(false)
     }
   }
+
+  // Only Compa's one-time link can set the first password.
+  if (!setupToken) return <SetupLinkNeeded />
 
   return (
     <AuthShell

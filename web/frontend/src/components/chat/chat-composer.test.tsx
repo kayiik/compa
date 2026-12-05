@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import type { ComponentProps } from "react"
 import { describe, expect, it, vi } from "vitest"
 
@@ -30,6 +30,28 @@ const renderComposer = (props: Partial<ComponentProps<typeof ChatComposer>>) =>
       {...props}
     />,
   )
+
+describe("ChatComposer stop control", () => {
+  it("has no Stop button while nothing is running", () => {
+    renderComposer({ isTurnActive: false, onStopTurn: vi.fn() })
+    expect(screen.queryByRole("button", { name: "Stop task" })).toBeNull()
+  })
+
+  it("stops the task and keeps Send while a reply is in progress", () => {
+    const onStopTurn = vi.fn()
+    renderComposer({ isTurnActive: true, onStopTurn })
+    fireEvent.click(screen.getByRole("button", { name: "Stop task" }))
+    expect(onStopTurn).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByRole("button", { name: "Send message" }),
+    ).toBeInTheDocument()
+  })
+
+  it("has no Stop button when the page gives no handler", () => {
+    renderComposer({ isTurnActive: true })
+    expect(screen.queryByRole("button", { name: "Stop task" })).toBeNull()
+  })
+})
 
 describe("ChatComposer voice controls", () => {
   it("shows no voice control when voice is not set up", () => {

@@ -102,7 +102,9 @@
     "voice": "Hlas",
     "logs": "Logy",
     "label": "Hlavní navigace",
-    "compitas": "Compitas"
+    "compitas": "Compitas",
+    "advanced": "Pokročilé",
+    "help": "Nápověda"
   },
   "launcherLogin": {
     "title": "Přihlášení",
@@ -115,6 +117,13 @@
     "errorNetwork": "Chyba sítě. Zkuste to znovu."
   },
   "launcherSetup": {
+    "linkNeeded": {
+      "title": "Otevřete odkaz pro nastavení Compa",
+      "description": "Compa otevírá tuto stránku při spuštění pomocí jednorázového odkazu. Tato adresa byla otevřena bez něj, takže zde heslo nastavit nelze.",
+      "tray": "Na počítači klikněte na ikonu Compa v oznamovací oblasti nebo v řádku nabídek a zvolte Open Console.",
+      "terminal": "V terminálu nebo na serveru použijte odkaz pro nastavení, který Compa vypsala při spuštění.",
+      "signIn": "Už máte heslo? Přihlaste se"
+    },
     "title": "Nastavte heslo pro Compa",
     "description": "Zvolte heslo pro ochranu přístupu ke Compa. Zadáte ho při přihlášení.",
     "passwordLabel": "Heslo",
@@ -269,6 +278,7 @@
     "deleteSessionFailed": "Tuto historii chatu se nepodařilo smazat",
     "messagesCount": "{{count}} zpráv",
     "sendMessage": "Odeslat zprávu",
+    "stopTask": "Zastavit úkol",
     "composeHint": "Enter pro odeslání, Shift + Enter pro nový řádek",
     "contextTitle": "Kontext",
     "contextDetail": "Zobrazit detail",
@@ -294,7 +304,11 @@
       "notRunningDescription": "Compa spouští gateway sama. Pokud byla zastavena, spusťte ji znovu z nabídky stavu v horní liště.",
       "noModelTitle": "Zatím žádné modely",
       "noModelDescription": "Abyste mohli začít chatovat, nastavte model na stránce Modely: připojte poskytovatele pomocí API klíče, vyzkoušejte bezplatné poskytovatele nebo přidejte poskytovatele přes rozšíření.",
-      "setUpModels": "Nastavit modely"
+      "setUpModels": "Nastavit modely",
+      "tryFree": "Vyzkoušet bezplatné modely",
+      "tryingFree": "Zkouším bezplatné modely…",
+      "freeNote": "Bezplatné modely provozují jiné společnosti. Co odešlete, putuje k nim.",
+      "freeNone": "Žádný z bezplatných modelů neodpověděl. Otevřete Modely a podívejte se proč, nebo tam připojte poskytovatele."
     },
     "module": {
       "label": "Modul",
@@ -346,6 +360,7 @@
         "restart": "Restartovat gateway"
       },
       "restartRequired": "Změny konfigurace se projeví až po restartu gateway.",
+      "restartFailed": "Restart gateway se nezdařil. Zkuste to znovu z nabídky stavu nahoře.",
       "state": {
         "running": "Běží",
         "stopped": "Zastaveno",
@@ -1452,6 +1467,9 @@
     "backToChat": "Zpět do chatu"
   },
   "compitas": {
+    "removeConfirmTitle": "Odebrat {{name}}?",
+    "removeCompitaBody": "Chat a soubory zůstanou na disku v jeho složce. Pokud pracuje na cíli, nejprve cíl zastavte: odebráním zde se tato práce nezastaví.",
+    "removeComputeBody": "Compa přestane tento výpočetní stroj používat. Nic se na něm nesmaže. Stroj, na kterém ještě jsou Compitas, odebrat nelze.",
     "title": "Compitas",
     "intro": "Compitas jsou vždy zapnutí agenti-kolegové. Každý běží na výpočetním stroji, který si zvolíte, a má vlastní workspace a chat. Funkce je volitelná a ve výchozím stavu vypnutá.",
     "enable": "Zapnout podporu Compitas",
