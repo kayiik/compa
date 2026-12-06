@@ -163,10 +163,12 @@ func TestDriveRecoversAndWaitsOutOfflineCompute(t *testing.T) {
 			return "", ErrOffline // far more than MaxFailures: offline never counts
 		case calls == 11:
 			return "", errors.New("flaky")
+		case calls == 12:
+			return "OBJECTIVE_DONE: made it", nil
 		}
-		return "OBJECTIVE_DONE: made it", nil
+		return "VERIFIED: checked", nil
 	}))
-	if o, _ := LoadObjective(home, "a"); o.Status != ObjDone || o.Turns != 2 {
+	if o, _ := LoadObjective(home, "a"); o.Status != ObjDone || o.Turns != 3 {
 		t.Fatalf("objective = %+v", o)
 	}
 }
@@ -195,5 +197,67 @@ func TestDriveStopAndResume(t *testing.T) {
 	}
 	if _, err := StartObjective(home, "a", "new goal", "", 0, 0); err != nil {
 		t.Fatalf("a stopped objective can be replaced: %v", err)
+	}
+}
+
+func TestDriveRequiresVerifiedVerdict(t *testing.T) {
+	home := t.TempDir()
+	_, _ = StartObjective(home, "a", "g", "", 0, 0)
+	replies := []string{
+		"OBJECTIVE_DONE: shipped",
+		"I could not prove every acceptance criterion",
+		"VERIFIED: every acceptance criterion passed",
+	}
+	calls := 0
+	Drive(context.Background(), home, "a", fast(func(context.Context, string) (string, error) {
+		calls++
+		return replies[calls-1], nil
+	}))
+	o, _ := LoadObjective(home, "a")
+	if calls != 3 {
+		t.Fatalf("no-verdict check made %d turns, want 3", calls)
+	}
+	if o.Status != ObjDone || o.Summary != "every acceptance criterion passed" {
+		t.Fatalf("objective = %+v", o)
+	}
+}
+
+func TestDriveFailedTurnsDebitTurnAndElapsedTime(t *testing.T) {
+	home := t.TempDir()
+	_, _ = StartObjective(home, "a", "g", "", 10, 2)
+	calls := 0
+	ctx, cancel := context.WithCancel(context.Background())
+	Drive(ctx, home, "a", fast(func(context.Context, string) (string, error) {
+		calls++
+		if calls == 1 {
+			time.Sleep(1100 * time.Millisecond)
+			return "", errors.New("provider failed")
+		}
+		time.Sleep(100 * time.Millisecond)
+		cancel()
+		return "CONTINUE: more", nil
+	}))
+	o, _ := LoadObjective(home, "a")
+	if o.Status != ObjActive || o.Turns != 2 {
+		t.Fatalf("failed turn was not debited: %+v calls=%d", o, calls)
+	}
+	if o.SpentSeconds < 1 {
+		t.Fatalf("elapsed time was not debited: %+v", o)
+	}
+}
+
+func TestDriveFailedTurnsRespectMaxTurnsBudget(t *testing.T) {
+	home := t.TempDir()
+	_, _ = StartObjective(home, "a", "g", "", 2, 0)
+	calls := 0
+	opt := fast(func(context.Context, string) (string, error) {
+		calls++
+		return "", errors.New("provider failed")
+	})
+	opt.MaxFailures = 100
+	Drive(context.Background(), home, "a", opt)
+	o, _ := LoadObjective(home, "a")
+	if o.Status != ObjExhausted || o.Turns != 2 || calls != 2 {
+		t.Fatalf("failed-turn turn budget = %+v calls=%d", o, calls)
 	}
 }
