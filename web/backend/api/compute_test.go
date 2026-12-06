@@ -188,12 +188,14 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	}
 	t.Log("FAIL-STAGE: remote worker polling started")
 	rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
+	t.Logf("FAIL-STAGE: remote chat result attempt 1=%s", rec.Body.String())
 	for attempt := 0; attempt < 3; attempt++ {
 		if strings.Contains(rec.Body.String(), "echo: remote") && !strings.Contains(rec.Body.String(), `"error":true`) {
 			return
 		}
 		time.Sleep(150 * time.Millisecond)
 		rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
+		t.Logf("FAIL-STAGE: remote chat result retry %d=%s", attempt+2, rec.Body.String())
 	}
 	if !strings.Contains(rec.Body.String(), "echo: remote") || strings.Contains(rec.Body.String(), `"error":true`) {
 		t.Fatalf("FAIL: remote chat = %s", rec.Body)
