@@ -1,0 +1,145 @@
+package ledger
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestControlLedgerCreatesVersionedDatabase(t *testing.T) {
+	home := t.TempDir()
+	l, err := Open(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	if l.Path() != filepath.Join(home, controlDBName) {
+		t.Fatalf("control DB path = %q", l.Path())
+	}
+	if _, err := os.Stat(l.Path()); err != nil {
+		t.Fatalf("control DB missing: %v", err)
+	}
+}
+
+func TestObjectiveProjectionRoundTrip(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	raw := []byte(`{"status":"active","turns":3}`)
+	if err := l.SaveObjective("ana", raw); err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := l.LoadObjective("ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found || string(got) != string(raw) {
+		t.Fatalf("objective projection = %q, found=%v", got, found)
+	}
+}
+
+func TestDeliveryIdempotencyClaimAndLeaseReconciliation(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+
+	first, err := l.Enqueue("ana", "request-1", `{"message":"hello"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := l.Enqueue("ana", "request-1", `{"message":"hello"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same.DeliveryID != first.DeliveryID {
+		t.Fatalf("idempotent replay got delivery %q, want %q", same.DeliveryID, first.DeliveryID)
+	}
+	if _, err := l.Enqueue("ana", "request-1", `{"message":"changed"}`); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changed idempotent payload error = %v", err)
+	}
+
+	claimed, err := l.Claim("ana", 10*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claimed.State != "claimed" || claimed.AttemptID == "" || claimed.LeaseID == "" {
+		t.Fatalf("claimed delivery = %+v", claimed)
+	}
+	time.Sleep(20 * time.Millisecond)
+	reconciled, err := l.Reconcile(time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reconciled != 1 {
+		t.Fatalf("reconciled leases = %d, want 1", reconciled)
+	}
+	requeued, err := l.GetDelivery(claimed.DeliveryID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requeued.State != "queued" || requeued.AttemptID != "" || requeued.Generation != claimed.Generation+1 {
+		t.Fatalf("requeued delivery = %+v", requeued)
+	}
+	if err := l.Complete(claimed.DeliveryID, claimed.AttemptID, claimed.Generation, "stale"); !errors.Is(err, ErrStaleGeneration) {
+		t.Fatalf("stale completion error = %v", err)
+	}
+	events, err := l.Events("ana", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundReconcile := false
+	for _, event := range events {
+		if event.Type == "lease_reconciled" {
+			foundReconcile = true
+		}
+	}
+	if !foundReconcile {
+		t.Fatalf("lease reconciliation event missing: %+v", events)
+	}
+}
+
+func TestCompleteRequiresMatchingAttemptAndGeneration(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	d, err := l.Enqueue("ana", "request-2", "payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := l.Claim("ana", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claimed.DeliveryID != d.DeliveryID {
+		t.Fatalf("claimed %q, want %q", claimed.DeliveryID, d.DeliveryID)
+	}
+	if err := l.Complete(claimed.DeliveryID, claimed.AttemptID, claimed.Generation+1, "wrong"); !errors.Is(err, ErrStaleGeneration) {
+		t.Fatalf("wrong generation error = %v", err)
+	}
+	if err := l.Complete(claimed.DeliveryID, claimed.AttemptID, claimed.Generation, "done"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := l.GetDelivery(claimed.DeliveryID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != "terminal" {
+		t.Fatalf("completed state = %q", got.State)
+	}
+	events, err := l.Events("ana", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) == 0 || !strings.Contains(events[len(events)-1].Payload, "done") {
+		t.Fatalf("completion event missing: %+v", events)
+	}
+}

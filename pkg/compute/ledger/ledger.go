@@ -1,0 +1,732 @@
+package ledger
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+const (
+	sqliteDriver  = "sqlite"
+	schemaVersion = "1"
+	controlDBName = "control.db"
+)
+
+var (
+	ErrConflict        = errors.New("ledger: idempotency key already has different payload")
+	ErrNoDelivery      = errors.New("ledger: no queued delivery")
+	ErrStaleGeneration = errors.New("ledger: stale generation")
+	ErrDeliveryClaimed = errors.New("ledger: delivery has already been claimed")
+)
+
+type Delivery struct {
+	DeliveryID     string
+	CompitaID      string
+	Payload        string
+	PayloadHash    string
+	IdempotencyKey string
+	Revision       int
+	Generation     int
+	State          string
+	AttemptID      string
+	LeaseID        string
+	LeaseUntil     time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type Event struct {
+	ID         int64
+	DeliveryID string
+	CompitaID  string
+	AttemptID  string
+	Type       string
+	Payload    string
+	Generation int
+	CreatedAt  time.Time
+}
+
+type Ledger struct {
+	db   *sql.DB
+	path string
+}
+
+func Open(home string) (*Ledger, error) {
+	if home == "" {
+		return nil, errors.New("ledger: Compa home is required")
+	}
+	if err := os.MkdirAll(home, 0o700); err != nil {
+		return nil, fmt.Errorf("ledger: create home: %w", err)
+	}
+	path := filepath.Join(home, controlDBName)
+	dsn := "file:" + filepath.ToSlash(path) +
+		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+	db, err := sql.Open(sqliteDriver, dsn)
+	if err != nil {
+		return nil, fmt.Errorf("ledger: open: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("ledger: ping: %w", err)
+	}
+	l := &Ledger{db: db, path: path}
+	if err := l.migrate(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return l, nil
+}
+
+func (l *Ledger) Close() error {
+	if l == nil || l.db == nil {
+		return nil
+	}
+	return l.db.Close()
+}
+
+func (l *Ledger) Path() string {
+	if l == nil {
+		return ""
+	}
+	return l.path
+}
+
+func (l *Ledger) migrate() error {
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS control_meta (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS objectives (
+			compita_id TEXT PRIMARY KEY,
+			objective_json TEXT NOT NULL,
+			migrated_from TEXT,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS deliveries (
+			delivery_id TEXT PRIMARY KEY,
+			compita_id TEXT NOT NULL,
+			payload TEXT NOT NULL,
+			payload_hash TEXT NOT NULL,
+			idempotency_key TEXT NOT NULL,
+			revision INTEGER NOT NULL DEFAULT 1,
+			generation INTEGER NOT NULL DEFAULT 0,
+			state TEXT NOT NULL,
+			attempt_id TEXT,
+			lease_id TEXT,
+			lease_until TEXT,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL,
+			UNIQUE(compita_id, idempotency_key)
+		)`,
+		`CREATE TABLE IF NOT EXISTS attempts (
+			attempt_id TEXT PRIMARY KEY,
+			delivery_id TEXT NOT NULL,
+			compita_id TEXT NOT NULL,
+			generation INTEGER NOT NULL,
+			lease_id TEXT,
+			state TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS leases (
+			lease_id TEXT PRIMARY KEY,
+			delivery_id TEXT NOT NULL,
+			compita_id TEXT NOT NULL,
+			attempt_id TEXT NOT NULL,
+			generation INTEGER NOT NULL,
+			lease_until TEXT NOT NULL,
+			state TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS ledger_events (
+			event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+			delivery_id TEXT,
+			compita_id TEXT,
+			attempt_id TEXT,
+			event_type TEXT NOT NULL,
+			payload TEXT,
+			generation INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS deliveries_compita_state_created
+			ON deliveries(compita_id, state, created_at)`,
+		`CREATE INDEX IF NOT EXISTS attempts_delivery
+			ON attempts(delivery_id, created_at)`,
+		`CREATE INDEX IF NOT EXISTS leases_state_until
+			ON leases(state, lease_until)`,
+		`CREATE INDEX IF NOT EXISTS ledger_events_delivery
+			ON ledger_events(delivery_id, event_id)`,
+	}
+	tx, err := l.db.Begin()
+	if err != nil {
+		return fmt.Errorf("ledger: begin migration: %w", err)
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.Exec(stmt); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("ledger: migrate: %w", err)
+		}
+	}
+	if _, err := tx.Exec(
+		`INSERT INTO control_meta(key,value) VALUES('schema_version',?)
+		 ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
+		schemaVersion,
+	); err != nil {
+		tx.Rollback()
+		return fmt.Errorf("ledger: set schema version: %w", err)
+	}
+	return tx.Commit()
+}
+
+func randomID(prefix string) (string, error) {
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return prefix + hex.EncodeToString(raw), nil
+}
+
+func hashPayload(payload string) string {
+	sum := sha256.Sum256([]byte(payload))
+	return hex.EncodeToString(sum[:])
+}
+
+func utcNow() time.Time {
+	return time.Now().UTC()
+}
+
+func appendEventTx(tx *sql.Tx, event Event) error {
+	if event.CreatedAt.IsZero() {
+		event.CreatedAt = utcNow()
+	}
+	_, err := tx.Exec(
+		`INSERT INTO ledger_events(delivery_id,compita_id,attempt_id,event_type,payload,generation,created_at)
+		 VALUES(?,?,?,?,?,?,?)`,
+		event.DeliveryID, event.CompitaID, event.AttemptID, event.Type, event.Payload,
+		event.Generation, event.CreatedAt.Format(time.RFC3339Nano),
+	)
+	return err
+}
+
+func (l *Ledger) appendEvent(event Event) error {
+	tx, err := l.db.Begin()
+	if err != nil {
+		return err
+	}
+	if err := appendEventTx(tx, event); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+func (l *Ledger) SaveObjective(compitaID string, objectiveJSON []byte) error {
+	if compitaID == "" || len(objectiveJSON) == 0 {
+		return errors.New("ledger: objective projection is empty")
+	}
+	now := utcNow().Format(time.RFC3339Nano)
+	_, err := l.db.Exec(
+		`INSERT INTO objectives(compita_id,objective_json,migrated_from,updated_at)
+		 VALUES(?,?,NULL,?)
+		 ON CONFLICT(compita_id) DO UPDATE SET
+		   objective_json=excluded.objective_json,
+		   updated_at=excluded.updated_at`,
+		compitaID, string(objectiveJSON), now,
+	)
+	if err != nil {
+		return fmt.Errorf("ledger: save objective: %w", err)
+	}
+	return nil
+}
+
+func (l *Ledger) LoadObjective(compitaID string) ([]byte, bool, error) {
+	var raw string
+	err := l.db.QueryRow(
+		`SELECT objective_json FROM objectives WHERE compita_id=?`,
+		compitaID,
+	).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("ledger: load objective: %w", err)
+	}
+	return []byte(raw), true, nil
+}
+
+func (l *Ledger) Enqueue(compitaID, idempotencyKey, payload string) (Delivery, error) {
+	if compitaID == "" || idempotencyKey == "" {
+		return Delivery{}, errors.New("ledger: delivery identity is required")
+	}
+	hash := hashPayload(payload)
+	tx, err := l.db.Begin()
+	if err != nil {
+		return Delivery{}, err
+	}
+	var existing Delivery
+	var leaseUntil string
+	var created, updated string
+	err = tx.QueryRow(
+		`SELECT delivery_id,compita_id,payload,payload_hash,idempotency_key,revision,generation,
+		        state,COALESCE(attempt_id,''),COALESCE(lease_id,''),COALESCE(lease_until,''),
+		        created_at,updated_at
+		   FROM deliveries
+		  WHERE compita_id=? AND idempotency_key=?`,
+		compitaID, idempotencyKey,
+	).Scan(
+		&existing.DeliveryID, &existing.CompitaID, &existing.Payload, &existing.PayloadHash,
+		&existing.IdempotencyKey, &existing.Revision, &existing.Generation, &existing.State,
+		&existing.AttemptID, &existing.LeaseID, &leaseUntil, &created, &updated,
+	)
+	if err == nil {
+		if existing.PayloadHash != hash || existing.Payload != payload {
+			tx.Rollback()
+			return Delivery{}, ErrConflict
+		}
+		tx.Rollback()
+		if leaseUntil != "" {
+			existing.LeaseUntil, _ = time.Parse(time.RFC3339Nano, leaseUntil)
+		}
+		existing.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+		existing.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+		return existing, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	deliveryID, err := randomID("delivery:")
+	if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	now := utcNow()
+	_, err = tx.Exec(
+		`INSERT INTO deliveries(delivery_id,compita_id,payload,payload_hash,idempotency_key,
+		                         revision,generation,state,attempt_id,lease_id,lease_until,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		deliveryID, compitaID, payload, hash, idempotencyKey, 1, 0, "queued",
+		"", "", "", now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if err := appendEventTx(tx, Event{
+		DeliveryID: deliveryID, CompitaID: compitaID, Type: "enqueued",
+		Payload: payload, Generation: 0,
+	}); err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Delivery{}, err
+	}
+	return Delivery{
+		DeliveryID: deliveryID, CompitaID: compitaID, Payload: payload, PayloadHash: hash,
+		IdempotencyKey: idempotencyKey, Revision: 1, Generation: 0, State: "queued",
+		CreatedAt: now, UpdatedAt: now,
+	}, nil
+}
+
+func (l *Ledger) Claim(compitaID string, leaseFor time.Duration) (Delivery, error) {
+	if leaseFor <= 0 {
+		leaseFor = 30 * time.Second
+	}
+	tx, err := l.db.Begin()
+	if err != nil {
+		return Delivery{}, err
+	}
+	var d Delivery
+	var leaseUntil, created, updated string
+	err = tx.QueryRow(
+		`SELECT delivery_id,compita_id,payload,payload_hash,idempotency_key,revision,generation,
+		        state,COALESCE(attempt_id,''),COALESCE(lease_id,''),COALESCE(lease_until,''),
+		        created_at,updated_at
+		   FROM deliveries
+		  WHERE compita_id=? AND state='queued'
+		  ORDER BY created_at,delivery_id
+		  LIMIT 1`,
+		compitaID,
+	).Scan(
+		&d.DeliveryID, &d.CompitaID, &d.Payload, &d.PayloadHash, &d.IdempotencyKey,
+		&d.Revision, &d.Generation, &d.State, &d.AttemptID, &d.LeaseID, &leaseUntil,
+		&created, &updated,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		tx.Rollback()
+		return Delivery{}, ErrNoDelivery
+	}
+	if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	now := utcNow()
+	generation := d.Generation + 1
+	attemptID, err := randomID("attempt:")
+	if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	leaseID, err := randomID("lease:")
+	if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	leaseUntilTime := now.Add(leaseFor)
+	_, err = tx.Exec(
+		`UPDATE deliveries
+		    SET state='claimed',generation=?,attempt_id=?,lease_id=?,
+		        lease_until=?,updated_at=?
+		  WHERE delivery_id=? AND state='queued'`,
+		generation, attemptID, leaseID, leaseUntilTime.Format(time.RFC3339Nano),
+		now.Format(time.RFC3339Nano), d.DeliveryID,
+	)
+	if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	_, err = tx.Exec(
+		`INSERT INTO attempts(attempt_id,delivery_id,compita_id,generation,lease_id,state,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?,?)`,
+		attemptID, d.DeliveryID, compitaID, generation, leaseID, "running",
+		now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	_, err = tx.Exec(
+		`INSERT INTO leases(lease_id,delivery_id,compita_id,attempt_id,generation,lease_until,state,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?,?,?)`,
+		leaseID, d.DeliveryID, compitaID, attemptID, generation,
+		leaseUntilTime.Format(time.RFC3339Nano), "active",
+		now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if err := appendEventTx(tx, Event{
+		DeliveryID: d.DeliveryID, CompitaID: compitaID, AttemptID: attemptID,
+		Type: "claimed", Generation: generation,
+	}); err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Delivery{}, err
+	}
+	d.Generation = generation
+	d.State = "claimed"
+	d.AttemptID = attemptID
+	d.LeaseID = leaseID
+	d.LeaseUntil = leaseUntilTime
+	d.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	d.UpdatedAt = now
+	return d, nil
+}
+
+func (l *Ledger) RenewLease(deliveryID, attemptID string, generation int, leaseFor time.Duration) error {
+	if leaseFor <= 0 {
+		leaseFor = 30 * time.Second
+	}
+	now := utcNow()
+	leaseUntil := now.Add(leaseFor).Format(time.RFC3339Nano)
+	tx, err := l.db.Begin()
+	if err != nil {
+		return err
+	}
+	var leaseID string
+	if err := tx.QueryRow(
+		`SELECT lease_id FROM deliveries WHERE delivery_id=? AND attempt_id=? AND generation=?`,
+		deliveryID, attemptID, generation,
+	).Scan(&leaseID); errors.Is(err, sql.ErrNoRows) {
+		tx.Rollback()
+		return ErrStaleGeneration
+	} else if err != nil {
+		tx.Rollback()
+		return err
+	}
+	res, err := tx.Exec(
+		`UPDATE leases SET lease_until=?,updated_at=? WHERE lease_id=? AND state='active'`,
+		leaseUntil, now.Format(time.RFC3339Nano), leaseID,
+	)
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		tx.Rollback()
+		return ErrStaleGeneration
+	}
+	_, err = tx.Exec(
+		`UPDATE deliveries SET lease_until=?,updated_at=? WHERE delivery_id=?`,
+		leaseUntil, now.Format(time.RFC3339Nano), deliveryID,
+	)
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+func (l *Ledger) Reconcile(now time.Time) (int, error) {
+	if now.IsZero() {
+		now = utcNow()
+	}
+	rows, err := l.db.Query(
+		`SELECT lease_id,delivery_id,compita_id,attempt_id,generation,lease_until
+		   FROM leases
+		  WHERE state='active'`,
+	)
+	if err != nil {
+		return 0, err
+	}
+	type staleLease struct {
+		leaseID, deliveryID, compitaID, attemptID, leaseUntil string
+		generation                                            int
+	}
+	var stale []staleLease
+	for rows.Next() {
+		var s staleLease
+		if err := rows.Scan(&s.leaseID, &s.deliveryID, &s.compitaID, &s.attemptID, &s.generation, &s.leaseUntil); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		until, err := time.Parse(time.RFC3339Nano, s.leaseUntil)
+		if err == nil && !until.After(now) {
+			stale = append(stale, s)
+		}
+	}
+	rows.Close()
+	reconciled := 0
+	for _, s := range stale {
+		tx, err := l.db.Begin()
+		if err != nil {
+			return reconciled, err
+		}
+		updatedAt := now.Format(time.RFC3339Nano)
+		if _, err := tx.Exec(
+			`UPDATE leases SET state='expired',updated_at=? WHERE lease_id=? AND state='active'`,
+			updatedAt, s.leaseID,
+		); err != nil {
+			tx.Rollback()
+			return reconciled, err
+		}
+		if _, err := tx.Exec(
+			`UPDATE attempts SET state='expired',updated_at=? WHERE attempt_id=?`,
+			updatedAt, s.attemptID,
+		); err != nil {
+			tx.Rollback()
+			return reconciled, err
+		}
+		res, err := tx.Exec(
+			`UPDATE deliveries
+			    SET state='queued',generation=generation+1,attempt_id='',lease_id='',lease_until='',updated_at=?
+			  WHERE delivery_id=? AND state='claimed'`,
+			updatedAt, s.deliveryID,
+		)
+		if err != nil {
+			tx.Rollback()
+			return reconciled, err
+		}
+		n, _ := res.RowsAffected()
+		if n == 0 {
+			tx.Rollback()
+			continue
+		}
+		if err := appendEventTx(tx, Event{
+			DeliveryID: s.deliveryID, CompitaID: s.compitaID, AttemptID: s.attemptID,
+			Type: "lease_reconciled", Generation: s.generation + 1,
+		}); err != nil {
+			tx.Rollback()
+			return reconciled, err
+		}
+		if err := tx.Commit(); err != nil {
+			return reconciled, err
+		}
+		reconciled++
+	}
+	return reconciled, nil
+}
+
+func (l *Ledger) Complete(deliveryID, attemptID string, generation int, result string) error {
+	tx, err := l.db.Begin()
+	if err != nil {
+		return err
+	}
+	var current int
+	var state string
+	err = tx.QueryRow(
+		`SELECT generation,state FROM deliveries WHERE delivery_id=?`,
+		deliveryID,
+	).Scan(&current, &state)
+	if errors.Is(err, sql.ErrNoRows) {
+		tx.Rollback()
+		return ErrNoDelivery
+	}
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+	if state == "terminal" {
+		tx.Rollback()
+		return nil
+	}
+	if current != generation {
+		tx.Rollback()
+		return ErrStaleGeneration
+	}
+	now := utcNow().Format(time.RFC3339Nano)
+	if _, err := tx.Exec(
+		`UPDATE deliveries SET state='terminal',updated_at=? WHERE delivery_id=? AND generation=?`,
+		now, deliveryID, generation,
+	); err != nil {
+		tx.Rollback()
+		return err
+	}
+	if _, err := tx.Exec(
+		`UPDATE attempts SET state='settled',updated_at=? WHERE attempt_id=?`,
+		now, attemptID,
+	); err != nil {
+		tx.Rollback()
+		return err
+	}
+	if _, err := tx.Exec(
+		`UPDATE leases SET state='settled',updated_at=? WHERE attempt_id=?`,
+		now, attemptID,
+	); err != nil {
+		tx.Rollback()
+		return err
+	}
+	var compitaID string
+	if err := tx.QueryRow(`SELECT compita_id FROM deliveries WHERE delivery_id=?`, deliveryID).Scan(&compitaID); err != nil {
+		tx.Rollback()
+		return err
+	}
+	if err := appendEventTx(tx, Event{
+		DeliveryID: deliveryID, CompitaID: compitaID, AttemptID: attemptID,
+		Type: "completed", Payload: result, Generation: generation,
+	}); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+func (l *Ledger) GetDelivery(deliveryID string) (Delivery, error) {
+	var d Delivery
+	var leaseUntil, created, updated string
+	err := l.db.QueryRow(
+		`SELECT delivery_id,compita_id,payload,payload_hash,idempotency_key,revision,generation,
+		        state,COALESCE(attempt_id,''),COALESCE(lease_id,''),COALESCE(lease_until,''),
+		        created_at,updated_at
+		   FROM deliveries WHERE delivery_id=?`,
+		deliveryID,
+	).Scan(
+		&d.DeliveryID, &d.CompitaID, &d.Payload, &d.PayloadHash, &d.IdempotencyKey,
+		&d.Revision, &d.Generation, &d.State, &d.AttemptID, &d.LeaseID, &leaseUntil,
+		&created, &updated,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Delivery{}, ErrNoDelivery
+	}
+	if err != nil {
+		return Delivery{}, err
+	}
+	if leaseUntil != "" {
+		d.LeaseUntil, _ = time.Parse(time.RFC3339Nano, leaseUntil)
+	}
+	d.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	d.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return d, nil
+}
+
+func (l *Ledger) ListDeliveries(compitaID string, cursor int64, limit int) ([]Delivery, []Event, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := l.db.Query(
+		`SELECT delivery_id,compita_id,payload,payload_hash,idempotency_key,revision,generation,
+		        state,COALESCE(attempt_id,''),COALESCE(lease_id,''),COALESCE(lease_until,''),
+		        created_at,updated_at
+		   FROM deliveries
+		  WHERE compita_id=?
+		  ORDER BY created_at,delivery_id
+		  LIMIT ?`,
+		compitaID, limit,
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	deliveries := make([]Delivery, 0)
+	for rows.Next() {
+		var d Delivery
+		var leaseUntil, created, updated string
+		if err := rows.Scan(
+			&d.DeliveryID, &d.CompitaID, &d.Payload, &d.PayloadHash, &d.IdempotencyKey,
+			&d.Revision, &d.Generation, &d.State, &d.AttemptID, &d.LeaseID, &leaseUntil,
+			&created, &updated,
+		); err != nil {
+			return nil, nil, err
+		}
+		if leaseUntil != "" {
+			d.LeaseUntil, _ = time.Parse(time.RFC3339Nano, leaseUntil)
+		}
+		d.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+		d.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+		deliveries = append(deliveries, d)
+	}
+	events, err := l.Events(compitaID, cursor)
+	if err != nil {
+		return nil, nil, err
+	}
+	return deliveries, events, nil
+}
+
+func (l *Ledger) Events(compitaID string, cursor int64) ([]Event, error) {
+	rows, err := l.db.Query(
+		`SELECT event_id,COALESCE(delivery_id,''),COALESCE(compita_id,''),COALESCE(attempt_id,''),
+		        event_type,COALESCE(payload,''),generation,created_at
+		   FROM ledger_events
+		  WHERE (?='' OR compita_id=? OR delivery_id in (
+		        SELECT delivery_id FROM deliveries WHERE compita_id=?))
+		    AND event_id>?
+		  ORDER BY event_id
+		  LIMIT 200`,
+		compitaID, compitaID, compitaID, cursor,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	events := make([]Event, 0)
+	for rows.Next() {
+		var e Event
+		var created string
+		if err := rows.Scan(
+			&e.ID, &e.DeliveryID, &e.CompitaID, &e.AttemptID, &e.Type,
+			&e.Payload, &e.Generation, &created,
+		); err != nil {
+			return nil, err
+		}
+		e.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+		events = append(events, e)
+	}
+	return events, nil
+}

@@ -3,9 +3,13 @@ package compute
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	controlledger "github.com/kayiik/compa/pkg/compute/ledger"
 )
 
 func fast(turn func(context.Context, string) (string, error)) DriveOptions {
@@ -259,5 +263,39 @@ func TestDriveFailedTurnsRespectMaxTurnsBudget(t *testing.T) {
 	o, _ := LoadObjective(home, "a")
 	if o.Status != ObjExhausted || o.Turns != 2 || calls != 2 {
 		t.Fatalf("failed-turn turn budget = %+v calls=%d", o, calls)
+	}
+}
+
+func TestLegacyObjectiveMigratesIntoControlLedger(t *testing.T) {
+	home := t.TempDir()
+	p, err := objectivePath(home, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	legacy := []byte(`{"goal":"ship it","status":"active","turns":2,"max_turns":10,"max_minutes":30}`)
+	if err := os.WriteFile(p, legacy, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o, err := LoadObjective(home, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Status != ObjActive || o.Goal != "ship it" || o.Turns != 2 {
+		t.Fatalf("legacy objective = %+v", o)
+	}
+	control, err := controlledger.Open(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer control.Close()
+	raw, found, err := control.LoadObjective("ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found || string(raw) != string(legacy) {
+		t.Fatalf("ledger migration = %q, found=%v", raw, found)
 	}
 }

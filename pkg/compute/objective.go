@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	controlledger "github.com/kayiik/compa/pkg/compute/ledger"
 	"github.com/kayiik/compa/pkg/fileutil"
 )
 
@@ -85,6 +86,20 @@ func loadObjective(home, id string) (*Objective, error) {
 	if err != nil {
 		return nil, err
 	}
+	control, err := controlledger.Open(home)
+	if err != nil {
+		return nil, err
+	}
+	defer control.Close()
+	if raw, found, err := control.LoadObjective(id); err != nil {
+		return nil, err
+	} else if found {
+		var o Objective
+		if err := json.Unmarshal(raw, &o); err != nil {
+			return nil, err
+		}
+		return &o, nil
+	}
 	raw, err := os.ReadFile(p)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -94,6 +109,9 @@ func loadObjective(home, id string) (*Objective, error) {
 	}
 	var o Objective
 	if err := json.Unmarshal(raw, &o); err != nil {
+		return nil, err
+	}
+	if err := control.SaveObjective(id, raw); err != nil {
 		return nil, err
 	}
 	return &o, nil
@@ -112,7 +130,15 @@ func saveObjective(home, id string, o *Objective) error {
 	if err != nil {
 		return err
 	}
-	return fileutil.WriteFileAtomic(p, raw, 0o600)
+	if err := fileutil.WriteFileAtomic(p, raw, 0o600); err != nil {
+		return err
+	}
+	control, err := controlledger.Open(home)
+	if err != nil {
+		return err
+	}
+	defer control.Close()
+	return control.SaveObjective(id, raw)
 }
 
 // UpdateObjective applies fn to the stored objective under a lock.
