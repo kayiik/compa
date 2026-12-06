@@ -194,7 +194,7 @@ func TestValidateNamesTheBadSetting(t *testing.T) {
 	}
 	valid := Policy{Default: Hide, Rules: []Rule{
 		{Tool: "*", Source: "?uiltin", Origin: origins, Hints: hints, Action: Allow},
-		{Action: Ask}, {Action: Deny}, {Action: Hide},
+		{Action: AllowOnce}, {Action: Ask}, {Action: Deny}, {Action: Hide},
 	}}
 	if err := valid.Validate(); err != nil {
 		t.Errorf("Validate() of every valid value = %v", err)
@@ -278,6 +278,16 @@ func TestDescribe(t *testing.T) {
 	tool, info = Describe("mcp_github_create_issue", describedTool{mcpInfo})
 	if tool.Source != "mcp:github" || !slices.Equal(tool.Hints, mcpInfo.Hints) || info.Name != "create_issue" {
 		t.Errorf("Describe(an MCP tool) = %+v, %+v", tool, info)
+	}
+}
+
+func TestAllowOnceIsAGenericPolicyAction(t *testing.T) {
+	policy := Policy{Default: AllowOnce}
+	for _, origin := range []Origin{OriginWeb, OriginCLI, OriginChat, OriginCron} {
+		decision := policy.Decide(Tool{Name: "exec"}, origin)
+		if decision.Action != AllowOnce {
+			t.Fatalf("allow_once from %s = %q, want allow_once", origin, decision.Action)
+		}
 	}
 }
 

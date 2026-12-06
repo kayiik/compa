@@ -30,6 +30,8 @@ func (h *Handler) registerComputeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/compitas/{id}/model-route", h.handleCompitaModelRoute)
 	h.registerDeliveryRoutes(mux)
 	h.registerArtifactRoutes(mux)
+	h.registerMemoryRoutes(mux)
+	h.registerApprovalReceiptRoutes(mux)
 }
 
 func (h *Handler) computeStore() *compute.Store {

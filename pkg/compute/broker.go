@@ -18,6 +18,7 @@ type Job struct {
 	Message    string    `json:"message"`
 	Generation int       `json:"generation,omitempty"`
 	ModelRoute string    `json:"model_route,omitempty"`
+	Temporary  bool      `json:"temporary,omitempty"`
 	Depth      int       `json:"depth,omitempty"`
 	Approvals  string    `json:"approvals,omitempty"`
 	Browser    bool      `json:"browser,omitempty"`

@@ -373,7 +373,7 @@ func (cb *ContextBuilder) buildSystemPromptParts(opts systemPromptBuildOptions) 
 
 	// Memory context, unless AGENT.md turns memory off
 	memoryContext := ""
-	if identity.memory {
+	if identity.memory && !temporaryChatRequested() {
 		memoryContext = cb.memory.GetMemoryContext()
 	}
 	if memoryContext != "" {

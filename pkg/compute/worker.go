@@ -162,7 +162,7 @@ func Serve(ctx context.Context, id Identity, runner Runner, logf func(string, ..
 			if job.Events {
 				onEvent, stopEvents = batchEvents(ctx, do, job.ID, logf)
 			}
-			reply, runErr := runner.withPeer(id).RunStream(jctx, Turn{CompitaID: job.CompitaID, Isolation: job.Isolation, Session: job.Session, Message: job.Message, Depth: job.Depth, Approvals: job.Approvals, ModelRoute: job.ModelRoute, Browser: job.Browser, Connections: job.Connections}, onEvent)
+			reply, runErr := runner.withPeer(id).RunStream(jctx, Turn{CompitaID: job.CompitaID, Isolation: job.Isolation, Session: job.Session, Message: job.Message, Depth: job.Depth, Approvals: job.Approvals, ModelRoute: job.ModelRoute, Temporary: job.Temporary, Browser: job.Browser, Connections: job.Connections}, onEvent)
 			cancel()
 			stopEvents()
 			res := Result{JobID: job.ID, Reply: reply, Generation: job.Generation}

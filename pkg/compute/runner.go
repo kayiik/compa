@@ -31,6 +31,7 @@ type Turn struct {
 	Session    string
 	Message    string
 	ModelRoute string
+	Temporary  bool
 	// Depth counts hops of Compita-to-Compita messages, to stop loops.
 	Depth int
 	// Peer* let a dial-in compute's Compitas reach back to the Compa host.
@@ -225,17 +226,20 @@ func (r Runner) command(ctx context.Context, t Turn) (*exec.Cmd, error) {
 		args = append(args, "--events")
 	}
 	var env []string
+	if t.Temporary {
+		env = append(env, "COMPA_TEMP_CHAT=1")
+	}
 	if r.Peer != nil {
 		url := r.Peer.URL
 		if iso == IsolationContainer {
 			// Inside a container, the host's loopback is host.docker.internal.
 			url = strings.NewReplacer("//127.0.0.1", "//host.docker.internal", "//localhost", "//host.docker.internal").Replace(url)
 		}
-		env = []string{
-			"COMPA_PEER_URL=" + url, "COMPA_PEER_COMPUTE=" + r.Peer.ComputeID,
-			"COMPA_PEER_TOKEN=" + r.Peer.Credential, "COMPA_PEER_SELF=" + id,
-			"COMPA_PEER_DEPTH=" + strconv.Itoa(t.Depth),
-		}
+		env = append(env,
+			"COMPA_PEER_URL="+url, "COMPA_PEER_COMPUTE="+r.Peer.ComputeID,
+			"COMPA_PEER_TOKEN="+r.Peer.Credential, "COMPA_PEER_SELF="+id,
+			"COMPA_PEER_DEPTH="+strconv.Itoa(t.Depth),
+		)
 	}
 	if iso == IsolationContainer {
 		image := r.image(t.Browser)

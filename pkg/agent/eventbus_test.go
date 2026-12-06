@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kayiik/compa/pkg/approval"
 	"github.com/kayiik/compa/pkg/bus"
 	"github.com/kayiik/compa/pkg/config"
 	runtimeevents "github.com/kayiik/compa/pkg/events"
@@ -196,6 +197,7 @@ func TestAgentLoop_EmitsMinimalTurnEvents(t *testing.T) {
 				MaxToolIterations: 10,
 			},
 		},
+		Tools: config.ToolsConfig{Approval: approval.Policy{Default: approval.AllowOnce}},
 	}
 
 	msgBus := bus.NewMessageBus()
@@ -349,6 +351,7 @@ func TestAgentLoop_EmitsSteeringAndSkippedToolEvents(t *testing.T) {
 				MaxToolIterations: 10,
 			},
 		},
+		Tools: config.ToolsConfig{Approval: approval.Policy{Default: approval.AllowOnce}},
 	}
 
 	tool1ExecCh := make(chan struct{})
