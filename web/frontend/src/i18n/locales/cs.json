@@ -1484,6 +1484,7 @@
     "newToken": "Nový token",
     "remove": "Odebrat",
     "computeName": "Název výpočetního stroje",
+    "publicUrlPlaceholder": "Veřejná adresa Compa (pro odchozí připojení)",
     "addCompute": "Přidat výpočetní stroj",
     "runThis": "Spusťte to na druhém stroji během {{minutes}} minut. Stáhne si odsud jádro Compa, takže se musí dostat k této instanci Compa; mimo vlastní síť používejte HTTPS. Token funguje jen jednou.",
     "runThisManual": "Už tam máte compa-kernel? Zaregistrujte ho příkazem:",

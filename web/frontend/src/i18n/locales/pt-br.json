@@ -1468,6 +1468,7 @@
     "newToken": "Novo token",
     "remove": "Remover",
     "computeName": "Nome da máquina",
+    "publicUrlPlaceholder": "URL pública do Compa (para conexão de saída)",
     "addCompute": "Adicionar máquina",
     "runThis": "Execute isto na outra máquina em até {{minutes}} minutos. Ela baixa o kernel do Compa a partir daqui, então precisa alcançar este Compa; use HTTPS fora da sua própria rede. O token funciona uma única vez.",
     "runThisManual": "Já tem o compa-kernel lá? Registre-o com:",

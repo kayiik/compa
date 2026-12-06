@@ -72,6 +72,7 @@ export const addCompute = (req: {
   name: string
   mode: "dial_out" | "dial_in"
   url?: string
+  public_url?: string
   pin?: string
 }) => call<ComputeAdded>("/api/computes", send("POST", req))
 

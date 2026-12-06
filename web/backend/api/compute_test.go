@@ -69,6 +69,27 @@ func TestComputeEnrollFlow(t *testing.T) {
 	}
 }
 
+func TestComputeDialOutPublicURLMustBeReachable(t *testing.T) {
+	mux := computeMux(t)
+	computeCall(mux, "PUT", "/api/compute/enabled", `{"enabled":true}`)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	rec := computeCall(mux, "POST", "/api/computes",
+		`{"name":"reachable","mode":"dial_out","public_url":"`+srv.URL+`"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("reachable public URL = %d: %s", rec.Code, rec.Body)
+	}
+
+	srv.Close()
+	rec = computeCall(mux, "POST", "/api/computes",
+		`{"name":"unreachable","mode":"dial_out","public_url":"`+srv.URL+`"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("unreachable public URL = %d, want 400", rec.Code)
+	}
+}
+
 func TestComputeEnrollClientRoundTrip(t *testing.T) {
 	mux := computeMux(t)
 	srv := httptest.NewServer(mux)

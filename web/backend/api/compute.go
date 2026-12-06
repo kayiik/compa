@@ -1,11 +1,13 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/kayiik/compa/pkg/compute"
 	"github.com/kayiik/compa/pkg/config"
@@ -170,6 +172,25 @@ func manualCommand(r *http.Request, publicURL, token string) string {
 	return fmt.Sprintf("compa-kernel compute enroll --url %s --token %s", shellQuote(enrollBase(r, publicURL)), shellQuote(token))
 }
 
+func reachablePublicURL(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return errors.New("public_url must be an http(s) address")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return errors.New("public_url is not reachable")
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return errors.New("public_url is not reachable")
+	}
+	defer resp.Body.Close()
+	return nil
+}
+
 func (h *Handler) handleComputeAdd(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name      string       `json:"name"`
@@ -186,6 +207,12 @@ func (h *Handler) handleComputeAdd(w http.ResponseWriter, r *http.Request) {
 		if u, err := url.Parse(req.PublicURL); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 			writeJSONError(w, http.StatusBadRequest, "public_url must be an http(s) address")
 			return
+		}
+		if req.Mode == compute.ModeDialOut {
+			if err := reachablePublicURL(req.PublicURL); err != nil {
+				writeJSONError(w, http.StatusBadRequest, err.Error())
+				return
+			}
 		}
 	}
 	c, token, err := h.computeStore().AddRemote(req.Name, req.Mode, req.URL)
