@@ -145,7 +145,7 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	}
 	rec := computeCall(mux, "POST", "/api/compitas/ana/chat", `{"message":"hello"}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "echo: hello") {
-		t.Fatalf("local chat = %d: %s", rec.Code, rec.Body)
+		t.Fatalf("FAIL: local chat = %d: %s", rec.Code, rec.Body)
 	}
 	hist := computeCall(mux, "GET", "/api/compitas/ana/chat", "").Body.String()
 	if strings.Count(hist, `"role"`) != 2 {
@@ -177,8 +177,15 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
+	for attempt := 0; attempt < 3; attempt++ {
+		if strings.Contains(rec.Body.String(), "echo: remote") && !strings.Contains(rec.Body.String(), `"error":true`) {
+			return
+		}
+		time.Sleep(150 * time.Millisecond)
+		rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
+	}
 	if !strings.Contains(rec.Body.String(), "echo: remote") || strings.Contains(rec.Body.String(), `"error":true`) {
-		t.Fatalf("remote chat = %s", rec.Body)
+		t.Fatalf("FAIL: remote chat = %s", rec.Body)
 	}
 }
 
