@@ -352,6 +352,56 @@ func TestCompitaObjectivePauseResumeStopAndRestart(t *testing.T) {
 	computeCall(mux, "POST", "/api/compitas/ana/objective/stop", "")
 }
 
+func TestStopRetiresPausedBlockedAndExhaustedObjectives(t *testing.T) {
+	mux := computeMux(t)
+	computeCall(mux, "PUT", "/api/compute/enabled", `{"enabled":true}`)
+	for _, name := range []string{"Paused", "Blocked", "Exhausted"} {
+		rec := computeCall(mux, "POST", "/api/compitas", `{"name":"`+name+`","compute_id":"this-computer","isolation":"shared"}`)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("add %s = %d: %s", name, rec.Code, rec.Body)
+		}
+	}
+	home := config.GetHome()
+	st, err := compute.NewStore(home).Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	statuses := map[string]compute.ObjectiveStatus{
+		"Paused":    compute.ObjPaused,
+		"Blocked":   compute.ObjBlocked,
+		"Exhausted": compute.ObjExhausted,
+	}
+	for name, status := range statuses {
+		var id string
+		for _, compita := range st.Compitas {
+			if compita.Name == name {
+				id = compita.ID
+				break
+			}
+		}
+		if id == "" {
+			t.Fatalf("Compita %s not found", name)
+		}
+		if _, err := compute.StartObjective(home, id, "g", "", 1, 1); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := compute.UpdateObjective(home, id, func(o *compute.Objective) error {
+			o.Status = status
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		rec := computeCall(mux, "POST", "/api/compitas/"+id+"/objective/stop", "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("stop %s (%s) = %d: %s", name, status, rec.Code, rec.Body)
+		}
+		o, err := compute.LoadObjective(home, id)
+		if err != nil || o.Status != compute.ObjStopped {
+			t.Fatalf("after stop %s: %+v %v", name, o, err)
+		}
+	}
+}
+
 func TestCompitaApprovalsWaitInPlaceForTheOwner(t *testing.T) {
 	mux := computeMux(t)
 	computeCall(mux, "PUT", "/api/compute/enabled", `{"enabled":true}`)

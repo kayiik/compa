@@ -216,8 +216,20 @@ func (h *Handler) handleObjectiveAction(w http.ResponseWriter, r *http.Request) 
 			}
 			o.Status, o.Reason = compute.ObjActive, ""
 			o.BaseURL = requestBase(r)
-		case o.Status == compute.ObjActive:
-			o.Status = target
+		case target == compute.ObjStopped:
+			switch o.Status {
+			case compute.ObjActive, compute.ObjPaused, compute.ObjBlocked, compute.ObjExhausted:
+				o.Status, o.Reason, o.Summary, o.Claimed = compute.ObjStopped, "", "", ""
+			case compute.ObjDone, compute.ObjStopped:
+				return errString("this objective has ended")
+			default:
+				return errString("this objective is not running")
+			}
+		case target == compute.ObjPaused:
+			if o.Status != compute.ObjActive {
+				return errString("this objective is not running")
+			}
+			o.Status = compute.ObjPaused
 		default:
 			return errString("this objective is not running")
 		}
