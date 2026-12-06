@@ -1341,7 +1341,9 @@ func TestCronTool_CommandWithoutAGateFollowsThePolicy(t *testing.T) {
 		ran    bool
 		reason string
 	}{
-		{approval.Allow, true, ""},
+		{approval.AllowOnce, true, ""},
+		// A standing allow never lets a scheduled run through unasked.
+		{approval.Allow, false, "no chat to ask the owner in"},
 		{approval.Deny, false, "Denied by the approval policy."},
 		// Nobody can be asked without a gate.
 		{approval.Ask, false, "no chat to ask the owner in"},

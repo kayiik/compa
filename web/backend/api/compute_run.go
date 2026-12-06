@@ -28,6 +28,9 @@ var (
 	// passes it on to the colleague's turn, in place of the Host header of the
 	// request, which a Compita can set to anything.
 	turnBases sync.Map // compita id -> string
+	// temporaryTurns marks Compitas whose running turn is a temporary chat,
+	// which must leave no trace in the saved chat.
+	temporaryTurns sync.Map // compita id -> true
 )
 
 const compitaTurnTimeout = 15 * time.Minute
@@ -168,6 +171,10 @@ func (h *Handler) runTurn(ctx context.Context, p compute.Compita, c compute.Comp
 	session := "compita:" + p.ID
 	turnBases.Store(p.ID, baseURL)
 	defer turnBases.Delete(p.ID)
+	if isTemporary {
+		temporaryTurns.Store(p.ID, true)
+		defer temporaryTurns.Delete(p.ID)
+	}
 	// The turn shows live while it runs, wherever it runs.
 	streams.begin(p.ID)
 	defer streams.end(p.ID)

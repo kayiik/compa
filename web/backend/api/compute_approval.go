@@ -40,13 +40,18 @@ func (h *Handler) handleComputeApproval(w http.ResponseWriter, r *http.Request) 
 	}
 	home := config.GetHome()
 	summary := compute.Summarize(ask.Tool, ask.Arguments)
-	_ = compute.AppendChat(home, p.ID, compute.ChatMessage{Role: "approval", Text: "Waiting for your approval: " + summary, At: time.Now()})
+	_, temporary := temporaryTurns.Load(p.ID)
+	if !temporary {
+		_ = compute.AppendChat(home, p.ID, compute.ChatMessage{Role: "approval", Text: "Waiting for your approval: " + summary, At: time.Now()})
+	}
 	approved, reason := approvalInbox.Ask(r.Context(), ask, compute.ApprovalWait)
 	verdict := "Denied"
 	if approved {
 		verdict = "Approved"
 	}
-	_ = compute.AppendChat(home, p.ID, compute.ChatMessage{Role: "approval", Text: verdict + ": " + summary, At: time.Now()})
+	if !temporary {
+		_ = compute.AppendChat(home, p.ID, compute.ChatMessage{Role: "approval", Text: verdict + ": " + summary, At: time.Now()})
+	}
 	if control, err := controlledger.Open(home); err == nil {
 		execution := "denied"
 		if approved {
