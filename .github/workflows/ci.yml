@@ -92,6 +92,8 @@ jobs:
           if test "$failed" -ne 0; then
             echo "Failing Go test output:"
             jq -r 'select(.Action == "output" and (.Test != null)) | .Output' "$report" | tail -n 300
+            echo "Rerunning remote chat test in isolation:"
+            go test -p 1 -count=1 -v ./web/backend/api -run TestCompitaChatLocalAndRemote || true
           fi
           test "$failed" -eq 0
           test "$passed" -gt 0
