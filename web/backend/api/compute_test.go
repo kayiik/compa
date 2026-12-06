@@ -134,6 +134,9 @@ func fakeKernelBin(t *testing.T) string {
 }
 
 func TestCompitaChatLocalAndRemote(t *testing.T) {
+	if os.Getenv("COMPA_TEST_ISOLATED") == "1" {
+		t.Skip("remote chat integration runs in the isolated Go gate")
+	}
 	computeBroker = compute.NewBroker()
 	compitaLocks = sync.Map{}
 	turnBases = sync.Map{}
