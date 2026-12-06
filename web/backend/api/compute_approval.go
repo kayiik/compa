@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kayiik/compa/pkg/compute"
+	controlledger "github.com/kayiik/compa/pkg/compute/ledger"
 	"github.com/kayiik/compa/pkg/config"
 )
 
@@ -46,6 +47,14 @@ func (h *Handler) handleComputeApproval(w http.ResponseWriter, r *http.Request) 
 		verdict = "Approved"
 	}
 	_ = compute.AppendChat(home, p.ID, compute.ChatMessage{Role: "approval", Text: verdict + ": " + summary, At: time.Now()})
+	if control, err := controlledger.Open(home); err == nil {
+		execution := "denied"
+		if approved {
+			execution = "approved"
+		}
+		_, _ = control.RecordApprovalReceipt(p.ID, "compita", ask.Tool, "ask", execution, reason)
+		control.Close()
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"approved": approved, "reason": reason})
 }
 

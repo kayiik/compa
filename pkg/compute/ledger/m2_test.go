@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"errors"
 	"testing"
 )
 
@@ -22,8 +23,11 @@ func TestMemoryFactsSupportScopeForgetAndProvenance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0].Fact != m1.Fact && got[1].Fact != m2.Fact {
+	if len(got) != 2 || got[0].Fact != m1.Fact || got[1].Fact != m2.Fact {
 		t.Fatalf("scoped memories = %+v", got)
+	}
+	if err := l.ForgetMemory("compita:ana", m1.ID); !errors.Is(err, ErrMemoryNotFound) {
+		t.Fatalf("forgetting another scope's fact = %v, want ErrMemoryNotFound", err)
 	}
 	if err := l.ForgetMemory("compita:ana", m2.ID); err != nil {
 		t.Fatal(err)

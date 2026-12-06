@@ -62,6 +62,10 @@ func (ms *MemoryStore) ForgetAll() error {
 	return os.RemoveAll(ms.memoryDir)
 }
 
+// tempChatEnv is set by the compute runner for a temporary chat, which neither
+// reads nor leaves memory behind.
+const tempChatEnv = "COMPA_TEMP_CHAT"
+
 // recentDailyNoteDays is how many days of daily notes the prompt carries.
 const recentDailyNoteDays = 3
 

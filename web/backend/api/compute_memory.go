@@ -1,7 +1,10 @@
 package api
 
 import (
+	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -103,6 +106,10 @@ func (h *Handler) handleMemoryForget(w http.ResponseWriter, r *http.Request) {
 	}
 	defer l.Close()
 	if err := l.ForgetMemory(memoryScope(r), id); err != nil {
+		if errors.Is(err, controlledger.ErrMemoryNotFound) {
+			writeJSONError(w, http.StatusNotFound, err.Error())
+			return
+		}
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -110,12 +117,26 @@ func (h *Handler) handleMemoryForget(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleMemoryForgetAll(w http.ResponseWriter, r *http.Request) {
+	scope := memoryScope(r)
+	// A Compita's scope also covers the MEMORY.md and daily notes in its workspace.
+	if id, ok := strings.CutPrefix(scope, "compita:"); ok {
+		p, _, err := h.findCompita(id)
+		if err != nil {
+			writeJSONError(w, computeErrorStatus(err), err.Error())
+			return
+		}
+		dir := filepath.Join(config.GetHome(), "compitas", p.ID, "workspace", "memory")
+		if err := os.RemoveAll(dir); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
 	l, ok := openMemoryLedger(w)
 	if !ok {
 		return
 	}
 	defer l.Close()
-	if err := l.ForgetAllMemories(memoryScope(r)); err != nil {
+	if err := l.ForgetAllMemories(scope); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

@@ -390,10 +390,19 @@ func (l *Ledger) Remember(scope, fact, provenance string) (MemoryFact, error) {
 	return MemoryFact{ID: id, Scope: scope, Fact: fact, Provenance: provenance, CreatedAt: now}, nil
 }
 
+// ErrMemoryNotFound means no fact with that ID is stored in the scope.
+var ErrMemoryNotFound = errors.New("ledger: no such memory")
+
 func (l *Ledger) ForgetMemory(scope string, memoryID int64) error {
 	scope = strings.TrimSpace(scope)
-	_, err := l.db.Exec(`DELETE FROM memories WHERE scope=? AND memory_id=?`, scope, memoryID)
-	return err
+	res, err := l.db.Exec(`DELETE FROM memories WHERE scope=? AND memory_id=?`, scope, memoryID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrMemoryNotFound
+	}
+	return nil
 }
 
 func (l *Ledger) ForgetAllMemories(scope string) error {

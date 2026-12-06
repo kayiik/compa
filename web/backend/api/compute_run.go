@@ -218,7 +218,9 @@ func (h *Handler) handleCompitaChatSend(w http.ResponseWriter, r *http.Request) 
 	defer mu.(*sync.Mutex).Unlock()
 
 	home := config.GetHome()
-	_ = compute.AppendChat(home, p.ID, compute.ChatMessage{Role: "user", Text: req.Message, At: time.Now()})
+	if !req.Temporary {
+		_ = compute.AppendChat(home, p.ID, compute.ChatMessage{Role: "user", Text: req.Message, At: time.Now()})
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), compitaTurnTimeout)
 	defer cancel()
 	reply, err := h.runTurn(ctx, p, c, req.Message, 0, requestBase(r), req.Temporary)
@@ -227,7 +229,9 @@ func (h *Handler) handleCompitaChatSend(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		msg.Text, msg.Error = err.Error(), true
 	}
-	_ = compute.AppendChat(home, p.ID, msg)
+	if !req.Temporary {
+		_ = compute.AppendChat(home, p.ID, msg)
+	}
 	writeJSON(w, http.StatusOK, msg)
 }
 

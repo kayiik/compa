@@ -60,18 +60,20 @@ type CronSchedule struct {
 }
 
 // InQuietHours reports whether now falls in a schedule's quiet window.
-// Times are HH:MM in 24-hour format; a window crossing midnight is supported.
+// Times are HH:MM in 24-hour format, read in the schedule's time zone; a
+// window crossing midnight is supported.
 func InQuietHours(schedule CronSchedule, now time.Time) bool {
-	startHour, startMinute, ok := parseQuietTime(schedule.QuietStart)
+	start, ok := parseQuietTime(schedule.QuietStart)
 	if !ok {
 		return false
 	}
-	endHour, endMinute, ok := parseQuietTime(schedule.QuietEnd)
+	end, ok := parseQuietTime(schedule.QuietEnd)
 	if !ok {
 		return false
 	}
-	start := startHour*60 + startMinute
-	end := endHour*60 + endMinute
+	if loc, err := scheduleLocation(schedule.TZ); err == nil {
+		now = now.In(loc)
+	}
 	current := now.Hour()*60 + now.Minute()
 	if start == end {
 		return false
@@ -82,16 +84,47 @@ func InQuietHours(schedule CronSchedule, now time.Time) bool {
 	return current >= start || current < end
 }
 
-func parseQuietTime(value string) (hour, minute int, ok bool) {
-	parts := strings.Split(strings.TrimSpace(value), ":")
-	if len(parts) != 2 {
-		return 0, 0, false
+// parseQuietTime returns the minutes since midnight of a strict HH:MM value.
+func parseQuietTime(value string) (int, bool) {
+	t, err := time.Parse("15:04", strings.TrimSpace(value))
+	if err != nil {
+		return 0, false
 	}
-	h, err := fmt.Sscanf(parts[0]+":"+parts[1], "%d:%d", &hour, &minute)
-	if err != nil || h != 2 || hour < 0 || hour > 23 || minute < 0 || minute > 59 {
-		return 0, 0, false
+	return t.Hour()*60 + t.Minute(), true
+}
+
+// validateQuietHours rejects a quiet window with one bad or missing end.
+func (s CronSchedule) validateQuietHours() error {
+	if s.QuietStart == "" && s.QuietEnd == "" {
+		return nil
 	}
-	return hour, minute, true
+	if _, ok := parseQuietTime(s.QuietStart); !ok {
+		return fmt.Errorf("invalid quietStart %q: want HH:MM", s.QuietStart)
+	}
+	if _, ok := parseQuietTime(s.QuietEnd); !ok {
+		return fmt.Errorf("invalid quietEnd %q: want HH:MM", s.QuietEnd)
+	}
+	return nil
+}
+
+// quietEndAfter returns the first moment after now at which s's quiet window
+// ends, or nil when it has none.
+func (s CronSchedule) quietEndAfter(now time.Time) *int64 {
+	end, ok := parseQuietTime(s.QuietEnd)
+	if !ok {
+		return nil
+	}
+	loc, err := scheduleLocation(s.TZ)
+	if err != nil {
+		return nil
+	}
+	local := now.In(loc)
+	t := time.Date(local.Year(), local.Month(), local.Day(), end/60, end%60, 0, 0, loc)
+	if !t.After(local) {
+		t = t.AddDate(0, 0, 1)
+	}
+	ms := t.UnixMilli()
+	return &ms
 }
 
 type CronPayload struct {
@@ -315,6 +348,7 @@ func (cs *CronService) checkJobs() {
 	var due []CronJob
 	err := cs.mutateLocked(func(now time.Time) (bool, error) {
 		nowMS := now.UnixMilli()
+		deferred := false
 		for i := range cs.store.Jobs {
 			job := &cs.store.Jobs[i]
 			if !job.Enabled || job.State.NextRunAtMS == nil || *job.State.NextRunAtMS > nowMS {
@@ -323,13 +357,23 @@ func (cs *CronService) checkJobs() {
 			if _, running := cs.inFlight[job.ID]; running {
 				continue
 			}
+			if InQuietHours(job.Schedule, now) {
+				// The slot is skipped; a one-time job waits for the window to end.
+				if job.Schedule.Kind == "at" {
+					job.State.NextRunAtMS = job.Schedule.quietEndAfter(now)
+				} else {
+					job.State.NextRunAtMS = cs.computeNextRun(&job.Schedule, nowMS)
+				}
+				deferred = true
+				continue
+			}
 			// Clear the next run before the job starts, so it can't be
 			// started twice.
 			job.State.NextRunAtMS = nil
 			cs.inFlight[job.ID] = gen
 			due = append(due, cloneCronJob(*job))
 		}
-		return len(due) > 0, nil
+		return len(due) > 0 || deferred, nil
 	})
 	if err != nil {
 		log.Printf("[cron] failed to save store: %v", err)
@@ -616,6 +660,9 @@ func (s CronSchedule) Validate() error {
 		if _, err := scheduleLocation(s.TZ); err != nil {
 			return fmt.Errorf("invalid time zone %q: %w", s.TZ, err)
 		}
+	}
+	if err := s.validateQuietHours(); err != nil {
+		return err
 	}
 	switch s.Kind {
 	case "at":
@@ -1023,7 +1070,9 @@ func sameSchedule(a, b CronSchedule) bool {
 		sameInt64(a.AtMS, b.AtMS) &&
 		sameInt64(a.EveryMS, b.EveryMS) &&
 		a.Expr == b.Expr &&
-		a.TZ == b.TZ
+		a.TZ == b.TZ &&
+		a.QuietStart == b.QuietStart &&
+		a.QuietEnd == b.QuietEnd
 }
 
 func sameInt64(a, b *int64) bool {

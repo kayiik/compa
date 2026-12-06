@@ -580,6 +580,13 @@ func TestCompitaApprovalsWaitInPlaceForTheOwner(t *testing.T) {
 		if strings.Count(hist, `"approval"`) != 2 || !strings.Contains(hist, "Waiting for your approval: exec: rm -rf build") {
 			t.Fatalf("the chat should keep the audit trail: %s", hist)
 		}
+		wantExec := `"execution":"denied"`
+		if c.approve {
+			wantExec = `"execution":"approved"`
+		}
+		if rec := computeCall(mux, "GET", "/api/approvals/receipts?compita_id="+c.from, ""); !strings.Contains(rec.Body.String(), wantExec) || !strings.Contains(rec.Body.String(), `"tool":"exec"`) {
+			t.Fatalf("receipt for %s = %s, want %s", c.from, rec.Body, wantExec)
+		}
 	}
 	if rec := computeCall(mux, "POST", "/api/compute/approvals/nope", `{"approved":true}`); rec.Code != http.StatusNotFound {
 		t.Fatalf("answering nothing = %d", rec.Code)

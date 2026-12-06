@@ -3,8 +3,21 @@ package agent
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestTemporaryChatOmitsMemoryFromThePrompt(t *testing.T) {
+	workspace := identityTestWorkspace(t, "Body.")
+	cb := NewContextBuilder(workspace)
+	if !strings.Contains(cb.BuildSystemPrompt(), identityTestMemoryNote) {
+		t.Fatal("memory should be in the prompt by default")
+	}
+	t.Setenv(tempChatEnv, "1")
+	if prompt := NewContextBuilder(workspace).BuildSystemPrompt(); strings.Contains(prompt, identityTestMemoryNote) {
+		t.Fatalf("a temporary chat must not read memory:\n%s", prompt)
+	}
+}
 
 func TestMemoryStoreForgetLongTermAndAll(t *testing.T) {
 	workspace := t.TempDir()

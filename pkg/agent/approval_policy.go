@@ -296,5 +296,5 @@ func (al *AgentLoop) toolAllowed(ts *turnState, name string) bool {
 	if ts.origin == approval.OriginCron {
 		return decision.Action == approval.AllowOnce
 	}
-	return decision.Action == approval.Allow
+	return decision.Action == approval.Allow || decision.Action == approval.AllowOnce
 }
