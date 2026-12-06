@@ -179,6 +179,16 @@ func (l *Ledger) migrate() error {
 			return fmt.Errorf("ledger: migrate: %w", err)
 		}
 	}
+	var existing string
+	switch err := tx.QueryRow(`SELECT value FROM control_meta WHERE key='schema_version'`).Scan(&existing); {
+	case errors.Is(err, sql.ErrNoRows):
+	case err != nil:
+		tx.Rollback()
+		return fmt.Errorf("ledger: read schema version: %w", err)
+	case existing != schemaVersion:
+		tx.Rollback()
+		return fmt.Errorf("ledger: unsupported schema version %q", existing)
+	}
 	if _, err := tx.Exec(
 		`INSERT INTO control_meta(key,value) VALUES('schema_version',?)
 		 ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
@@ -570,11 +580,11 @@ func (l *Ledger) Complete(deliveryID, attemptID string, generation int, result s
 		return err
 	}
 	var current int
-	var state string
+	var state, currentAttempt string
 	err = tx.QueryRow(
-		`SELECT generation,state FROM deliveries WHERE delivery_id=?`,
+		`SELECT generation,state,COALESCE(attempt_id,'') FROM deliveries WHERE delivery_id=?`,
 		deliveryID,
-	).Scan(&current, &state)
+	).Scan(&current, &state, &currentAttempt)
 	if errors.Is(err, sql.ErrNoRows) {
 		tx.Rollback()
 		return ErrNoDelivery
@@ -585,9 +595,12 @@ func (l *Ledger) Complete(deliveryID, attemptID string, generation int, result s
 	}
 	if state == "terminal" {
 		tx.Rollback()
+		if current != generation || currentAttempt != attemptID {
+			return ErrStaleGeneration
+		}
 		return nil
 	}
-	if current != generation {
+	if state != "claimed" || current != generation || currentAttempt != attemptID {
 		tx.Rollback()
 		return ErrStaleGeneration
 	}

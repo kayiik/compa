@@ -143,3 +143,40 @@ func TestCompleteRequiresMatchingAttemptAndGeneration(t *testing.T) {
 		t.Fatalf("completion event missing: %+v", events)
 	}
 }
+
+func TestCompleteRejectsUnclaimedAndWrongAttempt(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	d, err := l.Enqueue("ana", "request-3", "payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Complete(d.DeliveryID, "", 0, "x"); !errors.Is(err, ErrStaleGeneration) {
+		t.Fatalf("unclaimed complete error = %v", err)
+	}
+	claimed, err := l.Claim("ana", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Complete(claimed.DeliveryID, "attempt:other", claimed.Generation, "x"); !errors.Is(err, ErrStaleGeneration) {
+		t.Fatalf("wrong attempt error = %v", err)
+	}
+}
+
+func TestOpenRejectsNewerSchema(t *testing.T) {
+	home := t.TempDir()
+	l, err := Open(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.db.Exec(`UPDATE control_meta SET value='99' WHERE key='schema_version'`); err != nil {
+		t.Fatal(err)
+	}
+	l.Close()
+	if _, err := Open(home); err == nil {
+		t.Fatal("expected unsupported schema error")
+	}
+}
