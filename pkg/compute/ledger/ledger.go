@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -80,6 +81,25 @@ type RemoteReceipt struct {
 	UpdatedAt  time.Time
 }
 
+type ApprovalReceipt struct {
+	ReceiptID string
+	CompitaID string
+	Origin    string
+	Tool      string
+	Decision  string
+	Execution string
+	Reason    string
+	CreatedAt time.Time
+}
+
+type MemoryFact struct {
+	ID         int64
+	Scope      string
+	Fact       string
+	Provenance string
+	CreatedAt  time.Time
+}
+
 type Ledger struct {
 	db   *sql.DB
 	path string
@@ -139,6 +159,13 @@ func (l *Ledger) migrate() error {
 			migrated_from TEXT,
 			updated_at TEXT NOT NULL
 		)`,
+		`CREATE TABLE IF NOT EXISTS memories (
+			memory_id INTEGER PRIMARY KEY AUTOINCREMENT,
+			scope TEXT NOT NULL,
+			fact TEXT NOT NULL,
+			provenance TEXT NOT NULL,
+			created_at TEXT NOT NULL
+		)`,
 		`CREATE TABLE IF NOT EXISTS compita_pauses (
 			compita_id TEXT PRIMARY KEY,
 			state TEXT NOT NULL,
@@ -166,6 +193,16 @@ func (l *Ledger) migrate() error {
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL,
 			UNIQUE(compute_id,job_id)
+		)`,
+		`CREATE TABLE IF NOT EXISTS approval_receipts (
+			receipt_id TEXT PRIMARY KEY,
+			compita_id TEXT,
+			origin TEXT NOT NULL,
+			tool TEXT NOT NULL,
+			decision TEXT NOT NULL,
+			execution TEXT NOT NULL,
+			reason TEXT,
+			created_at TEXT NOT NULL
 		)`,
 		`CREATE TABLE IF NOT EXISTS deliveries (
 			delivery_id TEXT PRIMARY KEY,
@@ -332,6 +369,62 @@ func (l *Ledger) LoadObjective(compitaID string) ([]byte, bool, error) {
 		return nil, false, fmt.Errorf("ledger: load objective: %w", err)
 	}
 	return []byte(raw), true, nil
+}
+
+func (l *Ledger) Remember(scope, fact, provenance string) (MemoryFact, error) {
+	scope = strings.TrimSpace(scope)
+	fact = strings.TrimSpace(fact)
+	provenance = strings.TrimSpace(provenance)
+	if scope == "" || fact == "" {
+		return MemoryFact{}, errors.New("ledger: memory scope and fact are required")
+	}
+	now := utcNow()
+	res, err := l.db.Exec(
+		`INSERT INTO memories(scope,fact,provenance,created_at) VALUES(?,?,?,?)`,
+		scope, fact, provenance, now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		return MemoryFact{}, err
+	}
+	id, _ := res.LastInsertId()
+	return MemoryFact{ID: id, Scope: scope, Fact: fact, Provenance: provenance, CreatedAt: now}, nil
+}
+
+func (l *Ledger) ForgetMemory(scope string, memoryID int64) error {
+	scope = strings.TrimSpace(scope)
+	_, err := l.db.Exec(`DELETE FROM memories WHERE scope=? AND memory_id=?`, scope, memoryID)
+	return err
+}
+
+func (l *Ledger) ForgetAllMemories(scope string) error {
+	scope = strings.TrimSpace(scope)
+	_, err := l.db.Exec(`DELETE FROM memories WHERE scope=?`, scope)
+	return err
+}
+
+func (l *Ledger) ListMemories(scope string) ([]MemoryFact, error) {
+	rows, err := l.db.Query(
+		`SELECT memory_id,scope,fact,provenance,created_at
+		   FROM memories
+		  WHERE scope=? OR scope='shared'
+		  ORDER BY memory_id`,
+		strings.TrimSpace(scope),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	memories := make([]MemoryFact, 0)
+	for rows.Next() {
+		var m MemoryFact
+		var created string
+		if err := rows.Scan(&m.ID, &m.Scope, &m.Fact, &m.Provenance, &created); err != nil {
+			return nil, err
+		}
+		m.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+		memories = append(memories, m)
+	}
+	return memories, nil
 }
 
 func (l *Ledger) RecordArtifact(compitaID, path, digest string, size int64, preview string) (Artifact, error) {
@@ -515,6 +608,55 @@ func (l *Ledger) MarkRemoteUnconfirmed(computeID, jobID string) error {
 		utcNow().Format(time.RFC3339Nano), computeID, jobID,
 	)
 	return err
+}
+
+func (l *Ledger) RecordApprovalReceipt(compitaID, origin, tool, decision, execution, reason string) (ApprovalReceipt, error) {
+	receiptID, err := randomID("approval:")
+	if err != nil {
+		return ApprovalReceipt{}, err
+	}
+	now := utcNow()
+	_, err = l.db.Exec(
+		`INSERT INTO approval_receipts(receipt_id,compita_id,origin,tool,decision,execution,reason,created_at)
+		 VALUES(?,?,?,?,?,?,?,?)`,
+		receiptID, compitaID, origin, tool, decision, execution, reason,
+		now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		return ApprovalReceipt{}, err
+	}
+	return ApprovalReceipt{
+		ReceiptID: receiptID, CompitaID: compitaID, Origin: origin, Tool: tool,
+		Decision: decision, Execution: execution, Reason: reason, CreatedAt: now,
+	}, nil
+}
+
+func (l *Ledger) ListApprovalReceipts(compitaID string) ([]ApprovalReceipt, error) {
+	rows, err := l.db.Query(
+		`SELECT receipt_id,COALESCE(compita_id,''),origin,tool,decision,execution,COALESCE(reason,''),created_at
+		   FROM approval_receipts
+		  WHERE (?='' OR compita_id=?)
+		  ORDER BY created_at,receipt_id`,
+		compitaID, compitaID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]ApprovalReceipt, 0)
+	for rows.Next() {
+		var r ApprovalReceipt
+		var created string
+		if err := rows.Scan(
+			&r.ReceiptID, &r.CompitaID, &r.Origin, &r.Tool,
+			&r.Decision, &r.Execution, &r.Reason, &created,
+		); err != nil {
+			return nil, err
+		}
+		r.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+		out = append(out, r)
+	}
+	return out, nil
 }
 
 func (l *Ledger) Enqueue(compitaID, idempotencyKey, payload string) (Delivery, error) {

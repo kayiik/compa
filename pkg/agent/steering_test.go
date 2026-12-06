@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kayiik/compa/pkg/approval"
 	"github.com/kayiik/compa/pkg/audio/asr"
 	"github.com/kayiik/compa/pkg/bus"
 	"github.com/kayiik/compa/pkg/config"
@@ -316,6 +317,7 @@ func TestAgentLoop_Continue_WithMessages(t *testing.T) {
 				MaxToolIterations: 10,
 			},
 		},
+		Tools: config.ToolsConfig{Approval: approval.Policy{Default: approval.AllowOnce}},
 	}
 
 	msgBus := bus.NewMessageBus()
@@ -569,6 +571,7 @@ func TestAgentLoop_Steering_SkipsRemainingTools(t *testing.T) {
 				MaxToolIterations: 10,
 			},
 		},
+		Tools: config.ToolsConfig{Approval: approval.Policy{Default: approval.AllowOnce}},
 	}
 
 	tool1ExecCh := make(chan struct{})
@@ -1422,6 +1425,7 @@ func TestAgentLoop_HardAbort_RestoresSession(t *testing.T) {
 				MaxToolIterations: 10,
 			},
 		},
+		Tools: config.ToolsConfig{Approval: approval.Policy{Default: approval.AllowOnce}},
 	}
 
 	msgBus := bus.NewMessageBus()
@@ -1719,6 +1723,7 @@ func TestAgentLoop_Steering_SkippedToolsHaveErrorResults(t *testing.T) {
 				MaxToolIterations: 10,
 			},
 		},
+		Tools: config.ToolsConfig{Approval: approval.Policy{Default: approval.AllowOnce}},
 	}
 
 	execCh := make(chan struct{})

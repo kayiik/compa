@@ -49,6 +49,19 @@ func (ms *MemoryStore) ReadLongTerm() string {
 	return ""
 }
 
+// ForgetLongTerm removes only the long-term MEMORY.md projection.
+func (ms *MemoryStore) ForgetLongTerm() error {
+	if err := os.Remove(ms.memoryFile); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
+// ForgetAll removes the whole memory directory: long-term memory and daily notes.
+func (ms *MemoryStore) ForgetAll() error {
+	return os.RemoveAll(ms.memoryDir)
+}
+
 // recentDailyNoteDays is how many days of daily notes the prompt carries.
 const recentDailyNoteDays = 3
 

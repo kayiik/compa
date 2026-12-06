@@ -163,7 +163,8 @@ func requestBase(r *http.Request) string {
 }
 
 // runTurn sends one message to a Compita wherever it runs.
-func (h *Handler) runTurn(ctx context.Context, p compute.Compita, c compute.Compute, message string, depth int, baseURL string) (string, error) {
+func (h *Handler) runTurn(ctx context.Context, p compute.Compita, c compute.Compute, message string, depth int, baseURL string, temporary ...bool) (string, error) {
+	isTemporary := len(temporary) > 0 && temporary[0]
 	session := "compita:" + p.ID
 	turnBases.Store(p.ID, baseURL)
 	defer turnBases.Delete(p.ID)
@@ -177,10 +178,10 @@ func (h *Handler) runTurn(ctx context.Context, p compute.Compita, c compute.Comp
 		return compute.Runner{
 			Home: home, Kernel: utils.FindKernelBinary(),
 			Peer: &compute.Peer{URL: baseURL, ComputeID: c.ID, Credential: localCredential(p.ID)},
-		}.RunStream(ctx, compute.Turn{CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, ModelRoute: p.ModelRoute, Browser: p.Browser, Connections: p.Connections}, sink)
+		}.RunStream(ctx, compute.Turn{CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, ModelRoute: p.ModelRoute, Temporary: isTemporary, Browser: p.Browser, Connections: p.Connections}, sink)
 	case c.Mode == compute.ModeDialOut:
 		res, err := computeBroker.SubmitStream(ctx, c.ID, compute.Job{
-			CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, ModelRoute: p.ModelRoute, Browser: p.Browser, Connections: p.Connections,
+			CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, ModelRoute: p.ModelRoute, Temporary: isTemporary, Browser: p.Browser, Connections: p.Connections,
 		}, sink)
 		if err == nil && res.Error != "" {
 			err = errString(res.Error)
@@ -188,7 +189,7 @@ func (h *Handler) runTurn(ctx context.Context, p compute.Compita, c compute.Comp
 		return res.Reply, err
 	default:
 		res, err := compute.DialRun(ctx, c, compute.Turn{
-			CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, ModelRoute: p.ModelRoute, Browser: p.Browser, Connections: p.Connections,
+			CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, ModelRoute: p.ModelRoute, Temporary: isTemporary, Browser: p.Browser, Connections: p.Connections,
 			PeerURL: baseURL, PeerCompute: c.ID, PeerToken: c.DialSecret,
 		}, sink)
 		if err == nil && res.Error != "" {
@@ -200,7 +201,8 @@ func (h *Handler) runTurn(ctx context.Context, p compute.Compita, c compute.Comp
 
 func (h *Handler) handleCompitaChatSend(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Message string `json:"message"`
+		Message   string `json:"message"`
+		Temporary bool   `json:"temporary"`
 	}
 	if err := decodeJSONBody(r, &req); err != nil || strings.TrimSpace(req.Message) == "" {
 		writeJSONError(w, http.StatusBadRequest, "message is required")
@@ -219,7 +221,7 @@ func (h *Handler) handleCompitaChatSend(w http.ResponseWriter, r *http.Request) 
 	_ = compute.AppendChat(home, p.ID, compute.ChatMessage{Role: "user", Text: req.Message, At: time.Now()})
 	ctx, cancel := context.WithTimeout(r.Context(), compitaTurnTimeout)
 	defer cancel()
-	reply, err := h.runTurn(ctx, p, c, req.Message, 0, requestBase(r))
+	reply, err := h.runTurn(ctx, p, c, req.Message, 0, requestBase(r), req.Temporary)
 
 	msg := compute.ChatMessage{Role: "compita", Text: reply, At: time.Now()}
 	if err != nil {

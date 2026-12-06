@@ -257,6 +257,9 @@ func TestApprovalPolicyOrigins(t *testing.T) {
 				{others, "ran probe"},
 			} {
 				policy := rules(approval.Rule{Tool: "probe", Origin: c.origins, Action: approval.Deny})
+				if tt.scheduled {
+					policy.Default = approval.AllowOnce
+				}
 				al, agent, _, _ := newPolicyTestLoop(t, policy, "probe", map[string]any{}, &policyProbe{name: "probe"})
 				if got := runPolicyTurn(t, ctx, al, agent, tt.inbound); got != c.want {
 					t.Fatalf("rule for %v: answer = %q, want %q", c.origins, got, c.want)

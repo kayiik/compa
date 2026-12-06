@@ -79,9 +79,14 @@ func (al *AgentLoop) authorizeToolCall(
 	}
 	policyTool, info := approval.Describe(toolName, tool)
 	decision := al.approvalPolicy().Decide(policyTool, ts.origin)
+	if ts.origin == approval.OriginCron && decision.Action == approval.Allow {
+		decision = approval.Decision{Action: approval.Ask, Index: decision.Index, Rule: decision.Rule}
+	}
 	switch decision.Action {
 	case approval.Allow:
 		return toolCallVerdict{allowed: true, approved: decision.Approved()}
+	case approval.AllowOnce:
+		return toolCallVerdict{allowed: true, approved: true}
 	case approval.Hide:
 		return toolCallVerdict{denyContent: fmt.Sprintf(toolHiddenFormat, toolName)}
 	case approval.Ask:
@@ -209,8 +214,13 @@ func (al *AgentLoop) Check(ctx context.Context, call approval.Call) error {
 	}
 	policyTool, info := approval.Describe(call.Tool, tool)
 	decision := al.approvalPolicy().Decide(policyTool, origin)
+	if origin == approval.OriginCron && decision.Action == approval.Allow {
+		decision = approval.Decision{Action: approval.Ask, Index: decision.Index, Rule: decision.Rule}
+	}
 	switch decision.Action {
 	case approval.Allow:
+		return nil
+	case approval.AllowOnce:
 		return nil
 	case approval.Hide:
 		return fmt.Errorf(toolHiddenFormat, call.Tool)
@@ -282,5 +292,9 @@ func (al *AgentLoop) offeredToolDefs(ts *turnState) []providers.ToolDefinition {
 func (al *AgentLoop) toolAllowed(ts *turnState, name string) bool {
 	tool, _ := ts.agent.Tools.Get(name)
 	policyTool, _ := approval.Describe(name, tool)
-	return al.approvalPolicy().Decide(policyTool, ts.origin).Action == approval.Allow
+	decision := al.approvalPolicy().Decide(policyTool, ts.origin)
+	if ts.origin == approval.OriginCron {
+		return decision.Action == approval.AllowOnce
+	}
+	return decision.Action == approval.Allow
 }

@@ -50,11 +50,48 @@ var (
 )
 
 type CronSchedule struct {
-	Kind    string `json:"kind"`
-	AtMS    *int64 `json:"atMs,omitempty"`
-	EveryMS *int64 `json:"everyMs,omitempty"`
-	Expr    string `json:"expr,omitempty"`
-	TZ      string `json:"tz,omitempty"`
+	Kind       string `json:"kind"`
+	AtMS       *int64 `json:"atMs,omitempty"`
+	EveryMS    *int64 `json:"everyMs,omitempty"`
+	Expr       string `json:"expr,omitempty"`
+	TZ         string `json:"tz,omitempty"`
+	QuietStart string `json:"quietStart,omitempty"`
+	QuietEnd   string `json:"quietEnd,omitempty"`
+}
+
+// InQuietHours reports whether now falls in a schedule's quiet window.
+// Times are HH:MM in 24-hour format; a window crossing midnight is supported.
+func InQuietHours(schedule CronSchedule, now time.Time) bool {
+	startHour, startMinute, ok := parseQuietTime(schedule.QuietStart)
+	if !ok {
+		return false
+	}
+	endHour, endMinute, ok := parseQuietTime(schedule.QuietEnd)
+	if !ok {
+		return false
+	}
+	start := startHour*60 + startMinute
+	end := endHour*60 + endMinute
+	current := now.Hour()*60 + now.Minute()
+	if start == end {
+		return false
+	}
+	if start < end {
+		return current >= start && current < end
+	}
+	return current >= start || current < end
+}
+
+func parseQuietTime(value string) (hour, minute int, ok bool) {
+	parts := strings.Split(strings.TrimSpace(value), ":")
+	if len(parts) != 2 {
+		return 0, 0, false
+	}
+	h, err := fmt.Sscanf(parts[0]+":"+parts[1], "%d:%d", &hour, &minute)
+	if err != nil || h != 2 || hour < 0 || hour > 23 || minute < 0 || minute > 59 {
+		return 0, 0, false
+	}
+	return hour, minute, true
 }
 
 type CronPayload struct {

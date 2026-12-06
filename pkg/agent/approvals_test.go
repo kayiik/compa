@@ -495,7 +495,13 @@ func TestCheckDecidesByThePolicy(t *testing.T) {
 		call   approval.Call
 		want   string // "" lets the call run
 	}{
-		{"default allow", approval.Policy{}, scheduledCommand("df -h"), ""},
+		{"allow once", approval.Policy{Default: approval.AllowOnce}, scheduledCommand("df -h"), ""},
+		{
+			"standing allow",
+			approval.Policy{Default: approval.Allow},
+			scheduledCommand("df -h"),
+			approvalNoChatReason,
+		},
 		{
 			"denied",
 			approval.Policy{Rules: []approval.Rule{{Tool: "exec", Origin: []approval.Origin{approval.OriginCron}, Action: approval.Deny}}},
@@ -504,7 +510,7 @@ func TestCheckDecidesByThePolicy(t *testing.T) {
 		},
 		{
 			"another origin's rule",
-			approval.Policy{Rules: []approval.Rule{{Tool: "exec", Origin: []approval.Origin{approval.OriginChat}, Action: approval.Deny}}},
+			approval.Policy{Default: approval.AllowOnce, Rules: []approval.Rule{{Tool: "exec", Origin: []approval.Origin{approval.OriginChat}, Action: approval.Deny}}},
 			scheduledCommand("df -h"),
 			"",
 		},
