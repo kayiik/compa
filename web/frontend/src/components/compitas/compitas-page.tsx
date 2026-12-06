@@ -17,6 +17,11 @@ import {
   setComputeEnabled,
 } from "@/api/compute"
 import { CompitaChat } from "@/components/compitas/compita-chat"
+import {
+  publishComputeState,
+  refreshComputeState,
+  subscribeComputeState,
+} from "@/components/compitas/compute-state"
 import { PageHeader } from "@/components/page-header"
 import {
   AlertDialog,
@@ -50,14 +55,18 @@ export function CompitasPage() {
     id: string
     name: string
   } | null>(null)
-  const [issued, setIssued] = React.useState<Pick<
-    ComputeAdded,
-    "token" | "enroll_command" | "manual_command" | "expires_in_minutes"
-  > | null>(null)
+  const [issued, setIssued] = React.useState<
+    | (Pick<
+        ComputeAdded,
+        "token" | "enroll_command" | "manual_command" | "expires_in_minutes"
+      > & { compute?: ComputeAdded["compute"] })
+    | null
+  >(null)
   const [remote, setRemote] = React.useState({
     name: "",
     mode: "dial_out" as "dial_out" | "dial_in",
     url: "",
+    public_url: "",
     pin: "",
   })
   const [compita, setCompita] = React.useState({
@@ -71,15 +80,25 @@ export function CompitasPage() {
 
   const run = React.useCallback(async (job: () => Promise<ComputeState>) => {
     try {
-      setState(await job())
+      const next = await job()
+      publishComputeState(next)
+      setState(next)
       setError("")
+      return true
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      return false
     }
   }, [])
 
   React.useEffect(() => {
-    void run(getComputeState)
+    return subscribeComputeState(setState)
+  }, [])
+
+  React.useEffect(() => {
+    void refreshComputeState()
+      .then(setState)
+      .catch(() => {})
   }, [run])
 
   if (!state) {
@@ -280,6 +299,16 @@ export function CompitasPage() {
                       }
                     />
                   )}
+                  {remote.mode === "dial_out" && (
+                    <Input
+                      className="w-64"
+                      placeholder={t("compitas.publicUrlPlaceholder")}
+                      value={remote.public_url}
+                      onChange={(e) =>
+                        setRemote({ ...remote, public_url: e.target.value })
+                      }
+                    />
+                  )}
                   {remote.mode === "dial_in" && (
                     <Input
                       className="w-64"
@@ -295,8 +324,16 @@ export function CompitasPage() {
                       try {
                         const added = await addCompute(remote)
                         setIssued(added)
-                        setRemote({ ...remote, name: "", url: "", pin: "" })
-                        setState(await getComputeState())
+                        setRemote({
+                          ...remote,
+                          name: "",
+                          url: "",
+                          public_url: "",
+                          pin: "",
+                        })
+                        const next = await getComputeState()
+                        publishComputeState(next)
+                        setState(next)
                         setError("")
                       } catch (e) {
                         setError(e instanceof Error ? e.message : String(e))
@@ -310,9 +347,11 @@ export function CompitasPage() {
                 {issued && (
                   <div className="rounded-md border p-3 text-sm">
                     <p>
-                      {t("compitas.runThis", {
-                        minutes: issued.expires_in_minutes,
-                      })}
+                      {issued.compute?.mode === "dial_in"
+                        ? t("compitas.runThisDialIn")
+                        : t("compitas.runThis", {
+                            minutes: issued.expires_in_minutes,
+                          })}
                     </p>
                     <pre className="bg-muted mt-2 overflow-x-auto rounded p-2">
                       {issued.enroll_command}
@@ -453,14 +492,19 @@ export function CompitasPage() {
                       !compita.name || !compita.compute_id || !compita.isolation
                     }
                     onClick={async () => {
-                      await run(() =>
-                        addCompita({
+                      try {
+                        const next = await addCompita({
                           ...compita,
                           isolation: compita.isolation as Isolation,
                           browser: canBrowse && compita.browser,
-                        }),
-                      )
-                      setCompita({ ...compita, name: "", description: "" })
+                        })
+                        publishComputeState(next)
+                        setState(next)
+                        setError("")
+                        setCompita({ ...compita, name: "", description: "" })
+                      } catch (e) {
+                        setError(e instanceof Error ? e.message : String(e))
+                      }
                     }}
                   >
                     {t("compitas.addCompita")}

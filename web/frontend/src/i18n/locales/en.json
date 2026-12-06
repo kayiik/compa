@@ -1468,6 +1468,7 @@
     "newToken": "New token",
     "remove": "Remove",
     "computeName": "Compute name",
+    "publicUrlPlaceholder": "Public Compa URL (for dial-out)",
     "addCompute": "Add compute",
     "runThis": "Run this on the other machine within {{minutes}} minutes. It fetches the Compa kernel from here, so it must reach this Compa; use HTTPS beyond your own network. The token works once.",
     "runThisManual": "Already have compa-kernel there? Enroll it with:",

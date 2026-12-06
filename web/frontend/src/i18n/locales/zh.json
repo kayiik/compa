@@ -1468,6 +1468,7 @@
     "newToken": "新 Token",
     "remove": "移除",
     "computeName": "计算节点名称",
+    "publicUrlPlaceholder": "Compa 公网地址（用于向外连接）",
     "addCompute": "添加计算节点",
     "runThis": "请在 {{minutes}} 分钟内在另一台机器上运行此命令。它会从这里获取 Compa 内核，因此必须能访问此 Compa；在您自己的网络之外请使用 HTTPS。Token 仅可使用一次。",
     "runThisManual": "那台机器上已有 compa-kernel？用以下命令注册：",
