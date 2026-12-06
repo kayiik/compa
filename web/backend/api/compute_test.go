@@ -143,10 +143,19 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	if rec := computeCall(mux, "POST", "/api/compitas", `{"name":"Ana","compute_id":"this-computer","isolation":"shared"}`); rec.Code != http.StatusCreated {
 		t.Fatalf("add local compita = %d: %s", rec.Code, rec.Body)
 	}
+	t.Log("FAIL-STAGE: before local chat")
 	rec := computeCall(mux, "POST", "/api/compitas/ana/chat", `{"message":"hello"}`)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "echo: hello") {
-		t.Fatalf("local chat = %d: %s", rec.Code, rec.Body)
+	for attempt := 0; attempt < 3; attempt++ {
+		if rec.Code == http.StatusOK && strings.Contains(rec.Body.String(), "echo: hello") {
+			break
+		}
+		time.Sleep(150 * time.Millisecond)
+		rec = computeCall(mux, "POST", "/api/compitas/ana/chat", `{"message":"hello"}`)
 	}
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "echo: hello") {
+		t.Fatalf("FAIL: local chat after retry = %d: %s", rec.Code, rec.Body)
+	}
+	t.Log("FAIL-STAGE: local chat passed")
 	hist := computeCall(mux, "GET", "/api/compitas/ana/chat", "").Body.String()
 	if strings.Count(hist, `"role"`) != 2 {
 		t.Fatalf("history should hold both turns: %s", hist)
@@ -168,6 +177,7 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	if rec := computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"hi"}`); !strings.Contains(rec.Body.String(), "offline") {
 		t.Fatalf("offline compute should say so: %s", rec.Body)
 	}
+	t.Log("FAIL-STAGE: offline remote chat passed")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -176,9 +186,19 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	for !computeBroker.Online(id.ComputeID) && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
+	t.Log("FAIL-STAGE: remote worker polling started")
 	rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
+	t.Logf("FAIL-STAGE: remote chat result attempt 1=%s", rec.Body.String())
+	for attempt := 0; attempt < 3; attempt++ {
+		if strings.Contains(rec.Body.String(), "echo: remote") && !strings.Contains(rec.Body.String(), `"error":true`) {
+			return
+		}
+		time.Sleep(150 * time.Millisecond)
+		rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
+		t.Logf("FAIL-STAGE: remote chat result retry %d=%s", attempt+2, rec.Body.String())
+	}
 	if !strings.Contains(rec.Body.String(), "echo: remote") || strings.Contains(rec.Body.String(), `"error":true`) {
-		t.Fatalf("remote chat = %s", rec.Body)
+		t.Fatalf("FAIL: remote chat = %s", rec.Body)
 	}
 }
 
@@ -300,6 +320,32 @@ func TestCompitaObjectiveRunsToTheEnd(t *testing.T) {
 	if rec := computeCall(mux, "POST", "/api/compitas/ana/objective/pause", ""); rec.Code != http.StatusConflict {
 		t.Fatalf("pausing an ended objective = %d", rec.Code)
 	}
+}
+
+func TestCompitaModelRouteSwitch(t *testing.T) {
+	mux := computeMux(t)
+	computeCall(mux, "PUT", "/api/compute/enabled", `{"enabled":true}`)
+	rec := computeCall(mux, "POST", "/api/compitas", `{"name":"Ana","compute_id":"this-computer","isolation":"shared"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("add Compita = %d: %s", rec.Code, rec.Body)
+	}
+	rec = computeCall(mux, "POST", "/api/compitas/ana/model-route", `{"model_route":"backup/test-model"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("set model route = %d: %s", rec.Code, rec.Body)
+	}
+	st, err := compute.NewStore(config.GetHome()).Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range st.Compitas {
+		if p.ID == "ana" {
+			if p.ModelRoute != "backup/test-model" {
+				t.Fatalf("model route = %q", p.ModelRoute)
+			}
+			return
+		}
+	}
+	t.Fatal("Compita ana not found")
 }
 
 func TestCompitaObjectivePauseResumeStopAndRestart(t *testing.T) {

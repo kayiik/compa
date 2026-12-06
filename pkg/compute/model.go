@@ -104,6 +104,7 @@ type Compita struct {
 	Description string    `json:"description,omitempty"`
 	ComputeID   string    `json:"compute_id"`
 	Isolation   Isolation `json:"isolation"`
+	ModelRoute  string    `json:"model_route,omitempty"`
 	// Approvals is the approval preset; empty means careful.
 	Approvals string `json:"approvals,omitempty"`
 	// Browser gives the Compita a web browser it can drive and a human can
