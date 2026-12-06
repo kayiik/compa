@@ -87,7 +87,12 @@ func (h *Handler) handleComputeResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if control, err := controlledger.Open(config.GetHome()); err == nil {
-		_, _ = control.RecordRemoteReceipt(id, res.JobID, res.Generation, res.Reply, res.Error)
+		rr, rerr := control.RecordRemoteReceipt(id, res.JobID, res.Generation, res.Reply, res.Error)
+		if rerr == nil && rr.Generation > res.Generation {
+			_ = control.Close()
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		_ = control.MarkRemoteSettled(id, res.JobID)
 		_ = control.Close()
 	}

@@ -468,13 +468,13 @@ func (l *Ledger) RecordRemoteReceipt(computeID, jobID string, generation int, re
 		`INSERT INTO remote_receipts(receipt_id,compute_id,job_id,generation,result,error,state,created_at,updated_at)
 		 VALUES(?,?,?,?,?,?,?,?,?)
 		 ON CONFLICT(compute_id,job_id) DO UPDATE SET
-		   generation=CASE WHEN excluded.generation>=remote_receipts.generation
+		   generation=CASE WHEN excluded.generation>remote_receipts.generation
 		                    THEN excluded.generation ELSE remote_receipts.generation END,
-		   result=CASE WHEN excluded.generation>=remote_receipts.generation
+		   result=CASE WHEN excluded.generation>remote_receipts.generation
 		                THEN excluded.result ELSE remote_receipts.result END,
-		   error=CASE WHEN excluded.generation>=remote_receipts.generation
+		   error=CASE WHEN excluded.generation>remote_receipts.generation
 		                THEN excluded.error ELSE remote_receipts.error END,
-		   state=CASE WHEN excluded.generation>=remote_receipts.generation
+		   state=CASE WHEN excluded.generation>remote_receipts.generation
 		                THEN 'received' ELSE remote_receipts.state END,
 		   updated_at=excluded.updated_at`,
 		receiptID, computeID, jobID, generation, result, errorText, "received",
@@ -634,7 +634,7 @@ func (l *Ledger) Claim(compitaID string, leaseFor time.Duration) (Delivery, erro
 		        created_at,updated_at
 		   FROM deliveries
 		  WHERE compita_id=? AND state='queued'
-		  ORDER BY created_at,delivery_id
+		  ORDER BY rowid
 		  LIMIT 1`,
 		compitaID,
 	).Scan(
@@ -1087,7 +1087,7 @@ func (l *Ledger) ListDeliveries(compitaID string, cursor int64, limit int) ([]De
 		        created_at,updated_at
 		   FROM deliveries
 		  WHERE compita_id=?
-		  ORDER BY created_at,delivery_id
+		  ORDER BY rowid
 		  LIMIT ?`,
 		compitaID, limit,
 	)

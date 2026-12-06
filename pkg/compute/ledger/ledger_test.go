@@ -268,4 +268,43 @@ func TestArtifactsAndRemoteReceipts(t *testing.T) {
 	if older.ReceiptID != newer.ReceiptID || older.Generation != 2 || older.Result != "new result" {
 		t.Fatalf("stale remote receipt overwrote newer: %+v", older)
 	}
+	dup, err := l.RecordRemoteReceipt("box", "job-1", 2, "duplicate result", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dup.Result != "new result" || dup.State != "settled" {
+		t.Fatalf("duplicate remote receipt replaced settled result: %+v", dup)
+	}
+}
+
+func TestClaimIsFIFOWithMixedSubsecondTimestamps(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	var ids []string
+	for _, k := range []string{"a", "b", "c"} {
+		d, err := l.Enqueue("ana", k, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, d.DeliveryID)
+	}
+	// Timestamps whose trailing zeros were trimmed sort wrongly as text.
+	if _, err := l.db.Exec(`UPDATE deliveries SET created_at='2026-01-01T00:00:00Z' WHERE delivery_id=?`, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.db.Exec(`UPDATE deliveries SET created_at='2026-01-01T00:00:00.5Z' WHERE delivery_id=?`, ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range ids {
+		d, err := l.Claim("ana", time.Minute)
+		if err != nil || d.DeliveryID != want {
+			t.Fatalf("claim %d = %+v, %v; want %s", i, d, err, want)
+		}
+		if err := l.Complete(d.DeliveryID, d.AttemptID, d.Generation, "ok"); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
