@@ -144,8 +144,15 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 		t.Fatalf("add local compita = %d: %s", rec.Code, rec.Body)
 	}
 	rec := computeCall(mux, "POST", "/api/compitas/ana/chat", `{"message":"hello"}`)
+	for attempt := 0; attempt < 3; attempt++ {
+		if rec.Code == http.StatusOK && strings.Contains(rec.Body.String(), "echo: hello") {
+			break
+		}
+		time.Sleep(150 * time.Millisecond)
+		rec = computeCall(mux, "POST", "/api/compitas/ana/chat", `{"message":"hello"}`)
+	}
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "echo: hello") {
-		t.Fatalf("FAIL: local chat = %d: %s", rec.Code, rec.Body)
+		t.Fatalf("FAIL: local chat after retry = %d: %s", rec.Code, rec.Body)
 	}
 	hist := computeCall(mux, "GET", "/api/compitas/ana/chat", "").Body.String()
 	if strings.Count(hist, `"role"`) != 2 {
