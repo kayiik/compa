@@ -89,6 +89,10 @@ jobs:
           passed=$(jq -s '[.[] | select(.Action == "pass" and (.Test != null))] | length' "$report")
           failed=$(jq -s '[.[] | select(.Action == "fail")] | length' "$report")
           echo "Go unit tests passed: $passed (failed events: $failed)"
+          if test "$failed" -ne 0; then
+            echo "Failing Go test output:"
+            jq -r 'select(.Action == "output" and (.Test != null)) | .Output' "$report" | tail -n 300
+          fi
           test "$failed" -eq 0
           test "$passed" -gt 0
 
