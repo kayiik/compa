@@ -244,7 +244,7 @@ func TestCompitaObjectiveRunsToTheEnd(t *testing.T) {
 	counter := filepath.Join(t.TempDir(), "n")
 	kernel := filepath.Join(t.TempDir(), "kernel")
 	script := "#!/bin/sh\necho x >> " + counter + "\nn=$(wc -l < " + counter + " | tr -d ' ')\n" +
-		"if [ \"$n\" -lt 4 ]; then echo \"working, step $n\"; echo \"CONTINUE: step $((n+1))\"; else echo \"OBJECTIVE_DONE: all $n steps\"; fi\n"
+		"if [ \"$n\" -lt 4 ]; then echo \"working, step $n\"; echo \"CONTINUE: step $((n+1))\"; elif [ \"$n\" -eq 4 ]; then echo \"OBJECTIVE_DONE: all $n steps\"; else echo \"VERIFIED: all $n steps\"; fi\n"
 	if err := os.WriteFile(kernel, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
