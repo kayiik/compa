@@ -12,6 +12,12 @@ const config = {
     "@trivago/prettier-plugin-sort-imports",
     "prettier-plugin-tailwindcss",
   ],
+  overrides: [
+    {
+      files: "tests/uat/*.mjs",
+      options: { plugins: [] },
+    },
+  ],
 }
 
 export default config

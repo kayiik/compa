@@ -1,13 +1,11 @@
-# Cheap checks on pushes to main and on pull requests: formatting, go.mod
-# tidiness and doc links. Compa is public, so this is the check an outside
-# contributor's pull request gets, on free minutes. Nothing is built or
-# tested here: the test suites run locally before a release (CONTRIBUTING.md),
-# and releases start by hand (release.yml).
+# Verification checks on pushes to main/staging and on pull requests:
+# formatting, module tidiness, vet, doc links, generated-file hygiene, and
+# Go + frontend unit tests with non-zero test count assertions.
 name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   pull_request:
 
 # A newer push to a pull request cancels the run it replaces; other runs are
@@ -21,17 +19,17 @@ permissions:
 
 jobs:
   lint:
-    name: gofmt / go.mod / doc links / frontend format
+    name: gofmt / go.mod / vet / doc links / generated files
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.9
+          go-version: "1.26.9"
           cache-dependency-path: go.sum
 
       - name: gofmt
@@ -46,27 +44,112 @@ jobs:
         if: ${{ !cancelled() }}
         run: go mod tidy -diff
 
+      - name: go vet
+        if: ${{ !cancelled() }}
+        run: go vet ./...
+
       - name: Links in the Markdown docs
         if: ${{ !cancelled() }}
         run: sh scripts/check-doc-links.sh
 
-      # Prettier with the frontend's own plugins, so their install, without
-      # build scripts; nothing is built or tested.
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - name: Generated backend dist stays out of git
         if: ${{ !cancelled() }}
+        run: |
+          tracked=$(git ls-files 'web/backend/dist/*' | grep -vFx 'web/backend/dist/.gitkeep' || true)
+          if [ -n "$tracked" ]; then
+            printf 'Generated frontend build files must not be tracked in web/backend/dist:\n%s\n' "$tracked" >&2
+            exit 1
+          fi
+
+  go-test:
+    name: Go unit tests (non-zero proof)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.9"
+          cache-dependency-path: go.sum
+
+      - name: Run Go tests and assert non-zero test count
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          report=$(mktemp)
+          trap 'rm -f "$report"' EXIT
+          go test -p 1 -count=1 -json ./... | tee "$report" | jq -r '
+            select(.Action == "fail" or (.Action == "output" and (.Output | test("FAIL|--- FAIL"))))
+            | "\(.Package // "") \(.Test // "") \(.Output // .Action)"
+          '
+          passed=$(jq -s '[.[] | select(.Action == "pass" and (.Test != null))] | length' "$report")
+          failed=$(jq -s '[.[] | select(.Action == "fail")] | length' "$report")
+          echo "Go unit tests passed: $passed (failed events: $failed)"
+          test "$failed" -eq 0
+          test "$passed" -gt 0
+
+  frontend:
+    name: Frontend format / lint / tsc / vitest (non-zero proof) / build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_OPTIONS: --no-experimental-webstorage
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/frontend/package.json
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        if: ${{ !cancelled() }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "22.14.0"
           cache: pnpm
           cache-dependency-path: web/frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: web/frontend
+        run: pnpm install --frozen-lockfile
 
       - name: Frontend formatting
         if: ${{ !cancelled() }}
         working-directory: web/frontend
+        run: pnpm run format
+
+      - name: Frontend lint
+        if: ${{ !cancelled() }}
+        working-directory: web/frontend
+        run: pnpm run lint
+
+      - name: Frontend typecheck
+        if: ${{ !cancelled() }}
+        working-directory: web/frontend
+        run: pnpm exec tsc -b
+
+      - name: Frontend unit tests (assert non-zero count)
+        if: ${{ !cancelled() }}
+        working-directory: web/frontend
         run: |
-          pnpm install --frozen-lockfile --ignore-scripts
-          pnpm run format
+          set -euo pipefail
+          pnpm exec vitest run --reporter=default --reporter=json --outputFile=/tmp/vitest-report.json
+          node -e '
+            const fs = require("node:fs");
+            const r = JSON.parse(fs.readFileSync("/tmp/vitest-report.json", "utf8"));
+            console.log(`Vitest passed: ${r.numPassedTests}, failed: ${r.numFailedTests}, total: ${r.numTotalTests}`);
+            if (!r.success || r.numFailedTests !== 0 || r.numPassedTests <= 0) {
+              process.exit(1);
+            }
+          '
+
+      - name: Frontend production build and generated route tree check
+        if: ${{ !cancelled() }}
+        working-directory: web/frontend
+        run: |
+          pnpm run build
+          git diff --exit-code -- src/routeTree.gen.ts
