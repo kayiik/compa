@@ -144,7 +144,6 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	if rec := computeCall(mux, "POST", "/api/compitas", `{"name":"Ana","compute_id":"this-computer","isolation":"shared"}`); rec.Code != http.StatusCreated {
 		t.Fatalf("add local compita = %d: %s", rec.Code, rec.Body)
 	}
-	t.Log("FAIL-STAGE: before local chat")
 	rec := computeCall(mux, "POST", "/api/compitas/ana/chat", `{"message":"hello"}`)
 	for attempt := 0; attempt < 3; attempt++ {
 		if rec.Code == http.StatusOK && strings.Contains(rec.Body.String(), "echo: hello") {
@@ -156,7 +155,6 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "echo: hello") {
 		t.Fatalf("FAIL: local chat after retry = %d: %s", rec.Code, rec.Body)
 	}
-	t.Log("FAIL-STAGE: local chat passed")
 	hist := computeCall(mux, "GET", "/api/compitas/ana/chat", "").Body.String()
 	if strings.Count(hist, `"role"`) != 2 {
 		t.Fatalf("history should hold both turns: %s", hist)
@@ -178,7 +176,6 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	if rec := computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"hi"}`); !strings.Contains(rec.Body.String(), "offline") {
 		t.Fatalf("offline compute should say so: %s", rec.Body)
 	}
-	t.Log("FAIL-STAGE: offline remote chat passed")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -187,16 +184,13 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	for !computeBroker.Online(id.ComputeID) && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Log("FAIL-STAGE: remote worker polling started")
 	rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
-	t.Logf("FAIL-STAGE: remote chat result attempt 1=%s", rec.Body.String())
 	for attempt := 0; attempt < 3; attempt++ {
 		if strings.Contains(rec.Body.String(), "echo: remote") && !strings.Contains(rec.Body.String(), `"error":true`) {
 			return
 		}
 		time.Sleep(150 * time.Millisecond)
 		rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
-		t.Logf("FAIL-STAGE: remote chat result retry %d=%s", attempt+2, rec.Body.String())
 	}
 	if !strings.Contains(rec.Body.String(), "echo: remote") || strings.Contains(rec.Body.String(), `"error":true`) {
 		t.Fatalf("FAIL: remote chat = %s", rec.Body)
