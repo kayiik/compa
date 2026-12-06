@@ -66,6 +66,10 @@ func (ms *MemoryStore) ForgetAll() error {
 // reads nor leaves memory behind.
 const tempChatEnv = "COMPA_TEMP_CHAT"
 
+func temporaryChatRequested() bool {
+	return os.Getenv(tempChatEnv) == "1"
+}
+
 // recentDailyNoteDays is how many days of daily notes the prompt carries.
 const recentDailyNoteDays = 3
 
