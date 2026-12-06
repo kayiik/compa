@@ -25,6 +25,9 @@ var (
 	ErrNoDelivery      = errors.New("ledger: no queued delivery")
 	ErrStaleGeneration = errors.New("ledger: stale generation")
 	ErrDeliveryClaimed = errors.New("ledger: delivery has already been claimed")
+	ErrPaused          = errors.New("ledger: Compita delivery inbox is paused")
+	ErrActiveTurn      = errors.New("ledger: Compita already has an active turn")
+	ErrRevision        = errors.New("ledger: delivery revision is stale")
 )
 
 type Delivery struct {
@@ -52,6 +55,29 @@ type Event struct {
 	Payload    string
 	Generation int
 	CreatedAt  time.Time
+}
+
+type Artifact struct {
+	ReceiptID string
+	CompitaID string
+	Path      string
+	Digest    string
+	Size      int64
+	Revision  int
+	Preview   string
+	CreatedAt time.Time
+}
+
+type RemoteReceipt struct {
+	ReceiptID  string
+	ComputeID  string
+	JobID      string
+	Generation int
+	Result     string
+	Error      string
+	State      string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type Ledger struct {
@@ -113,6 +139,34 @@ func (l *Ledger) migrate() error {
 			migrated_from TEXT,
 			updated_at TEXT NOT NULL
 		)`,
+		`CREATE TABLE IF NOT EXISTS compita_pauses (
+			compita_id TEXT PRIMARY KEY,
+			state TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS artifacts (
+			receipt_id TEXT PRIMARY KEY,
+			compita_id TEXT NOT NULL,
+			path TEXT NOT NULL,
+			digest TEXT NOT NULL,
+			size INTEGER NOT NULL,
+			revision INTEGER NOT NULL,
+			preview TEXT,
+			created_at TEXT NOT NULL,
+			UNIQUE(compita_id,path,revision)
+		)`,
+		`CREATE TABLE IF NOT EXISTS remote_receipts (
+			receipt_id TEXT PRIMARY KEY,
+			compute_id TEXT NOT NULL,
+			job_id TEXT NOT NULL,
+			generation INTEGER NOT NULL DEFAULT 0,
+			result TEXT,
+			error TEXT,
+			state TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL,
+			UNIQUE(compute_id,job_id)
+		)`,
 		`CREATE TABLE IF NOT EXISTS deliveries (
 			delivery_id TEXT PRIMARY KEY,
 			compita_id TEXT NOT NULL,
@@ -168,6 +222,10 @@ func (l *Ledger) migrate() error {
 			ON leases(state, lease_until)`,
 		`CREATE INDEX IF NOT EXISTS ledger_events_delivery
 			ON ledger_events(delivery_id, event_id)`,
+		`CREATE INDEX IF NOT EXISTS artifacts_compita_path
+			ON artifacts(compita_id,path,revision)`,
+		`CREATE INDEX IF NOT EXISTS remote_receipts_compute_job
+			ON remote_receipts(compute_id,job_id)`,
 	}
 	tx, err := l.db.Begin()
 	if err != nil {
@@ -276,6 +334,189 @@ func (l *Ledger) LoadObjective(compitaID string) ([]byte, bool, error) {
 	return []byte(raw), true, nil
 }
 
+func (l *Ledger) RecordArtifact(compitaID, path, digest string, size int64, preview string) (Artifact, error) {
+	tx, err := l.db.Begin()
+	if err != nil {
+		return Artifact{}, err
+	}
+	var oldDigest string
+	var revision int
+	err = tx.QueryRow(
+		`SELECT digest,revision FROM artifacts
+		  WHERE compita_id=? AND path=?
+		  ORDER BY revision DESC LIMIT 1`,
+		compitaID, path,
+	).Scan(&oldDigest, &revision)
+	if err == nil && oldDigest == digest {
+		tx.Rollback()
+		return l.GetArtifactLatest(compitaID, path)
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		tx.Rollback()
+		return Artifact{}, err
+	}
+	revision++
+	receiptID, err := randomID("artifact:")
+	if err != nil {
+		tx.Rollback()
+		return Artifact{}, err
+	}
+	now := utcNow()
+	if _, err := tx.Exec(
+		`INSERT INTO artifacts(receipt_id,compita_id,path,digest,size,revision,preview,created_at)
+		 VALUES(?,?,?,?,?,?,?,?)`,
+		receiptID, compitaID, path, digest, size, revision, preview, now.Format(time.RFC3339Nano),
+	); err != nil {
+		tx.Rollback()
+		return Artifact{}, err
+	}
+	if err := appendEventTx(tx, Event{
+		CompitaID: compitaID, Type: "artifact_recorded",
+		Payload: path, Generation: revision,
+	}); err != nil {
+		tx.Rollback()
+		return Artifact{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Artifact{}, err
+	}
+	return Artifact{
+		ReceiptID: receiptID, CompitaID: compitaID, Path: path, Digest: digest,
+		Size: size, Revision: revision, Preview: preview, CreatedAt: now,
+	}, nil
+}
+
+func (l *Ledger) GetArtifactLatest(compitaID, path string) (Artifact, error) {
+	var a Artifact
+	var created string
+	err := l.db.QueryRow(
+		`SELECT receipt_id,compita_id,path,digest,size,revision,COALESCE(preview,''),created_at
+		   FROM artifacts
+		  WHERE compita_id=? AND path=?
+		  ORDER BY revision DESC LIMIT 1`,
+		compitaID, path,
+	).Scan(
+		&a.ReceiptID, &a.CompitaID, &a.Path, &a.Digest, &a.Size,
+		&a.Revision, &a.Preview, &created,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Artifact{}, ErrNoDelivery
+	}
+	if err != nil {
+		return Artifact{}, err
+	}
+	a.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	return a, nil
+}
+
+func (l *Ledger) GetArtifact(receiptID string) (Artifact, error) {
+	var a Artifact
+	var created string
+	err := l.db.QueryRow(
+		`SELECT receipt_id,compita_id,path,digest,size,revision,COALESCE(preview,''),created_at
+		   FROM artifacts WHERE receipt_id=?`,
+		receiptID,
+	).Scan(
+		&a.ReceiptID, &a.CompitaID, &a.Path, &a.Digest, &a.Size,
+		&a.Revision, &a.Preview, &created,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Artifact{}, ErrNoDelivery
+	}
+	if err != nil {
+		return Artifact{}, err
+	}
+	a.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	return a, nil
+}
+
+func (l *Ledger) ListArtifacts(compitaID string) ([]Artifact, error) {
+	rows, err := l.db.Query(
+		`SELECT receipt_id,compita_id,path,digest,size,revision,COALESCE(preview,''),created_at
+		   FROM artifacts
+		  WHERE compita_id=?
+		  ORDER BY path,revision DESC`,
+		compitaID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	artifacts := make([]Artifact, 0)
+	for rows.Next() {
+		var a Artifact
+		var created string
+		if err := rows.Scan(
+			&a.ReceiptID, &a.CompitaID, &a.Path, &a.Digest, &a.Size,
+			&a.Revision, &a.Preview, &created,
+		); err != nil {
+			return nil, err
+		}
+		a.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+		artifacts = append(artifacts, a)
+	}
+	return artifacts, nil
+}
+
+func (l *Ledger) RecordRemoteReceipt(computeID, jobID string, generation int, result, errorText string) (RemoteReceipt, error) {
+	receiptID, err := randomID("remote:")
+	if err != nil {
+		return RemoteReceipt{}, err
+	}
+	now := utcNow()
+	_, err = l.db.Exec(
+		`INSERT INTO remote_receipts(receipt_id,compute_id,job_id,generation,result,error,state,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?,?,?)
+		 ON CONFLICT(compute_id,job_id) DO UPDATE SET
+		   generation=CASE WHEN excluded.generation>=remote_receipts.generation
+		                    THEN excluded.generation ELSE remote_receipts.generation END,
+		   result=CASE WHEN excluded.generation>=remote_receipts.generation
+		                THEN excluded.result ELSE remote_receipts.result END,
+		   error=CASE WHEN excluded.generation>=remote_receipts.generation
+		                THEN excluded.error ELSE remote_receipts.error END,
+		   state=CASE WHEN excluded.generation>=remote_receipts.generation
+		                THEN 'received' ELSE remote_receipts.state END,
+		   updated_at=excluded.updated_at`,
+		receiptID, computeID, jobID, generation, result, errorText, "received",
+		now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		return RemoteReceipt{}, err
+	}
+	var rr RemoteReceipt
+	var created, updated string
+	err = l.db.QueryRow(
+		`SELECT receipt_id,compute_id,job_id,generation,result,error,state,created_at,updated_at
+		   FROM remote_receipts WHERE compute_id=? AND job_id=?`,
+		computeID, jobID,
+	).Scan(
+		&rr.ReceiptID, &rr.ComputeID, &rr.JobID, &rr.Generation,
+		&rr.Result, &rr.Error, &rr.State, &created, &updated,
+	)
+	if err != nil {
+		return RemoteReceipt{}, err
+	}
+	rr.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	rr.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return rr, nil
+}
+
+func (l *Ledger) MarkRemoteSettled(computeID, jobID string) error {
+	_, err := l.db.Exec(
+		`UPDATE remote_receipts SET state='settled',updated_at=? WHERE compute_id=? AND job_id=?`,
+		utcNow().Format(time.RFC3339Nano), computeID, jobID,
+	)
+	return err
+}
+
+func (l *Ledger) MarkRemoteUnconfirmed(computeID, jobID string) error {
+	_, err := l.db.Exec(
+		`UPDATE remote_receipts SET state='unconfirmed',updated_at=? WHERE compute_id=? AND job_id=?`,
+		utcNow().Format(time.RFC3339Nano), computeID, jobID,
+	)
+	return err
+}
+
 func (l *Ledger) Enqueue(compitaID, idempotencyKey, payload string) (Delivery, error) {
 	if compitaID == "" || idempotencyKey == "" {
 		return Delivery{}, errors.New("ledger: delivery identity is required")
@@ -358,6 +599,32 @@ func (l *Ledger) Claim(compitaID string, leaseFor time.Duration) (Delivery, erro
 	tx, err := l.db.Begin()
 	if err != nil {
 		return Delivery{}, err
+	}
+	var paused string
+	err = tx.QueryRow(
+		`SELECT state FROM compita_pauses WHERE compita_id=?`,
+		compitaID,
+	).Scan(&paused)
+	if err == nil && paused == "paused" {
+		tx.Rollback()
+		return Delivery{}, ErrPaused
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	var active int
+	if err := tx.QueryRow(
+		`SELECT COUNT(*) FROM deliveries
+		  WHERE compita_id=? AND state IN ('claimed','running','completion_claimed','process_settled','verified')`,
+		compitaID,
+	).Scan(&active); err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if active > 0 {
+		tx.Rollback()
+		return Delivery{}, ErrActiveTurn
 	}
 	var d Delivery
 	var leaseUntil, created, updated string
@@ -492,6 +759,147 @@ func (l *Ledger) RenewLease(deliveryID, attemptID string, generation int, leaseF
 		return err
 	}
 	return tx.Commit()
+}
+
+func (l *Ledger) PauseCompita(compitaID string) error {
+	now := utcNow().Format(time.RFC3339Nano)
+	_, err := l.db.Exec(
+		`INSERT INTO compita_pauses(compita_id,state,updated_at) VALUES(?,?,?)
+		 ON CONFLICT(compita_id) DO UPDATE SET state='paused',updated_at=excluded.updated_at`,
+		compitaID, "paused", now,
+	)
+	return err
+}
+
+func (l *Ledger) ResumeCompita(compitaID string) error {
+	now := utcNow().Format(time.RFC3339Nano)
+	_, err := l.db.Exec(
+		`INSERT INTO compita_pauses(compita_id,state,updated_at) VALUES(?,?,?)
+		 ON CONFLICT(compita_id) DO UPDATE SET state='running',updated_at=excluded.updated_at`,
+		compitaID, "running", now,
+	)
+	return err
+}
+
+func (l *Ledger) IsPaused(compitaID string) (bool, error) {
+	var state string
+	err := l.db.QueryRow(
+		`SELECT state FROM compita_pauses WHERE compita_id=?`,
+		compitaID,
+	).Scan(&state)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return state == "paused", nil
+}
+
+func (l *Ledger) Edit(deliveryID string, expectedRevision int, payload string) (Delivery, error) {
+	tx, err := l.db.Begin()
+	if err != nil {
+		return Delivery{}, err
+	}
+	var state string
+	var revision int
+	if err := tx.QueryRow(
+		`SELECT state,revision FROM deliveries WHERE delivery_id=?`,
+		deliveryID,
+	).Scan(&state, &revision); errors.Is(err, sql.ErrNoRows) {
+		tx.Rollback()
+		return Delivery{}, ErrNoDelivery
+	} else if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if state != "queued" {
+		tx.Rollback()
+		return Delivery{}, ErrDeliveryClaimed
+	}
+	if revision != expectedRevision {
+		tx.Rollback()
+		return Delivery{}, ErrRevision
+	}
+	hash := hashPayload(payload)
+	now := utcNow().Format(time.RFC3339Nano)
+	res, err := tx.Exec(
+		`UPDATE deliveries SET payload=?,payload_hash=?,revision=revision+1,updated_at=? WHERE delivery_id=?`,
+		payload, hash, now, deliveryID,
+	)
+	if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		tx.Rollback()
+		return Delivery{}, ErrNoDelivery
+	}
+	var compitaID string
+	if err := tx.QueryRow(`SELECT compita_id FROM deliveries WHERE delivery_id=?`, deliveryID).Scan(&compitaID); err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if err := appendEventTx(tx, Event{
+		DeliveryID: deliveryID, CompitaID: compitaID, Type: "edited",
+		Payload: payload, Generation: 0,
+	}); err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Delivery{}, err
+	}
+	return l.GetDelivery(deliveryID)
+}
+
+func (l *Ledger) Cancel(deliveryID string, expectedRevision int) (Delivery, error) {
+	tx, err := l.db.Begin()
+	if err != nil {
+		return Delivery{}, err
+	}
+	var state string
+	var revision int
+	var compitaID string
+	err = tx.QueryRow(
+		`SELECT state,revision,compita_id FROM deliveries WHERE delivery_id=?`,
+		deliveryID,
+	).Scan(&state, &revision, &compitaID)
+	if errors.Is(err, sql.ErrNoRows) {
+		tx.Rollback()
+		return Delivery{}, ErrNoDelivery
+	}
+	if err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if state != "queued" {
+		tx.Rollback()
+		return Delivery{}, ErrDeliveryClaimed
+	}
+	if revision != expectedRevision {
+		tx.Rollback()
+		return Delivery{}, ErrRevision
+	}
+	now := utcNow().Format(time.RFC3339Nano)
+	if _, err := tx.Exec(
+		`UPDATE deliveries SET state='canceled',updated_at=? WHERE delivery_id=?`,
+		now, deliveryID,
+	); err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if err := appendEventTx(tx, Event{
+		DeliveryID: deliveryID, CompitaID: compitaID, Type: "canceled",
+		Generation: 0,
+	}); err != nil {
+		tx.Rollback()
+		return Delivery{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Delivery{}, err
+	}
+	return l.GetDelivery(deliveryID)
 }
 
 func (l *Ledger) Reconcile(now time.Time) (int, error) {

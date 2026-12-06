@@ -144,6 +144,53 @@ func TestCompleteRequiresMatchingAttemptAndGeneration(t *testing.T) {
 	}
 }
 
+func TestEditCancelAndPause(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	d, err := l.Enqueue("ana", "request-edit", "first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited, err := l.Edit(d.DeliveryID, d.Revision, "second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edited.Revision != 2 || edited.Payload != "second" {
+		t.Fatalf("edited delivery = %+v", edited)
+	}
+	canceled, err := l.Cancel(edited.DeliveryID, edited.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if canceled.State != "canceled" {
+		t.Fatalf("canceled state = %q", canceled.State)
+	}
+
+	queued, err := l.Enqueue("ana", "request-pause", "payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.PauseCompita("ana"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Claim("ana", time.Minute); !errors.Is(err, ErrPaused) {
+		t.Fatalf("paused claim error = %v", err)
+	}
+	if err := l.ResumeCompita("ana"); err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := l.Claim("ana", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claimed.DeliveryID != queued.DeliveryID {
+		t.Fatalf("resumed claimed %q, want %q", claimed.DeliveryID, queued.DeliveryID)
+	}
+}
+
 func TestCompleteRejectsUnclaimedAndWrongAttempt(t *testing.T) {
 	l, err := Open(t.TempDir())
 	if err != nil {
@@ -178,5 +225,47 @@ func TestOpenRejectsNewerSchema(t *testing.T) {
 	l.Close()
 	if _, err := Open(home); err == nil {
 		t.Fatal("expected unsupported schema error")
+	}
+}
+
+func TestArtifactsAndRemoteReceipts(t *testing.T) {
+	l, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+
+	first, err := l.RecordArtifact("ana", "report.txt", "digest-one", 11, "version one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := l.RecordArtifact("ana", "report.txt", "digest-one", 11, "version one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same.ReceiptID != first.ReceiptID || same.Revision != 1 {
+		t.Fatalf("unchanged artifact = %+v first=%+v", same, first)
+	}
+	second, err := l.RecordArtifact("ana", "report.txt", "digest-two", 12, "version two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Revision != 2 || second.Digest != "digest-two" {
+		t.Fatalf("changed artifact = %+v", second)
+	}
+
+	newer, err := l.RecordRemoteReceipt("box", "job-1", 2, "new result", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.MarkRemoteSettled("box", "job-1"); err != nil {
+		t.Fatal(err)
+	}
+	older, err := l.RecordRemoteReceipt("box", "job-1", 1, "stale result", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if older.ReceiptID != newer.ReceiptID || older.Generation != 2 || older.Result != "new result" {
+		t.Fatalf("stale remote receipt overwrote newer: %+v", older)
 	}
 }

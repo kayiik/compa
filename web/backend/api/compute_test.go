@@ -302,6 +302,32 @@ func TestCompitaObjectiveRunsToTheEnd(t *testing.T) {
 	}
 }
 
+func TestCompitaModelRouteSwitch(t *testing.T) {
+	mux := computeMux(t)
+	computeCall(mux, "PUT", "/api/compute/enabled", `{"enabled":true}`)
+	rec := computeCall(mux, "POST", "/api/compitas", `{"name":"Ana","compute_id":"this-computer","isolation":"shared"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("add Compita = %d: %s", rec.Code, rec.Body)
+	}
+	rec = computeCall(mux, "POST", "/api/compitas/ana/model-route", `{"model_route":"backup/test-model"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("set model route = %d: %s", rec.Code, rec.Body)
+	}
+	st, err := compute.NewStore(config.GetHome()).Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range st.Compitas {
+		if p.ID == "ana" {
+			if p.ModelRoute != "backup/test-model" {
+				t.Fatalf("model route = %q", p.ModelRoute)
+			}
+			return
+		}
+	}
+	t.Fatal("Compita ana not found")
+}
+
 func TestCompitaObjectivePauseResumeStopAndRestart(t *testing.T) {
 	skipWithoutShell(t)
 	objectivePause = 5 * time.Millisecond

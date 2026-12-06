@@ -31,7 +31,8 @@ func ValidApprovals(p string) bool {
 
 // configPatch says how a Compita's config differs from its machine's.
 type configPatch struct {
-	Approvals string
+	Approvals  string
+	ModelRoute string
 	// Container means commands run inside a container, away from the machine.
 	Container bool
 	// Browser adds the browser MCP server.
@@ -72,6 +73,10 @@ func buildCompitaConfig(src []byte, p configPatch) ([]byte, error) {
 				}
 			}
 		}
+	}
+	if p.ModelRoute != "" {
+		defaults := object(object(cfg, "agents"), "defaults")
+		defaults["model_name"] = p.ModelRoute
 	}
 
 	tools := object(cfg, "tools")
