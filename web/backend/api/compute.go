@@ -27,6 +27,9 @@ func (h *Handler) registerComputeRoutes(mux *http.ServeMux) {
 	h.registerComputeRunRoutes(mux)
 	mux.HandleFunc("POST /api/compitas", h.handleCompitaAdd)
 	mux.HandleFunc("DELETE /api/compitas/{id}", h.handleCompitaRemove)
+	mux.HandleFunc("POST /api/compitas/{id}/model-route", h.handleCompitaModelRoute)
+	h.registerDeliveryRoutes(mux)
+	h.registerArtifactRoutes(mux)
 }
 
 func (h *Handler) computeStore() *compute.Store {
@@ -279,6 +282,7 @@ func (h *Handler) handleCompitaAdd(w http.ResponseWriter, r *http.Request) {
 		Isolation   compute.Isolation `json:"isolation"`
 		Approvals   string            `json:"approvals"`
 		Browser     bool              `json:"browser"`
+		ModelRoute  string            `json:"model_route"`
 	}
 	if err := decodeJSONBody(r, &req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
@@ -312,11 +316,37 @@ func (h *Handler) handleCompitaAdd(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if req.ModelRoute != "" {
+		if err := h.computeStore().SetCompitaModelRoute(added.ID, req.ModelRoute); err != nil {
+			writeJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
 	h.writeComputeState(w, http.StatusCreated)
 }
 
 func (h *Handler) handleCompitaRemove(w http.ResponseWriter, r *http.Request) {
 	if err := h.computeStore().RemoveCompita(r.PathValue("id")); err != nil {
+		writeJSONError(w, computeErrorStatus(err), err.Error())
+		return
+	}
+	h.writeComputeState(w, http.StatusOK)
+}
+
+func (h *Handler) handleCompitaModelRoute(w http.ResponseWriter, r *http.Request) {
+	p, _, err := h.findCompita(r.PathValue("id"))
+	if err != nil {
+		writeJSONError(w, computeErrorStatus(err), err.Error())
+		return
+	}
+	var req struct {
+		ModelRoute string `json:"model_route"`
+	}
+	if err := decodeJSONBody(r, &req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.computeStore().SetCompitaModelRoute(p.ID, req.ModelRoute); err != nil {
 		writeJSONError(w, computeErrorStatus(err), err.Error())
 		return
 	}

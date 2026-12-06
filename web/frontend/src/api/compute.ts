@@ -21,6 +21,7 @@ export interface CompitaView {
   description?: string
   compute_id: string
   isolation: Isolation
+  model_route?: string
   approvals?: ApprovalPreset
   browser?: boolean
 }
@@ -92,10 +93,17 @@ export const addCompita = (req: {
   isolation: Isolation
   approvals?: ApprovalPreset
   browser?: boolean
+  model_route?: string
 }) => call<ComputeState>("/api/compitas", send("POST", req))
 
 export const removeCompita = (id: string) =>
   call<ComputeState>(`/api/compitas/${encodeURIComponent(id)}`, send("DELETE"))
+
+export const setCompitaModelRoute = (id: string, modelRoute: string) =>
+  call<ComputeState>(
+    `/api/compitas/${encodeURIComponent(id)}/model-route`,
+    send("POST", { model_route: modelRoute }),
+  )
 
 export interface ChatMessage {
   role: "user" | "peer" | "compita" | "objective" | "approval"

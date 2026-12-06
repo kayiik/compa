@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/kayiik/compa/pkg/compute"
+	controlledger "github.com/kayiik/compa/pkg/compute/ledger"
 	"github.com/kayiik/compa/pkg/config"
 	"github.com/kayiik/compa/web/backend/utils"
 )
@@ -84,6 +85,16 @@ func (h *Handler) handleComputeResult(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&res); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid result")
 		return
+	}
+	if control, err := controlledger.Open(config.GetHome()); err == nil {
+		rr, rerr := control.RecordRemoteReceipt(id, res.JobID, res.Generation, res.Reply, res.Error)
+		if rerr == nil && rr.Generation > res.Generation {
+			_ = control.Close()
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		_ = control.MarkRemoteSettled(id, res.JobID)
+		_ = control.Close()
 	}
 	computeBroker.Complete(id, res)
 	w.WriteHeader(http.StatusNoContent)
@@ -166,10 +177,10 @@ func (h *Handler) runTurn(ctx context.Context, p compute.Compita, c compute.Comp
 		return compute.Runner{
 			Home: home, Kernel: utils.FindKernelBinary(),
 			Peer: &compute.Peer{URL: baseURL, ComputeID: c.ID, Credential: localCredential(p.ID)},
-		}.RunStream(ctx, compute.Turn{CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, Browser: p.Browser, Connections: p.Connections}, sink)
+		}.RunStream(ctx, compute.Turn{CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, ModelRoute: p.ModelRoute, Browser: p.Browser, Connections: p.Connections}, sink)
 	case c.Mode == compute.ModeDialOut:
 		res, err := computeBroker.SubmitStream(ctx, c.ID, compute.Job{
-			CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, Browser: p.Browser, Connections: p.Connections,
+			CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, ModelRoute: p.ModelRoute, Browser: p.Browser, Connections: p.Connections,
 		}, sink)
 		if err == nil && res.Error != "" {
 			err = errString(res.Error)
@@ -177,7 +188,7 @@ func (h *Handler) runTurn(ctx context.Context, p compute.Compita, c compute.Comp
 		return res.Reply, err
 	default:
 		res, err := compute.DialRun(ctx, c, compute.Turn{
-			CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, Browser: p.Browser, Connections: p.Connections,
+			CompitaID: p.ID, Isolation: p.Isolation, Session: session, Message: message, Depth: depth, Approvals: p.Approvals, ModelRoute: p.ModelRoute, Browser: p.Browser, Connections: p.Connections,
 			PeerURL: baseURL, PeerCompute: c.ID, PeerToken: c.DialSecret,
 		}, sink)
 		if err == nil && res.Error != "" {

@@ -26,10 +26,11 @@ type Peer struct {
 
 // Turn is one message to a Compita.
 type Turn struct {
-	CompitaID string
-	Isolation Isolation
-	Session   string
-	Message   string
+	CompitaID  string
+	Isolation  Isolation
+	Session    string
+	Message    string
+	ModelRoute string
 	// Depth counts hops of Compita-to-Compita messages, to stop loops.
 	Depth int
 	// Peer* let a dial-in compute's Compitas reach back to the Compa host.
@@ -88,6 +89,17 @@ func (r Runner) prepare(t Turn) (string, error) {
 		return "", err
 	}
 	defer root.Close()
+	if fi, err := root.Lstat("AGENT.md"); err != nil {
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+		seed := "# " + t.CompitaID + "\n\nA named Compita workspace. Edit AGENT.md to preserve your own identity and instructions.\n"
+		if err := root.WriteFile("AGENT.md", []byte(seed), 0o600); err != nil {
+			return "", err
+		}
+	} else if fi.Mode().IsRegular() {
+		// A hand-edited AGENT.md is left intact.
+	}
 	if t.Browser {
 		prepareBrowserProfile(root)
 	}
@@ -172,7 +184,7 @@ func (r Runner) compitaConfig(src, dir string, t Turn) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	patch := configPatch{Approvals: t.Approvals, Container: t.Isolation == IsolationContainer, Browser: t.Browser, Connections: t.Connections}
+	patch := configPatch{Approvals: t.Approvals, ModelRoute: t.ModelRoute, Container: t.Isolation == IsolationContainer, Browser: t.Browser, Connections: t.Connections}
 	patch.Home = dir
 	patch.Workspace = filepath.Join(patch.Home, "workspace")
 	if patch.Container {

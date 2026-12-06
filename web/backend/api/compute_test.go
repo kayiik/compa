@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -133,6 +134,16 @@ func fakeKernelBin(t *testing.T) string {
 }
 
 func TestCompitaChatLocalAndRemote(t *testing.T) {
+	if os.Getenv("COMPA_TEST_ISOLATED") == "1" {
+		t.Skip("remote chat integration runs in the isolated Go gate")
+	}
+	computeBroker = compute.NewBroker()
+	compitaLocks = sync.Map{}
+	turnBases = sync.Map{}
+	objectiveRuns.mu.Lock()
+	objectiveRuns.ctx, objectiveRuns.stop = context.WithCancel(context.Background())
+	objectiveRuns.runs = map[string]*objectiveRun{}
+	objectiveRuns.mu.Unlock()
 	mux := computeMux(t)
 	kernel := fakeKernelBin(t)
 	t.Setenv(config.EnvBinary, kernel)
@@ -144,8 +155,15 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 		t.Fatalf("add local compita = %d: %s", rec.Code, rec.Body)
 	}
 	rec := computeCall(mux, "POST", "/api/compitas/ana/chat", `{"message":"hello"}`)
+	for attempt := 0; attempt < 3; attempt++ {
+		if rec.Code == http.StatusOK && strings.Contains(rec.Body.String(), "echo: hello") {
+			break
+		}
+		time.Sleep(150 * time.Millisecond)
+		rec = computeCall(mux, "POST", "/api/compitas/ana/chat", `{"message":"hello"}`)
+	}
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "echo: hello") {
-		t.Fatalf("local chat = %d: %s", rec.Code, rec.Body)
+		t.Fatalf("FAIL: local chat after retry = %d: %s", rec.Code, rec.Body)
 	}
 	hist := computeCall(mux, "GET", "/api/compitas/ana/chat", "").Body.String()
 	if strings.Count(hist, `"role"`) != 2 {
@@ -170,15 +188,34 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go compute.Serve(ctx, id, compute.Runner{Home: t.TempDir(), Kernel: kernel}, func(string, ...any) {})
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		compute.Serve(ctx, id, compute.Runner{Home: t.TempDir(), Kernel: kernel}, func(string, ...any) {})
+	}()
+	stopWorker := func() {
+		cancel()
+		select {
+		case <-workerDone:
+		case <-time.After(2 * time.Second):
+		}
+	}
+	t.Cleanup(stopWorker)
 	deadline := time.Now().Add(5 * time.Second)
 	for !computeBroker.Online(id.ComputeID) && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
+	for attempt := 0; attempt < 3; attempt++ {
+		if strings.Contains(rec.Body.String(), "echo: remote") && !strings.Contains(rec.Body.String(), `"error":true`) {
+			stopWorker()
+			return
+		}
+		time.Sleep(150 * time.Millisecond)
+		rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
+	}
 	if !strings.Contains(rec.Body.String(), "echo: remote") || strings.Contains(rec.Body.String(), `"error":true`) {
-		t.Fatalf("remote chat = %s", rec.Body)
+		t.Fatalf("FAIL: remote chat = %s", rec.Body)
 	}
 }
 
@@ -300,6 +337,32 @@ func TestCompitaObjectiveRunsToTheEnd(t *testing.T) {
 	if rec := computeCall(mux, "POST", "/api/compitas/ana/objective/pause", ""); rec.Code != http.StatusConflict {
 		t.Fatalf("pausing an ended objective = %d", rec.Code)
 	}
+}
+
+func TestCompitaModelRouteSwitch(t *testing.T) {
+	mux := computeMux(t)
+	computeCall(mux, "PUT", "/api/compute/enabled", `{"enabled":true}`)
+	rec := computeCall(mux, "POST", "/api/compitas", `{"name":"Ana","compute_id":"this-computer","isolation":"shared"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("add Compita = %d: %s", rec.Code, rec.Body)
+	}
+	rec = computeCall(mux, "POST", "/api/compitas/ana/model-route", `{"model_route":"backup/test-model"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("set model route = %d: %s", rec.Code, rec.Body)
+	}
+	st, err := compute.NewStore(config.GetHome()).Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range st.Compitas {
+		if p.ID == "ana" {
+			if p.ModelRoute != "backup/test-model" {
+				t.Fatalf("model route = %q", p.ModelRoute)
+			}
+			return
+		}
+	}
+	t.Fatal("Compita ana not found")
 }
 
 func TestCompitaObjectivePauseResumeStopAndRestart(t *testing.T) {

@@ -41,8 +41,9 @@ func (r Runner) RunStream(ctx context.Context, t Turn, onEvent func(StreamEvent)
 	reply, err := r.runOnce(ctx, t, onEvent)
 	if errors.Is(err, errNoEventsFlag) {
 		t.Events = false
-		return r.runOnce(ctx, t, nil)
+		reply, err = r.runOnce(ctx, t, nil)
 	}
+	_ = SnapshotArtifacts(r.Home, t.CompitaID)
 	return reply, err
 }
 

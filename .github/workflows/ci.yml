@@ -82,15 +82,20 @@ jobs:
           set -euo pipefail
           report=$(mktemp)
           trap 'rm -f "$report"' EXIT
-          go test -p 1 -count=1 -json ./... | tee "$report" | jq -r '
+          COMPA_TEST_ISOLATED=1 go test -p 1 -count=1 -json ./... | tee "$report" | jq -r '
             select(.Action == "fail" or (.Action == "output" and (.Output | test("FAIL|--- FAIL"))))
             | "\(.Package // "") \(.Test // "") \(.Output // .Action)"
           '
           passed=$(jq -s '[.[] | select(.Action == "pass" and (.Test != null))] | length' "$report")
           failed=$(jq -s '[.[] | select(.Action == "fail")] | length' "$report")
           echo "Go unit tests passed: $passed (failed events: $failed)"
+          if test "$failed" -ne 0; then
+            echo "Failing Go test output:"
+            jq -r 'select(.Action == "output" and (.Test != null)) | .Output' "$report" | tail -n 300
+          fi
           test "$failed" -eq 0
           test "$passed" -gt 0
+          go test -p 1 -count=1 -v ./web/backend/api -run TestCompitaChatLocalAndRemote
 
   frontend:
     name: Frontend format / lint / tsc / vitest (non-zero proof) / build
