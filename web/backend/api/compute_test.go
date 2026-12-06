@@ -133,6 +133,7 @@ func fakeKernelBin(t *testing.T) string {
 }
 
 func TestCompitaChatLocalAndRemote(t *testing.T) {
+	computeBroker = compute.NewBroker()
 	mux := computeMux(t)
 	kernel := fakeKernelBin(t)
 	t.Setenv(config.EnvBinary, kernel)
