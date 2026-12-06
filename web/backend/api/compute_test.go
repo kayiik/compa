@@ -188,8 +188,19 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go compute.Serve(ctx, id, compute.Runner{Home: t.TempDir(), Kernel: kernel}, func(string, ...any) {})
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		compute.Serve(ctx, id, compute.Runner{Home: t.TempDir(), Kernel: kernel}, func(string, ...any) {})
+	}()
+	stopWorker := func() {
+		cancel()
+		select {
+		case <-workerDone:
+		case <-time.After(2 * time.Second):
+		}
+	}
+	t.Cleanup(stopWorker)
 	deadline := time.Now().Add(5 * time.Second)
 	for !computeBroker.Online(id.ComputeID) && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
@@ -197,6 +208,7 @@ func TestCompitaChatLocalAndRemote(t *testing.T) {
 	rec = computeCall(mux, "POST", "/api/compitas/bo/chat", `{"message":"remote"}`)
 	for attempt := 0; attempt < 3; attempt++ {
 		if strings.Contains(rec.Body.String(), "echo: remote") && !strings.Contains(rec.Body.String(), `"error":true`) {
+			stopWorker()
 			return
 		}
 		time.Sleep(150 * time.Millisecond)
