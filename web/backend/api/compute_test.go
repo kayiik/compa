@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -134,6 +135,12 @@ func fakeKernelBin(t *testing.T) string {
 
 func TestCompitaChatLocalAndRemote(t *testing.T) {
 	computeBroker = compute.NewBroker()
+	compitaLocks = sync.Map{}
+	turnBases = sync.Map{}
+	objectiveRuns.mu.Lock()
+	objectiveRuns.ctx, objectiveRuns.stop = context.WithCancel(context.Background())
+	objectiveRuns.runs = map[string]*objectiveRun{}
+	objectiveRuns.mu.Unlock()
 	mux := computeMux(t)
 	kernel := fakeKernelBin(t)
 	t.Setenv(config.EnvBinary, kernel)
