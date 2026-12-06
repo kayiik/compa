@@ -42,6 +42,24 @@ Notable changes to Compa, newest first. Versions follow
 
 ### Changed
 
+- A Stop button beside Send in the chat shows while Compa is working on a
+  reply and stops the task, as typing `/stop` does.
+- A "Try free models" button in the empty chat of a new install connects the
+  free providers without leaving Chat, and says that other companies run them.
+- A Help link at the bottom of the sidebar opens Compa's guide.
+- The sidebar now shows Chat, Models, Channels, Voice and Settings; Compitas,
+  Skill hub, Skills, Modules, Tools and Logs sit in one Advanced group that is
+  closed at first and remembers when it is opened.
+- On the Models page, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq,
+  Mistral AI and DeepSeek now come first among the providers that take an API
+  key.
+- The "Gateway restart required" notice now has a Restart gateway button and
+  stays on screen for ten seconds.
+- The setup page, opened without Compa's one-time link, now says where to get
+  the link instead of showing a password form that could not work.
+- Removing a Compita or another computer on the Compitas page now asks first,
+  and says that a Compita's files stay on disk and its running work is not
+  stopped.
 - Browser recording uses shared AudioWorklet capture and PCM utilities instead
   of ScriptProcessorNode. Voice mode names are `push_to_talk` and `hands_free`;
   older `cascade` and `live` names remain accepted when loading settings.

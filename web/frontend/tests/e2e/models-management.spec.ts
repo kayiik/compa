@@ -189,6 +189,7 @@ test("the shell names its controls and routes", async ({ page, isMobile }) => {
     await page.getByRole("button", { name: "Toggle Sidebar" }).first().click()
   const nav = page.getByRole("navigation", { name: "Main navigation" })
   await expect(nav.getByRole("link", { name: "Channels" })).toBeVisible()
+  await nav.getByRole("button", { name: "Advanced" }).click()
   await expect(nav.getByRole("link", { name: "Modules" })).toHaveAttribute(
     "href",
     "/agent/modules",

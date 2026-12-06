@@ -8,7 +8,7 @@ you turn them on.
 
 ## Turn them on
 
-1. Open **Compitas**, under **Agent**, and tick **Enable Compitas support**.
+1. Open **Compitas**, under **Advanced**, and tick **Enable Compitas support**.
    **This computer** appears as a compute.
 2. Press **Create Compita**. Choose a name, a compute, an
    [isolation level](#isolation) and whether it asks you before risky actions;

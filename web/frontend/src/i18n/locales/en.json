@@ -102,7 +102,9 @@
     "voice": "Voice",
     "logs": "Logs",
     "label": "Main navigation",
-    "compitas": "Compitas"
+    "compitas": "Compitas",
+    "advanced": "Advanced",
+    "help": "Help"
   },
   "launcherLogin": {
     "title": "Sign in",
@@ -115,6 +117,13 @@
     "errorNetwork": "Network error. Please try again."
   },
   "launcherSetup": {
+    "linkNeeded": {
+      "title": "Open Compa's setup link",
+      "description": "Compa opens this page with a one-time link when it starts. This address was opened without that link, so a password can't be set here.",
+      "tray": "On a desktop, click Compa's icon in the system tray or menu bar and choose Open Console.",
+      "terminal": "In a terminal or on a server, use the setup link Compa printed when it started.",
+      "signIn": "Already have a password? Sign in"
+    },
     "title": "Set a password for Compa",
     "description": "Choose a password to protect access to Compa. You'll enter it when you sign in.",
     "passwordLabel": "Password",
@@ -267,6 +276,7 @@
     "deleteSessionFailed": "Failed to delete this chat history",
     "messagesCount": "{{count}} messages",
     "sendMessage": "Send message",
+    "stopTask": "Stop task",
     "composeHint": "Press Enter to send, Shift + Enter for a new line",
     "contextTitle": "Context",
     "contextDetail": "View Details",
@@ -292,7 +302,11 @@
       "notRunningDescription": "Compa starts the gateway for you. If it was stopped, start it again from the status menu in the top bar.",
       "noModelTitle": "No models yet",
       "noModelDescription": "Set up a model on the Models page to start chatting: connect a provider with an API key, try the free providers, or add providers through the extension.",
-      "setUpModels": "Set up models"
+      "setUpModels": "Set up models",
+      "tryFree": "Try free models",
+      "tryingFree": "Trying free models…",
+      "freeNote": "Free models are run by other companies. What you send goes to them.",
+      "freeNone": "None of the free models answered. Open Models to see why, or connect a provider there."
     },
     "module": {
       "label": "Module",
@@ -342,6 +356,7 @@
         "restart": "Restart gateway"
       },
       "restartRequired": "Configuration changes require a gateway restart to take effect.",
+      "restartFailed": "The gateway did not restart. Try again from the status menu at the top.",
       "state": {
         "running": "Running",
         "stopped": "Stopped",
@@ -1436,6 +1451,9 @@
     "backToChat": "Back to Chat"
   },
   "compitas": {
+    "removeConfirmTitle": "Remove {{name}}?",
+    "removeCompitaBody": "Its chat and files stay on disk in its folder. If it is working on an objective, stop the objective first: removing it here does not stop that work.",
+    "removeComputeBody": "Compa stops using this computer. Nothing on it is deleted. A computer that still has Compitas can't be removed.",
     "title": "Compitas",
     "intro": "Compitas are always-on peer agents. Each one runs on a compute you choose, with its own workspace and chat. This is opt-in and off by default.",
     "enable": "Enable Compitas support",

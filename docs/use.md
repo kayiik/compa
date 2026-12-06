@@ -1,9 +1,9 @@
 # Use Compa
 
 Compa's web UI is at http://localhost:18800. The sidebar has **Chat**,
-**Models** and **Channels**; under **Agent**, **Skill hub**, **Skills**,
-**Modules**, **Compitas** and **Tools**; under **Services**, **Settings**,
-**Voice** and **Logs**.
+**Models**, **Channels**, **Voice** and **Settings**. **Advanced**, below
+them, opens **Compitas**, **Skill hub**, **Skills**, **Modules**, **Tools**
+and **Logs**.
 
 Settings written like `tools.approval` are keys in `~/.compa/config.json`,
 which **Settings** → **Raw Config** edits.
@@ -427,7 +427,7 @@ For Teams, use `teams_webhook` and a Teams workflow webhook URL.
 Compitas are agents that keep running beside Compa, each with its own workspace
 and chat, on this computer or on other machines you add. Give one a goal and it
 works on it until it is done. They are off until you turn them on under
-**Agent** → **Compitas**. See [Compitas](compitas.md).
+**Advanced** → **Compitas**. See [Compitas](compitas.md).
 
 ## Skills and modules
 

@@ -102,7 +102,9 @@
     "voice": "语音",
     "logs": "日志",
     "label": "主导航",
-    "compitas": "Compitas"
+    "compitas": "Compitas",
+    "advanced": "高级",
+    "help": "帮助"
   },
   "launcherLogin": {
     "title": "登录",
@@ -115,6 +117,13 @@
     "errorNetwork": "网络错误，请重试。"
   },
   "launcherSetup": {
+    "linkNeeded": {
+      "title": "请打开 Compa 的设置链接",
+      "description": "Compa 启动时会用一次性链接打开此页面。当前地址没有带该链接，因此无法在这里设置密码。",
+      "tray": "在桌面上，点击系统托盘或菜单栏中的 Compa 图标，然后选择“打开控制台”（Open Console）。",
+      "terminal": "在终端或服务器上，请使用 Compa 启动时打印的设置链接。",
+      "signIn": "已有密码？登录"
+    },
     "title": "为 Compa 设置密码",
     "description": "设置一个密码来保护对 Compa 的访问，登录时需要输入此密码。",
     "passwordLabel": "密码",
@@ -267,6 +276,7 @@
     "deleteSessionFailed": "删除聊天记录失败",
     "messagesCount": "{{count}} 条消息",
     "sendMessage": "发送消息",
+    "stopTask": "停止任务",
     "composeHint": "按 Enter 发送，Shift + Enter 换行",
     "contextTitle": "上下文",
     "contextDetail": "查看详情",
@@ -292,7 +302,11 @@
       "notRunningDescription": "Compa 会自动启动网关。如果它被停止了，请在顶部栏的状态菜单中重新启动。",
       "noModelTitle": "暂无模型",
       "noModelDescription": "请在“模型”页面设置模型以开始对话：使用 API 密钥连接服务商、试用免费服务商，或通过扩展添加服务商。",
-      "setUpModels": "设置模型"
+      "setUpModels": "设置模型",
+      "tryFree": "试用免费模型",
+      "tryingFree": "正在试用免费模型…",
+      "freeNote": "免费模型由其他公司运营。您发送的内容会传给它们。",
+      "freeNone": "没有免费模型作出响应。请打开“模型”查看原因，或在那里连接服务商。"
     },
     "module": {
       "label": "模块",
@@ -342,6 +356,7 @@
         "restart": "重启服务"
       },
       "restartRequired": "配置变更后需要重启服务才能生效。",
+      "restartFailed": "服务未能重启。请在顶部的状态菜单中重试。",
       "state": {
         "running": "运行中",
         "stopped": "已停止",
@@ -1436,6 +1451,9 @@
     "backToChat": "返回对话"
   },
   "compitas": {
+    "removeConfirmTitle": "要移除 {{name}} 吗？",
+    "removeCompitaBody": "它的对话和文件仍保留在磁盘上它自己的文件夹中。如果它正在执行某个目标，请先停止该目标：在这里移除并不会停止这项工作。",
+    "removeComputeBody": "Compa 将不再使用这个计算节点。其中的内容不会被删除。仍有 Compitas 的计算节点无法移除。",
     "title": "Compitas",
     "intro": "Compitas 是始终在线的对等智能体。每个 Compita 运行在您选择的计算节点上，拥有自己的工作区和对话。此功能为可选项，默认关闭。",
     "enable": "启用 Compitas 支持",

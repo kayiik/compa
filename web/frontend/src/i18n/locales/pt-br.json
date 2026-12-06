@@ -102,7 +102,9 @@
     "voice": "Voz",
     "logs": "Logs",
     "label": "Navegação principal",
-    "compitas": "Compitas"
+    "compitas": "Compitas",
+    "advanced": "Avançado",
+    "help": "Ajuda"
   },
   "launcherLogin": {
     "title": "Entrar",
@@ -115,6 +117,13 @@
     "errorNetwork": "Erro de rede. Tente novamente."
   },
   "launcherSetup": {
+    "linkNeeded": {
+      "title": "Abra o link de configuração do Compa",
+      "description": "O Compa abre esta página com um link de uso único quando inicia. Este endereço foi aberto sem esse link, por isso não é possível definir uma senha aqui.",
+      "tray": "No computador, clique no ícone do Compa na bandeja do sistema ou na barra de menus e escolha Open Console.",
+      "terminal": "Em um terminal ou servidor, use o link de configuração que o Compa exibiu ao iniciar.",
+      "signIn": "Já tem uma senha? Entrar"
+    },
     "title": "Defina uma senha para o Compa",
     "description": "Escolha uma senha para proteger o acesso ao Compa. Você a digitará ao entrar.",
     "passwordLabel": "Senha",
@@ -267,6 +276,7 @@
     "deleteSessionFailed": "Falha ao excluir este histórico de conversa",
     "messagesCount": "{{count}} mensagens",
     "sendMessage": "Enviar mensagem",
+    "stopTask": "Parar tarefa",
     "composeHint": "Pressione Enter para enviar, Shift + Enter para nova linha",
     "contextTitle": "Contexto",
     "contextDetail": "Ver Detalhes",
@@ -292,7 +302,11 @@
       "notRunningDescription": "O Compa inicia o gateway para você. Se ele foi parado, inicie-o de novo pelo menu de status na barra superior.",
       "noModelTitle": "Nenhum modelo ainda",
       "noModelDescription": "Configure um modelo na página Modelos para começar a conversar: conecte um provedor com uma chave de API, teste os provedores gratuitos ou adicione provedores pela extensão.",
-      "setUpModels": "Configurar modelos"
+      "setUpModels": "Configurar modelos",
+      "tryFree": "Testar modelos gratuitos",
+      "tryingFree": "Testando modelos gratuitos…",
+      "freeNote": "Os modelos gratuitos são operados por outras empresas. O que você envia vai para elas.",
+      "freeNone": "Nenhum dos modelos gratuitos respondeu. Abra Modelos para ver o motivo ou conecte um provedor por lá."
     },
     "module": {
       "label": "Módulo",
@@ -342,6 +356,7 @@
         "restart": "Reiniciar Gateway"
       },
       "restartRequired": "Alterações de configuração requerem reiniciar o gateway para ter efeito.",
+      "restartFailed": "O gateway não reiniciou. Tente de novo pelo menu de status no topo.",
       "state": {
         "running": "Em execução",
         "stopped": "Parado",
@@ -1436,6 +1451,9 @@
     "backToChat": "Voltar ao chat"
   },
   "compitas": {
+    "removeConfirmTitle": "Remover {{name}}?",
+    "removeCompitaBody": "O chat e os arquivos continuam no disco, na pasta do Compita. Se houver um objetivo em andamento, pare o objetivo antes: remover aqui não interrompe esse trabalho.",
+    "removeComputeBody": "O Compa deixa de usar esta máquina. Nada nela é apagado. Uma máquina que ainda tem Compitas não pode ser removida.",
     "title": "Compitas",
     "intro": "Compitas são agentes colegas que ficam sempre ativos. Cada um roda em uma máquina que você escolhe, com seu próprio workspace e chat. É opcional e vem desativado por padrão.",
     "enable": "Ativar suporte a Compitas",

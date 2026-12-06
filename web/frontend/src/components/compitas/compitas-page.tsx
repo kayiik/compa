@@ -18,6 +18,16 @@ import {
 } from "@/api/compute"
 import { CompitaChat } from "@/components/compitas/compita-chat"
 import { PageHeader } from "@/components/page-header"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
@@ -35,6 +45,11 @@ export function CompitasPage() {
   const [state, setState] = React.useState<ComputeState | null>(null)
   const [error, setError] = React.useState("")
   const [chatWith, setChatWith] = React.useState("")
+  const [pendingRemoval, setPendingRemoval] = React.useState<{
+    kind: "compute" | "compita"
+    id: string
+    name: string
+  } | null>(null)
   const [issued, setIssued] = React.useState<Pick<
     ComputeAdded,
     "token" | "enroll_command" | "manual_command" | "expires_in_minutes"
@@ -81,6 +96,18 @@ export function CompitasPage() {
   const canBrowse =
     compita.isolation === "container" ||
     (!!compita.isolation && !!chosen?.capabilities.browser)
+  const confirmRemoval = () => {
+    const target = pendingRemoval
+    if (!target) return
+    setPendingRemoval(null)
+    if (target.kind === "compute") {
+      void run(() => removeCompute(target.id))
+      return
+    }
+    if (chatWith === target.id) setChatWith("")
+    void run(() => removeCompita(target.id))
+  }
+
   const nameOf = (id: string) =>
     state.computes.find((c) => c.id === id)?.name ?? id
 
@@ -89,6 +116,36 @@ export function CompitasPage() {
       <PageHeader title={t("compitas.title")} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-6 p-6">
+          <AlertDialog
+            open={pendingRemoval !== null}
+            onOpenChange={(open) => {
+              if (!open) setPendingRemoval(null)
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {t("compitas.removeConfirmTitle", {
+                    name: pendingRemoval?.name ?? "",
+                  })}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {pendingRemoval?.kind === "compute"
+                    ? t("compitas.removeComputeBody")
+                    : t("compitas.removeCompitaBody")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={confirmRemoval}
+                >
+                  {t("compitas.remove")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           <p className="text-muted-foreground max-w-2xl text-sm">
             {t("compitas.intro")}
           </p>
@@ -173,7 +230,13 @@ export function CompitasPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => void run(() => removeCompute(c.id))}
+                            onClick={() =>
+                              setPendingRemoval({
+                                kind: "compute",
+                                id: c.id,
+                                name: c.name,
+                              })
+                            }
                           >
                             {t("compitas.remove")}
                           </Button>
@@ -289,10 +352,13 @@ export function CompitasPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => {
-                          if (chatWith === p.id) setChatWith("")
-                          void run(() => removeCompita(p.id))
-                        }}
+                        onClick={() =>
+                          setPendingRemoval({
+                            kind: "compita",
+                            id: p.id,
+                            name: p.name,
+                          })
+                        }
                       >
                         {t("compitas.remove")}
                       </Button>

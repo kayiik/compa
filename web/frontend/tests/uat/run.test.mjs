@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+
 import test from "node:test"
 
 import { runUATProjects } from "./run.mjs"

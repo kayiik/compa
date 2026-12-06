@@ -32,6 +32,7 @@ import { ModelSelector } from "@/components/chat/model-selector"
 import { ModuleSelector, NO_MODULE } from "@/components/chat/module-selector"
 import { QuestionCard } from "@/components/chat/question-card"
 import { SessionHistoryMenu } from "@/components/chat/session-history-menu"
+import { tryFreeModels } from "@/components/chat/try-free-models"
 import { TypingIndicator } from "@/components/chat/typing-indicator"
 import { UserMessage } from "@/components/chat/user-message"
 import { VoiceMessageRecorder } from "@/components/chat/voice-message-recorder"
@@ -309,6 +310,15 @@ export function ChatPage() {
     .join("; ")
   const retryModelLoad = () =>
     void Promise.all([refreshSelections(), defaultModel.refresh()])
+  const [tryingFree, setTryingFree] = useState(false)
+  const handleTryFree = async () => {
+    setTryingFree(true)
+    try {
+      if (await tryFreeModels(t)) retryModelLoad()
+    } finally {
+      setTryingFree(false)
+    }
+  }
   const inputDisabledReason = resolveChatInputDisabledReason({
     modelAvailability,
     connectionState,
@@ -841,6 +851,8 @@ export function ChatPage() {
               modelAvailability={modelAvailability}
               gatewayState={gwState}
               hasModules={moduleCount > 0}
+              onTryFree={() => void handleTryFree()}
+              tryingFree={tryingFree}
             />
           )}
 
@@ -987,6 +999,8 @@ export function ChatPage() {
           (activeVoiceMode === "push_to_talk" &&
             (!canInput || isVoiceMessageRecording))
         }
+        isTurnActive={isTurnActive}
+        onStopTurn={() => void stopChatSession(activeSessionId)}
         isSpeaking={isPlaying}
         onStopSpeaking={() => {
           handsFree.stopSpeaking()

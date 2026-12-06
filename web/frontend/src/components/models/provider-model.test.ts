@@ -9,6 +9,8 @@ import i18n from "@/i18n"
 
 import {
   FREE_TEST_STORAGE_KEY,
+  POPULAR_PROVIDER_IDS,
+  type ProviderCard,
   buildProviderCards,
   cardShelf,
   cardStatus,
@@ -18,6 +20,7 @@ import {
   instanceSurfaces,
   isCardConnected,
   loadFreeTest,
+  orderShelfCards,
   saveFreeTest,
   speaksOnly,
   surfacesText,
@@ -40,6 +43,56 @@ const entry = (extra: Partial<ProviderRosterEntry>): ProviderRosterEntry => ({
   display_name: "Entry",
   compatibility: "compatible",
   ...extra,
+})
+
+describe("shelf order", () => {
+  const card = (id: string): ProviderCard => ({ id, name: id, instances: [] })
+  const ids = (cards: readonly ProviderCard[]) => cards.map((c) => c.id)
+
+  it("lists the well-known providers first on the API-key shelf", () => {
+    const cards = [
+      "alibaba_coding_plan",
+      "deepseek",
+      "zai",
+      "openai",
+      "anthropic",
+    ].map(card)
+    expect(ids(orderShelfCards("apikey", cards))).toEqual([
+      "openai",
+      "anthropic",
+      "deepseek",
+      "alibaba_coding_plan",
+      "zai",
+    ])
+    expect(ids(cards)).toEqual([
+      "alibaba_coding_plan",
+      "deepseek",
+      "zai",
+      "openai",
+      "anthropic",
+    ])
+  })
+
+  it("leaves the other shelves in the order the server sent", () => {
+    const cards = ["ollama", "openai", "lmstudio"].map(card)
+    expect(ids(orderShelfCards("local", cards))).toEqual([
+      "ollama",
+      "openai",
+      "lmstudio",
+    ])
+  })
+
+  it("names the well-known providers", () => {
+    expect(POPULAR_PROVIDER_IDS).toEqual([
+      "openai",
+      "anthropic",
+      "gemini",
+      "openrouter",
+      "groq",
+      "mistral",
+      "deepseek",
+    ])
+  })
 })
 
 describe("instanceStatus", () => {
