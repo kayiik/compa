@@ -309,13 +309,17 @@ function renderListBlock(lines, index, currentSlug, slugs) {
     const itemParts = [marker.text];
     while (i < lines.length) {
       if (!lines[i].trim()) {
-        i++;
+        let blankCount = 0;
+        while (i < lines.length && !lines[i].trim()) {
+          blankCount++;
+          i++;
+        }
         if (i >= lines.length) break;
         const followingMarker = listMarker(lines[i]);
         const followingIndent = lines[i].match(/^(\s*)/)?.[1].length || 0;
         if (followingMarker && followingMarker.indent <= baseIndent) break;
         if (followingIndent <= baseIndent) break;
-        itemParts.push("");
+        itemParts.push(...Array(blankCount).fill(""));
         continue;
       }
       const nextMarker = listMarker(lines[i]);

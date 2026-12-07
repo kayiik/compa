@@ -203,3 +203,15 @@ test("renderMarkdown preserves deep nested lists and list-item blank lines", () 
   );
   assert.match(codeBlock, /<pre><code class="language-sh">echo hi\n\necho bye<\/code><\/pre>/);
 });
+
+test("renderMarkdown preserves consecutive blanks inside list-item fences", () => {
+  const slugs = new Set(["use"]);
+  const rendered = renderMarkdown(
+    "- item\n\n  ```sh\n  a\n\n\n  b\n  ```\n- next\n",
+    "use",
+    slugs,
+  );
+  assert.match(rendered, /<pre><code class="language-sh">a\n\n\nb<\/code><\/pre>/);
+  assert.match(rendered, /<li>next<\/li>/);
+  assert.doesNotMatch(rendered, /<p>b <\/p>|b ```/);
+});
