@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Embed the Go runtime - Compa documentation</title>
+  <meta name="description" content="github.com/kayiik/compa/pkg/agent is the agent runtime Compa runs: the agent loop with its tools, skills, sessions and model resolution. You can run it inside your own Go program, ">
+  <meta name="theme-color" content="#F7F5EF">
+  <link rel="icon" type="image/svg+xml" href="./compa-mark.svg">
+  <link rel="stylesheet" href="../../landing.css">
+  <link rel="stylesheet" href="../../docs.css">
+</head>
+<body class="doc-page">
+  <a class="skip" href="#doc-main">Skip to content</a>
+  <header class="doc-header">
+    <div class="wrap doc-nav-shell">
+      <a class="brand" href="../../" aria-label="Compa home"><img src="./compa-logo.svg" alt="Compa" width="340" height="100"></a>
+      <nav class="doc-nav" aria-label="Primary">
+        <a href="../../#how">How it works</a>
+        <a href="../../#compitas">Compitas</a>
+        <a class="active" href="../">Documentation</a>
+        <a class="github" href="https://github.com/kayiik/compa">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap doc-layout" id="doc-main">
+    <aside class="doc-sidebar">
+      <p class="doc-sidebar-title">Documentation</p>
+      <a href="../install/">Install</a><a href="../use/">Use Compa</a><a href="../compitas/">Compitas</a><a href="../troubleshooting/">Troubleshooting</a><a href="../cli/">Command line</a><a href="../gateway/">Gateway interface</a><a class="active" href="../embedding/">Embed the runtime</a>
+    </aside>
+    <article class="doc-content">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../../">Compa</a><span>/</span><a href="../">Documentation</a><span>/</span><span>Embed the Go runtime</span>
+      </nav>
+      <nav class="doc-toc" aria-label="On this page"><a href="#a-minimal-program">A minimal program</a><a href="#how-the-model-is-chosen">How the model is chosen</a><a href="#where-the-config-comes-from">Where the config comes from</a><a href="#your-own-tools">Your own tools</a><a href="#agent-definition-keys-for-embedders">Agent definition keys for embedders</a><a href="#more">More</a></nav>
+      <h1 id="embed-the-go-runtime">Embed the Go runtime</h1>
+<p><code>github.com/kayiik/compa/pkg/agent</code> is the agent runtime Compa runs: the agent loop with its tools, skills, sessions and model resolution. You can run it inside your own Go program, with no web UI and no second process. It needs Go 1.26.9 or later.</p>
+<pre><code class="language-sh">go get github.com/kayiik/compa</code></pre>
+<h2 id="a-minimal-program">A minimal program</h2>
+<p>This runs one turn on the models connected in Compa. It is the body of <code>ExampleNewAgentLoop</code> in <a href="../pkg/agent/example<em>embed</em>test.go"><code>pkg/agent/example_embed_test.go</code></a>, which <code>go vet</code> and <code>go test</code> compile.</p>
+<pre><code class="language-go">package main
+
+import (
+	&quot;context&quot;
+	&quot;fmt&quot;
+	&quot;path/filepath&quot;
+	&quot;time&quot;
+
+	&quot;github.com/kayiik/compa/pkg/agent&quot;
+	&quot;github.com/kayiik/compa/pkg/bus&quot;
+	&quot;github.com/kayiik/compa/pkg/config&quot;
+	&quot;github.com/kayiik/compa/pkg/session&quot;
+)
+
+func main() {
+	// The config the Compa web UI saves: $COMPA_HOME/config.json, by default
+	// ~/.compa/config.json. A missing file loads the defaults, which connect
+	// no provider.
+	cfg, err := config.LoadConfig(filepath.Join(config.GetHome(), &quot;config.json&quot;))
+	if err != nil {
+		fmt.Println(&quot;load config:&quot;, err)
+		return
+	}
+
+	// Optional: run on another model than the default model.
+	// cfg.Agents.Defaults.ModelName = &quot;openai/gpt-5.4&quot; // exact target: instance-id/model-id
+	// cfg.Agents.Defaults.ModelName = &quot;everyday&quot;       // or the name of a model route
+
+	msgBus := bus.NewMessageBus()
+	defer msgBus.Close()
+
+	// A nil provider resolves the model selection against the providers
+	// connected in Compa.
+	loop := agent.NewAgentLoop(cfg, msgBus, nil)
+	defer loop.Close()
+
+	if _, err := loop.DefaultModelStatus(); err != nil {
+		fmt.Println(err) // for example: no default model is selected
+		return
+	}
+
+	// Turns with the same key share one conversation. The loop keeps a key
+	// the caller supplies only when it is opaque, so build it with
+	// session.BuildOpaqueSessionKey.
+	sessionKey := session.BuildOpaqueSessionKey(&quot;my-app:demo&quot;)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	reply, err := loop.ProcessDirect(ctx, &quot;Say hello in five words.&quot;, sessionKey)
+	if err != nil {
+		fmt.Println(&quot;turn failed:&quot;, err)
+		return
+	}
+	fmt.Println(reply)
+}</code></pre>
+<p><code>NewAgentLoop(cfg, msgBus, provider, opts...)</code> builds the loop; <code>ProcessDirect(ctx, content, sessionKey)</code> runs one turn, tools included, and returns the reply text. Call <code>Close</code> when you're done.</p>
+<h2 id="how-the-model-is-chosen">How the model is chosen</h2>
+<p>A turn runs on a model selection, which is either:</p>
+<ul>
+<li>an exact target, <code>instance-id/model-id</code>: one model of one provider</li>
+</ul>
+<p>connection. The instance ID is the connection's name, such as <code>openai</code>; or</p>
+<ul>
+<li>the name of a model route, which tries its models in order.</li>
+</ul>
+<p>The loop uses <code>cfg.Agents.Defaults.ModelName</code>, the default model set on Compa's Models page or with <code>compa-kernel model</code>. Set that field before <code>NewAgentLoop</code> to use another selection.</p>
+<p>With a nil provider, selections resolve against the config's provider connections and routes (<code>provider_instances</code>, <code>model_routes</code>), the model lists Compa saved in <code>model_catalogs.json</code>, and the keys in <code>auth.json</code>, all in the same Compa home; an exact target's model must be in its connection's saved list. Connecting providers in the web UI, or with <code>compa-kernel auth login</code> or <code>compa-kernel model auto-free</code>, fills these in. <code>DefaultModelStatus</code> reports early when the selection doesn't resolve; otherwise the turn fails with the same error.</p>
+<p>To bring your own model instead, pass a <code>providers.LLMProvider</code> (the <code>Chat</code> and <code>GetDefaultModel</code> methods from <code>pkg/providers</code>) as the third argument. It then answers the default selection directly, without resolution.</p>
+<h2 id="where-the-config-comes-from">Where the config comes from</h2>
+<p><code>config.LoadConfig(path)</code> reads <code>config.json</code>, the secrets in <code>.security.yml</code> beside it, and <code>COMPA_*</code> environment overrides; when the file doesn't exist, it starts from <code>config.DefaultConfig()</code> and adds the other two. <code>config.GetHome()</code> is <code>$COMPA_HOME</code>, or <code>~/.compa</code>. You can also build the config in code: start from <code>config.DefaultConfig()</code> and change its fields.</p>
+<p>The loop creates the workspace folder, <code>cfg.Agents.Defaults.Workspace</code> (<code>~/.compa/workspace</code> by default), if it's missing, keeps sessions and memory there, and runs file tools in it. The built-in tools follow <code>cfg.Tools</code> and <code>cfg.Agents.Defaults.RestrictToWorkspace</code>, the same settings Compa uses. Messages the agent sends on its own, with the <code>message</code> tool, go to the bus; read <code>msgBus.OutboundChan()</code> if your program should show them.</p>
+<p>Tool calls follow the approval policy, <code>cfg.Tools.Approval</code>, with the origin <code>cli</code>. A call the policy asks about, by default installing a skill or a module capability with an unknown cost, network access or external writes, goes to the <code>agent.ToolApprover</code> hooks you mount with <code>loop.MountHook(agent.NamedHook(name, hook))</code>; with none, it is refused.</p>
+<p>The agent can also ask questions with choices, with the <code>ask_user</code> tool (see <a href="../use/#questions">Questions</a>). Your program answers them with an <code>agent.QuestionAnswerer</code> hook:</p>
+<pre><code class="language-go">type QuestionAnswerer interface {
+	AnswerQuestion(ctx context.Context, req *agent.QuestionRequest) (agent.QuestionDecision, error)
+}</code></pre>
+<p><code>req.Questions</code> holds the <code>bus.Question</code>s (<code>Header</code>, <code>Question</code>, <code>Options</code> with <code>Label</code>, <code>Description</code> and <code>Recommended</code>, and <code>Multiple</code>). Return <code>agent.QuestionDecision{Action: agent.QuestionActionAnswer, Answers: ...}</code> with one <code>bus.QuestionAnswer{Selected: labels, Text: words}</code> per question; <code>agent.QuestionActionCancel</code>, with a <code>Reason</code>, to cancel; or <code>agent.QuestionActionPass</code> to leave them to the next answerer and at last to the owner in chat. Answerers are asked in hook order; the first that answers or cancels decides. One that fails, times out (<code>hooks.defaults.approval_timeout_ms</code>, 60 seconds by default) or answers what doesn't fit the questions (an own-words <code>Text</code> is at most 2000 characters) is passed over. With nobody to ask, the model is told so. A process hook answers with <code>intercept: [&quot;answer_question&quot;]</code>: it gets <code>hook.answer_question</code> with the request as JSON and returns <code>{&quot;action&quot;: &quot;answer&quot;, &quot;answers&quot;: [{&quot;selected&quot;: [&quot;Blue&quot;]}]}</code>, <code>{&quot;action&quot;: &quot;cancel&quot;, &quot;reason&quot;: &quot;...&quot;}</code> or <code>{&quot;action&quot;: &quot;pass&quot;}</code>. The events <code>question.requested</code> and <code>question.resolved</code> report each ask.</p>
+<h2 id="your-own-tools">Your own tools</h2>
+<p>A tool is four methods: <code>Name</code>, <code>Description</code>, <code>Parameters</code> (a JSON Schema) and <code>Execute</code>. Hand tools to the loop with <code>agent.WithToolProviders</code>. This is <code>ExampleWithToolProviders</code> from the same file:</p>
+<pre><code class="language-go">// hostClock is a tool the host program provides. The agent calls it like a
+// built-in tool.
+type hostClock struct{}
+
+func (hostClock) Name() string        { return &quot;host_time&quot; }
+func (hostClock) Description() string { return &quot;Returns the current date and time on this computer.&quot; }
+func (hostClock) Parameters() map[string]any {
+	return map[string]any{&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: map[string]any{}}
+}
+
+func (hostClock) Execute(context.Context, map[string]any) *tools.ToolResult {
+	return tools.NewToolResult(time.Now().Format(time.RFC1123))
+}
+
+// hostTools gives every agent of the loop the host's tools.
+type hostTools struct{}
+
+func (hostTools) RegisterTools(
+	workspace string,
+	register func(agent.Tool),
+) ([]string, func(string) (string, string, []string)) {
+	register(hostClock{})
+	return nil, nil // no module summaries and no knowledge loader
+}</code></pre>
+<pre><code class="language-go">loop := agent.NewAgentLoop(cfg, msgBus, nil, agent.WithToolProviders(hostTools{}))</code></pre>
+<p><code>tools</code> is <code>github.com/kayiik/compa/pkg/tools</code>.</p>
+<h2 id="agent-definition-keys-for-embedders">Agent definition keys for embedders</h2>
+<p>The agent reads <code>AGENT.md</code> in its workspace: YAML frontmatter, then the prompt body. These frontmatter keys let a host program replace Compa's own identity and kernel instructions. Without them, nothing changes.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Key</th>
+<th>Type, default</th>
+<th>Effect</th>
+</tr></thead><tbody>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>The identity at the top of the system prompt becomes <code># &lt;name&gt; (powered by Compa &lt;version&gt;)</code> and <code>You are &lt;name&gt;, &lt;description&gt;. Compa is the agent runtime that powers you.</code> It mentions spoken replies only when voice is enabled with a text-to-speech target. Without <code>name</code>, or with <code>name: compa</code>, the agent keeps Compa's own identity.</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>string</td>
+<td>Completes the identity sentence.</td>
+</tr>
+<tr>
+<td><code>memory</code></td>
+<td>bool, <code>true</code></td>
+<td><code>false</code> leaves out the memory rule, the memory and daily-notes paths, and the memory context.</td>
+</tr>
+<tr>
+<td><code>privateWorkspace</code></td>
+<td>bool, <code>false</code></td>
+<td><code>true</code> leaves out the <code>## Workspace</code> section with the workspace paths. Describe your own tool workspace with a prompt contributor (<code>ContextBuilder.RegisterPromptContributor</code>).</td>
+</tr>
+<tr>
+<td><code>requireTools</code></td>
+<td>bool, <code>false</code></td>
+<td><code>true</code>: when the model rejects tool calls, the turn fails with <code>agent.ErrToolsRequired</code> instead of retrying without tools. On a model route, a target that rejects tools passes the turn to the next target, with the same tools; the turn fails only when no target accepts them.</td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-yaml">---
+name: Ledger
+description: a bookkeeping assistant for small shops
+memory: false
+privateWorkspace: true
+requireTools: true
+---
+Instructions for the agent.</code></pre>
+<p>Check for <code>agent.ErrToolsRequired</code> with <code>errors.Is</code> on the error <code>ProcessDirect</code> returns. The system prompt is cached and rebuilt when <code>AGENT.md</code> changes; <code>requireTools</code>, like <code>tools</code> and <code>model</code>, is read when the loop creates the agent.</p>
+<h2 id="more">More</h2>
+<ul>
+<li><a href="../pkg/agent/example<em>embed</em>test.go"><code>pkg/agent/example_embed_test.go</code></a>: the</li>
+</ul>
+<p>examples above.</p>
+<ul>
+<li><a href="../pkg/agent/external<em>consumer</em>test.go"><code>pkg/agent/external_consumer_test.go</code></a>:</li>
+</ul>
+<p>the tool interfaces used from outside the package.</p>
+<ul>
+<li><a href="../pkg/agent/artifact<em>event</em>test.go"><code>pkg/agent/artifact_event_test.go</code></a>: a</li>
+</ul>
+<p>loop with an injected provider and a runtime event bus (<code>agent.WithRuntimeEvents</code>).</p>
+<ul>
+<li><a href="../pkg/agent/kernel<em>boundary</em>test.go"><code>pkg/agent/kernel_boundary_test.go</code></a>:</li>
+</ul>
+<p>checks that <code>pkg/agent</code> imports nothing from <code>internal/</code>, <code>web/</code> or <code>cmd/</code>, so other modules can import it.</p>
+<ul>
+<li><a href="../cmd/compa-kernel/internal/agent/helpers.go"><code>cmd/compa-kernel/internal/agent/helpers.go</code></a>:</li>
+</ul>
+<p>how <code>compa-kernel agent</code> wires the same pieces.</p>
+    </article>
+  </main>
+  <footer class="doc-footer">
+    <div class="wrap doc-footer-row">
+      <img src="./compa-mark.svg" alt="" width="100" height="100">
+      <p>Compa documentation · <a href="https://github.com/kayiik/compa">Source</a></p>
+    </div>
+  </footer>
+</body>
+</html>

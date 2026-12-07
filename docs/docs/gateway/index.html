@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gateway interface - Compa documentation</title>
+  <meta name="description" content="compa-kernel gateway runs the agent and its chat channels. Programs that run it, such as Compa's own launcher, talk to it over HTTP and a WebSocket. This page describes that interf">
+  <meta name="theme-color" content="#F7F5EF">
+  <link rel="icon" type="image/svg+xml" href="./compa-mark.svg">
+  <link rel="stylesheet" href="../../landing.css">
+  <link rel="stylesheet" href="../../docs.css">
+</head>
+<body class="doc-page">
+  <a class="skip" href="#doc-main">Skip to content</a>
+  <header class="doc-header">
+    <div class="wrap doc-nav-shell">
+      <a class="brand" href="../../" aria-label="Compa home"><img src="./compa-logo.svg" alt="Compa" width="340" height="100"></a>
+      <nav class="doc-nav" aria-label="Primary">
+        <a href="../../#how">How it works</a>
+        <a href="../../#compitas">Compitas</a>
+        <a class="active" href="../">Documentation</a>
+        <a class="github" href="https://github.com/kayiik/compa">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap doc-layout" id="doc-main">
+    <aside class="doc-sidebar">
+      <p class="doc-sidebar-title">Documentation</p>
+      <a href="../install/">Install</a><a href="../use/">Use Compa</a><a href="../compitas/">Compitas</a><a href="../troubleshooting/">Troubleshooting</a><a href="../cli/">Command line</a><a class="active" href="../gateway/">Gateway interface</a><a href="../embedding/">Embed the runtime</a>
+    </aside>
+    <article class="doc-content">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../../">Compa</a><span>/</span><a href="../">Documentation</a><span>/</span><span>Gateway interface</span>
+      </nav>
+      <nav class="doc-toc" aria-label="On this page"><a href="#find-the-gateway">Find the gateway</a><a href="#versions">Versions</a><a href="#health-and-control">Health and control</a><a href="#automation-bridge">Automation bridge</a><a href="#web-chat">Web chat</a></nav>
+      <h1 id="gateway-interface">Gateway interface</h1>
+<p><code>compa-kernel gateway</code> runs the agent and its chat channels. Programs that run it, such as Compa's own launcher, talk to it over HTTP and a WebSocket. This page describes that interface. Compa serves one person, and so does this interface: every route that does something takes a token only that person's programs have.</p>
+<h2 id="find-the-gateway">Find the gateway</h2>
+<p>The gateway writes <code>.compa.pid</code> in Compa's folder (<code>~/.compa</code>, or <code>COMPA_HOME</code>) when it starts, and removes it when it stops. Only your account can read it. It's JSON:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Field</th>
+<th>What it holds</th>
+</tr></thead><tbody>
+<tr>
+<td><code>pid</code></td>
+<td>The gateway's process ID.</td>
+</tr>
+<tr>
+<td><code>token</code></td>
+<td>The control token for <code>/reload</code> and <code>/shutdown</code>, new at each start.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>Compa's version.</td>
+</tr>
+<tr>
+<td><code>protocol</code></td>
+<td>The version of this interface.</td>
+</tr>
+<tr>
+<td><code>host</code>, <code>port</code></td>
+<td>Where to connect: <code>http://&lt;host&gt;:&lt;port&gt;</code>.</td>
+</tr>
+</tbody></table></div>
+<p>A gateway that crashed leaves the file behind, so check that <code>/health</code> answers with the same <code>pid</code>. The address is <code>localhost:18790</code> unless <code>gateway.host</code> and <code>gateway.port</code> in <code>config.json</code>, or <code>COMPA_GATEWAY_HOST</code> and <code>COMPA_GATEWAY_PORT</code>, say otherwise; see <a href="../install/#ports">Ports</a>.</p>
+<p>For an isolated run, <code>gateway.port: 0</code> lets the OS choose a port and keeps it bound. Read the actual port from <code>.compa.pid</code>; the saved config stays at 0, and the next start can choose a different port. The launcher also accepts <code>-port 0</code> and prints its bound dashboard address. This avoids reserving and releasing a port before either program starts.</p>
+<h2 id="versions">Versions</h2>
+<p><code>protocol</code> goes up only when a change can break a program written against this page: a route, frame or field removed, or its meaning changed. A new route, frame, field or error code leaves it as it is, so ignore what you don't know. The <a href="https://github.com/kayiik/compa/blob/main/CHANGELOG.md" rel="noopener">CHANGELOG</a> notes each change to this interface. What this page doesn't describe can change without notice: other routes, the logs, and the other files in Compa's folder.</p>
+<p>This page describes protocol 1.</p>
+<h2 id="health-and-control">Health and control</h2>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Route</th>
+<th>Token</th>
+<th>Answer</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET /health</code></td>
+<td>none</td>
+<td><code>200</code> with <code>status</code> <code>ok</code>, <code>uptime</code>, <code>pid</code> and <code>protocol</code>.</td>
+</tr>
+<tr>
+<td><code>GET /ready</code></td>
+<td>none</td>
+<td><code>200</code> with <code>status</code> <code>ready</code> once the gateway runs; <code>503</code> with <code>not ready</code> before that, or when one of <code>checks</code> fails. <code>config_digest</code> identifies the config the gateway applied last.</td>
+</tr>
+<tr>
+<td><code>POST /reload</code></td>
+<td>control</td>
+<td>Rereads the config from disk and applies it. <code>200</code> with <code>status</code> <code>reload triggered</code> once it's done, <code>500</code> with <code>error</code> when it failed.</td>
+</tr>
+<tr>
+<td><code>POST /shutdown</code></td>
+<td>control</td>
+<td><code>202</code> with <code>status</code> <code>shutting down</code>, then the gateway stops.</td>
+</tr>
+</tbody></table></div>
+<p>Send the control token as <code>Authorization: Bearer &lt;token&gt;</code>. A missing or wrong token gets <code>401</code>, another method <code>405</code>, both with <code>error</code> in the JSON body.</p>
+<h2 id="automation-bridge">Automation bridge</h2>
+<p>The launcher exposes the public main-agent automation API at <code>POST /api/agent/turns</code> and <code>GET /api/agent/turns/&lt;turn_id&gt;</code>; see <a href="../use/#automation-triggers">Automation triggers</a>. Do not send external requests to the gateway's <code>/internal/automation/turns</code> route. It is a launcher-only bridge authenticated with the per-run control token from <code>.compa.pid</code>, plus the launcher's trusted trigger-token ID.</p>
+<p>The bridge immediately queues a normalized web-style inbound message. The launcher handles optional long waits by polling it, rather than holding the gateway's shared HTTP connection beyond its normal 30-second write timeout. It marks the persisted user message <code>origin: automation:&lt;token name&gt;</code> and derives its synthetic session from both the trigger-token ID and caller session name. The agent treats the turn as owner-originated for normal policy, but blocks slash commands and keeps the recorded owner chat for approvals and questions.</p>
+<h2 id="web-chat">Web chat</h2>
+<p>The web chat channel serves the routes under <code>/web/</code>. It runs when <code>channel_list.web</code> is enabled and has a <code>token</code>. Compa's launcher sets both; <code>COMPA_CHANNELS_WEB_ENABLED=true</code> and <code>COMPA_CHANNELS_WEB_TOKEN</code> set them from the environment. That token, not the control token, opens every <code>/web/</code> route, in any of these forms:</p>
+<ul>
+<li><code>Authorization: Bearer &lt;token&gt;</code>;</li>
+<li>a <code>Sec-WebSocket-Protocol</code> entry <code>token.&lt;token&gt;</code>, which the socket echoes;</li>
+<li><code>?token=&lt;token&gt;</code>, only while <code>allow_token_query</code> is on in the channel's</li>
+</ul>
+<p>settings.</p>
+<p>A missing or wrong token gets <code>401</code>.</p>
+<h3 id="the-socket">The socket</h3>
+<p>Open <code>ws://&lt;host&gt;:&lt;port&gt;/web/ws?session_id=&lt;id&gt;</code>. The id names the conversation: the same id continues it, a new one starts another. Without one, the gateway makes one up and doesn't tell you. Several sockets may open the same session, and each gets all of its frames.</p>
+<p>By default the socket takes a request with no <code>Origin</code> header, or one whose host is the one the request was sent to; <code>allow_origins</code> lists the origins to take instead (<code>*</code> for any). The gateway pings every 30 seconds (<code>ping_interval</code>) and closes a socket that sends nothing, pongs included, for 60 (<code>read_timeout</code>). It takes 100 sockets at most (<code>max_connections</code>); past that it answers <code>503</code>, or closes the socket with code <code>1013</code>.</p>
+<p>An inbound JSON frame is at most 32 MiB, including base64 and all attachments.</p>
+<p>Each frame is a JSON object with <code>type</code>, an <code>id</code> and a <code>session_id</code> where they apply, a <code>timestamp</code> in Unix milliseconds, and a <code>payload</code>.</p>
+<p>You send:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th><code>type</code></th>
+<th>Fields</th>
+</tr></thead><tbody>
+<tr>
+<td><code>message.send</code></td>
+<td><code>id</code>: your id for the message. <code>payload.content</code>: the text. <code>payload.media</code>: images as <code>data:image/...;base64,</code> URLs: JPEG, PNG, GIF, WebP or BMP, 20 MiB each at most. <code>payload.voice</code>: one <code>data:audio/wav;base64,...</code> recording (16-bit mono/stereo PCM WAV, at most 8 MiB and five minutes). A voice message requires an <code>id</code> of at most 200 bytes. <code>payload.selection</code>: the model for this message, <code>instance-id/model-id</code> or a route's name. <code>payload.module</code>: a module to use. <code>session_id</code>: a session other than the socket's.</td>
+</tr>
+<tr>
+<td><code>question.answer</code></td>
+<td><code>id</code>: your id for the frame. <code>payload.question_id</code>: the question. <code>payload.answers</code>: one <code>{&quot;selected&quot;: [labels], &quot;text&quot;: &quot;...&quot;}</code> per question, in order; each chooses option labels (one, unless the question is <code>multiple</code>), says something in <code>text</code>, or both.</td>
+</tr>
+<tr>
+<td><code>question.cancel</code></td>
+<td><code>id</code> and <code>payload.question_id</code>: cancels the question.</td>
+</tr>
+<tr>
+<td><code>approval.answer</code></td>
+<td><code>id</code>: your id for the frame. <code>payload.approval_id</code>: the approval. <code>payload.approve</code>: true to approve, false to deny.</td>
+</tr>
+<tr>
+<td><code>ping</code></td>
+<td><code>id</code>, which the <code>pong</code> repeats.</td>
+</tr>
+</tbody></table></div>
+<p>You get, with the <code>session_id</code> they belong to (except <code>error</code> and <code>pong</code>):</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th><code>type</code></th>
+<th>Payload</th>
+</tr></thead><tbody>
+<tr>
+<td><code>turn.start</code></td>
+<td><code>request_id</code>: the <code>message.send</code> that started the turn. <code>request_ids</code>: every message it answers.</td>
+</tr>
+<tr>
+<td><code>message.create</code></td>
+<td><code>message_id</code> and <code>content</code>. Where they apply: <code>kind</code> (<code>thought</code> for the model's reasoning; <code>tool_calls</code> for the tools it calls, listed in <code>tool_calls</code>), <code>placeholder: true</code> (a &quot;Thinking...&quot; stand-in, later edited or deleted), <code>model_name</code>, <code>selection</code>, <code>served_target</code>, <code>served_identity</code>, <code>attachments</code> (each with <code>type</code>, <code>url</code>, <code>filename</code> and <code>content_type</code>), and the token counts <code>context_usage</code> and <code>usage</code>.</td>
+</tr>
+<tr>
+<td><code>message.update</code></td>
+<td><code>message_id</code> and what changed. <code>content</code> is the whole text, not an addition.</td>
+</tr>
+<tr>
+<td><code>message.delete</code></td>
+<td><code>message_id</code>.</td>
+</tr>
+<tr>
+<td><code>message.transcript</code></td>
+<td><code>message_id</code>: the original voice message's client ID, <code>url</code>: its durable <code>/web/media/&lt;id&gt;</code> URL, <code>duration_ms</code>, and either <code>text</code> or <code>error</code> (<code>no_speech</code> or <code>failed</code>). Update the owner's recording bubble, not an assistant message. A failed transcription does not start a turn.</td>
+</tr>
+<tr>
+<td><code>typing.start</code>, <code>typing.stop</code></td>
+<td>Nothing. Typing can stop before the turn ends.</td>
+</tr>
+<tr>
+<td><code>question.create</code></td>
+<td><code>question_id</code>, <code>expires_at</code> (Unix milliseconds) and <code>questions</code>: each with <code>header</code>, <code>question</code>, <code>multiple</code> (when several options may be chosen) and <code>options</code>, each with <code>label</code>, <code>description</code> and <code>recommended</code> (on at most one).</td>
+</tr>
+<tr>
+<td><code>question.resolved</code></td>
+<td><code>question_id</code> and <code>outcome</code>: <code>answered</code>, <code>cancelled</code>, <code>expired</code> or <code>ended</code> (the turn ended first).</td>
+</tr>
+<tr>
+<td><code>approval.create</code></td>
+<td><code>approval_id</code>, <code>tool</code>, <code>summary</code>, <code>arguments</code> (the call's redacted arguments as JSON, shortened to 2 KB) and <code>expires_at</code> (Unix milliseconds).</td>
+</tr>
+<tr>
+<td><code>approval.resolved</code></td>
+<td><code>approval_id</code> and <code>outcome</code>: <code>answered</code>, <code>denied</code>, <code>expired</code> or <code>ended</code> (the turn ended first).</td>
+</tr>
+<tr>
+<td><code>turn.end</code></td>
+<td><code>request_id</code>, <code>request_ids</code>, <code>status</code> (<code>completed</code>, <code>error</code> or <code>aborted</code>) and, for an error, <code>error</code>.</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td><code>code</code>, <code>message</code>, and <code>request_id</code> when it's about a <code>message.send</code>. <code>invalid_media</code> and <code>empty_content</code> refuse that message; <code>invalid_message</code> and <code>unknown_type</code> refuse a frame that isn't one. <code>invalid_answer</code>, <code>question_not_waiting</code> and <code>forbidden</code> refuse a <code>question.answer</code> or <code>question.cancel</code>, with its <code>id</code> as <code>request_id</code>: <code>invalid_answer</code> when the answers don't fit the questions (an own-words <code>text</code> is at most 2000 characters), <code>question_not_waiting</code> when the question was answered, cancelled or expired. <code>invalid_answer</code>, <code>approval_not_waiting</code> and <code>forbidden</code> refuse an <code>approval.answer</code> the same way, when <code>approve</code> isn't true or false or the approval no longer waits. The web chat's token holder is its owner, so <code>forbidden</code> appears only if a sender check refuses the answer.</td>
+</tr>
+<tr>
+<td><code>pong</code></td>
+<td>The <code>id</code> of your <code>ping</code>.</td>
+</tr>
+</tbody></table></div>
+<p>A turn is Compa answering: <code>turn.start</code> comes before its reply and <code>turn.end</code> after all of it. A message sent while a turn runs joins it, or gets a turn of its own right after. Either way, your message is answered once a <code>turn.end</code> lists its <code>id</code> in <code>request_ids</code>. A command such as <code>/help</code> is answered without a turn, with <code>message.create</code> alone.</p>
+<p>When the agent <a href="../use/#questions">asks you questions</a>, the session gets a <code>question.create</code> instead of a text message, while its turn waits. With no socket of the session open, the question stays queued until that session reconnects. Show the options, and a field for the person's own words; send <code>question.answer</code> or <code>question.cancel</code>. A wrong answer gets an <code>error</code> and the question keeps waiting. Every socket of the session gets <code>question.resolved</code> when the question stops waiting, however it ended: drop it then. A socket that opens the session while a question waits gets its <code>question.create</code> again, with the same <code>question_id</code>, never after that question's <code>question.resolved</code>. A <code>message.send</code> also answers it, as text: option numbers or words, as in a chat app. An approval works the same way: while its turn waits, the session gets an <code>approval.create</code> instead of the &quot;Reply /approve&quot; text message (text channels keep that message); send <code>approval.answer</code> with <code>approve</code> true or false, or type <code>/approve &lt;id&gt;</code> or <code>/deny &lt;id&gt;</code>, which still work everywhere. Every socket gets <code>approval.resolved</code> when it stops waiting, however it ended, and a socket joining late gets its <code>approval.create</code> again. These frames are additions to the protocol, so the gateway protocol version doesn't change.</p>
+<p>A recording's transcript and audio URL are also returned as <code>voice</code> metadata on its user message in session history: <code>message_id</code>, <code>url</code>, <code>duration_ms</code>, <code>transcript</code> and <code>error</code> where applicable. Audio survives gateway restarts and turn cleanup; deleting the session deletes its recordings. <code>invalid_voice</code> refuses a malformed, over-limit or unsupported recording before it reaches the agent, with the original frame's ID as <code>request_id</code>.</p>
+<p>Hands-free sends already-transcribed text with <code>payload.voice_text: true</code>. The gateway treats that text as speech, not a slash command or an approval answer, and saves its transcript as voice metadata without an audio URL. Explicit screen controls, including End's <code>/stop</code>, send ordinary commands.</p>
+<h3 id="calls">Calls</h3>
+<p><code>GET /web/call?session_id=&lt;id&gt;</code> upgrades a separate WebSocket with the same owner token and origin policy as <code>/web/ws</code>. A second connection for the same session is refused with <code>409</code>. The launcher proxies it on the dashboard origin; provider endpoints and credentials stay in the gateway.</p>
+<p>The first text frame is <code>call.start</code> with an optional payload of <code>language</code>, <code>selection</code> (the reasoner model selection) and <code>module</code>. Microphone and playback frames are binary mono PCM16 little-endian at 24 kHz. The gateway converts the provider's sample rate, paces output in at most 20 ms chunks and flushes queued playback on interruption. The browser's call playback queue is bounded to 150 ms. These bounds are protocol scheduling controls, not measured acoustic latency guarantees.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Direction</th>
+<th>Text frames</th>
+</tr></thead><tbody>
+<tr>
+<td>Browser → gateway</td>
+<td><code>call.start</code>, <code>call.mute {muted}</code>, <code>call.stop_task {task_id}</code>, <code>call.end</code>, <code>ping</code></td>
+</tr>
+<tr>
+<td>Gateway → browser</td>
+<td><code>call.started {call_id,session_id,provider,model}</code>, <code>call.state {state,muted?}</code>, <code>call.caption {speaker,text,start_ms,end_ms}</code>, <code>call.task {task_id,request,revision,status,stop_requested?}</code>, <code>call.flush</code>, <code>call.usage</code>, <code>call.ended</code>, <code>error</code>, <code>pong</code></td>
+</tr>
+</tbody></table></div>
+<p>Payloads use the existing <code>{type,session_id,payload,timestamp}</code> envelope. States include connecting, listening, speaking, working and ended. A <code>call.task</code> status is running, steered, waiting<em>approval, waiting</em>answer, done, failed or stopped. Queued cancellation is acknowledged before stopped is reported. Ending voice does not submit <code>/stop</code> or change a running task's status.</p>
+<p><code>call.ended</code> reports <code>reason</code>, <code>duration_s</code>, <code>usage_s</code>, <code>confirmed</code>, <code>fallback</code> (<code>none</code> or <code>hands_free</code>) and a safe message/error code where applicable. <code>record_failed</code> says the call transcript could not be stored. A lost/expired close acknowledgement is unconfirmed, rather than a successful hangup.</p>
+<p>GPT-Live voice usage is a cumulative seconds snapshot. Gemini <code>call.usage</code> uses <code>unit: tokens</code> with a <code>tokens</code> snapshot; it is not converted into billable voice seconds or added across snapshots. Google confirms transport closure through a normal peer WebSocket close, without promising final billing usage.</p>
+<p><code>POST /web/call/test</code> is an authenticated 10-second setup/close probe used by the launcher's <code>POST /api/voice/call/test</code>. It returns only success or normalized auth/quota/network/provider errors. Voice settings GET/PUT accepts <code>call</code> with target, voice, language, max<em>minutes, idle</em>seconds, fallback and protocol; older clients omitting it preserve the saved call configuration.</p>
+<p>Call records appear in session detail as an assistant item with <code>kind: call</code> and a <code>call</code> object containing ID, start/end, duration/usage, captions and task IDs. They are stored below the selected workspace's <code>sessions/calls</code>, separate from the agent's JSONL history. A call-only session is listable too. Deleting the session fences a late closing call from recreating its transcript.</p>
+<h3 id="files">Files</h3>
+<p>An attachment's <code>url</code> is <code>/web/media/&lt;id&gt;</code>: <code>GET</code> or <code>HEAD</code> it with the token. Common image types (PNG, JPEG, GIF, WebP, BMP, AVIF) come with <code>Content-Disposition: inline</code>, anything else as <code>attachment</code>. An id lasts about 30 minutes (<code>tools.media_cleanup.max_age_minutes</code>), and not past a restart or a reload; after that, <code>404</code>.</p>
+<h3 id="history">History</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Route</th>
+<th>Answer</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET /web/sessions?offset=0&amp;limit=20</code></td>
+<td>The sessions, most recently updated first, each with <code>id</code>, <code>title</code>, <code>preview</code>, <code>message_count</code>, <code>created</code> and <code>updated</code>.</td>
+</tr>
+<tr>
+<td><code>GET /web/sessions/&lt;id&gt;</code></td>
+<td>One session: <code>id</code>, <code>messages</code>, <code>summary</code>, <code>created</code> and <code>updated</code>; <code>404</code> when it has nothing to show. Each message has <code>role</code> (<code>user</code> or <code>assistant</code>) and <code>content</code> and, where they apply, <code>kind</code>, <code>created_at</code>, <code>model_name</code>, <code>requested_selection</code>, <code>served_target</code>, <code>served_identity</code>, <code>media</code>, <code>attachments</code> and <code>tool_calls</code>.</td>
+</tr>
+</tbody></table></div>
+<p>The id is the one the socket opened with, in any case. Methods other than <code>GET</code> and <code>HEAD</code> get <code>405</code>.</p>
+    </article>
+  </main>
+  <footer class="doc-footer">
+    <div class="wrap doc-footer-row">
+      <img src="./compa-mark.svg" alt="" width="100" height="100">
+      <p>Compa documentation · <a href="https://github.com/kayiik/compa">Source</a></p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,366 @@
+/* Shared static documentation layout. */
+.doc-page {
+  background: var(--canvas);
+}
+
+.doc-header {
+  position: relative;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(247, 245, 239, 0.96);
+}
+
+.doc-nav-shell {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.doc-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.doc-nav a {
+  padding: 8px 10px;
+  color: var(--muted);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.doc-nav a:hover,
+.doc-nav a.active {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.doc-nav .github {
+  color: #fff;
+  background: var(--night);
+}
+
+.doc-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 760px);
+  gap: 48px;
+  align-items: start;
+  min-height: 70vh;
+  padding-top: 44px;
+  padding-bottom: 80px;
+}
+
+.doc-sidebar {
+  position: sticky;
+  top: 28px;
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.doc-sidebar-title {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font: 650 11px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.doc-sidebar a {
+  padding: 8px 10px;
+  color: var(--muted);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.doc-sidebar a:hover,
+.doc-sidebar a.active {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.doc-content {
+  min-width: 0;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+  color: var(--muted);
+  font: 600 12px/1 var(--mono);
+}
+
+.breadcrumbs a {
+  color: var(--deep);
+  text-decoration: none;
+}
+
+.doc-content h1,
+.doc-content h2,
+.doc-content h3 {
+  scroll-margin-top: 24px;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+.doc-content h1 {
+  margin-bottom: 22px;
+  font-size: clamp(44px, 6vw, 72px);
+}
+
+.doc-content h2 {
+  margin-top: 48px;
+  margin-bottom: 14px;
+  font-size: clamp(28px, 4vw, 40px);
+}
+
+.doc-content h3 {
+  margin-top: 30px;
+  margin-bottom: 10px;
+  font-size: 21px;
+}
+
+.doc-content p,
+.doc-content li {
+  color: #3d3d42;
+  font-size: 16.5px;
+}
+
+.doc-content p {
+  margin: 12px 0;
+}
+
+.doc-content ul,
+.doc-content ol {
+  margin: 10px 0 18px;
+  padding-left: 24px;
+}
+
+.doc-content li + li {
+  margin-top: 6px;
+}
+
+.doc-content a {
+  color: var(--deep);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.doc-content code {
+  padding: 2px 5px;
+  background: var(--soft);
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+.doc-content pre {
+  max-width: 100%;
+  margin: 16px 0;
+  overflow-x: auto;
+  padding: 16px;
+  color: var(--soft);
+  background: var(--night);
+  border-radius: 14px;
+}
+
+.doc-content pre code {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font-size: 13.5px;
+}
+
+.table-wrap {
+  margin: 18px 0;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 620px;
+}
+
+.table-wrap th,
+.table-wrap td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table-wrap tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-wrap th {
+  background: #fbfaf7;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.table-wrap td {
+  color: #4a4a50;
+  font-size: 14.5px;
+}
+
+.doc-toc {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 24px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.doc-toc a {
+  color: var(--muted);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+
+.doc-toc a:hover {
+  color: var(--deep);
+}
+
+.doc-footer {
+  border-top: 1px solid var(--line);
+  padding: 24px 0 30px;
+}
+
+.doc-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.doc-footer-row img {
+  width: 34px;
+}
+
+.doc-index {
+  min-height: 70vh;
+  padding-top: 70px;
+  padding-bottom: 90px;
+}
+
+.doc-index-hero h1 {
+  max-width: 11ch;
+  font-size: clamp(46px, 7vw, 82px);
+  line-height: 0.96;
+  letter-spacing: -0.052em;
+}
+
+.doc-index-hero p {
+  max-width: 560px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.doc-index-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.doc-index-card {
+  min-height: 150px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  text-decoration: none;
+  transition: transform 180ms ease, border-color 180ms ease;
+}
+
+.doc-index-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--cobalt);
+}
+
+.doc-index-card h2 {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+
+.doc-index-card p {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+
+.doc-content blockquote {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--cobalt);
+  background: var(--surface);
+  border-radius: 0 12px 12px 0;
+}
+
+@media (max-width: 900px) {
+  .doc-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-sidebar {
+    position: relative;
+    top: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .doc-nav a:not(.active):not(.github) {
+    display: none;
+  }
+
+  .doc-layout {
+    width: min(100% - 28px, 760px);
+    padding-top: 28px;
+  }
+
+  .doc-sidebar {
+    display: none;
+  }
+
+  .doc-content h1 {
+    font-size: 44px;
+  }
+
+  .table-wrap {
+    border-radius: 10px;
+  }
+
+  .doc-index {
+    width: min(100% - 28px, 760px);
+  }
+
+  .doc-index-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-footer-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
