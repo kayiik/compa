@@ -22,6 +22,7 @@ func (h *Handler) registerWebChatRoutes(mux *http.ServeMux) {
 	// This allows the frontend to connect via the same port as the web UI,
 	// avoiding the need to expose extra ports for WebSocket communication.
 	mux.HandleFunc("GET /web/ws", h.handleWebSocketProxy())
+	mux.HandleFunc("GET /web/call", h.handleWebSocketProxy())
 	mux.HandleFunc("GET /web/media/{id}", h.handleWebChatMediaProxy())
 	mux.HandleFunc("HEAD /web/media/{id}", h.handleWebChatMediaProxy())
 }

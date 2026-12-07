@@ -1,0 +1,15 @@
+# The release's own kernel, without rebuilding it during image publication.
+# Supply bin/linux_<arch>/compa-kernel and THIRD_PARTY_NOTICES as in Dockerfile.
+FROM debian:stable-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --user-group --home-dir /data --no-create-home compa \
+    && mkdir /data && chown compa:compa /data
+ARG TARGETARCH
+COPY --chmod=0755 bin/linux_${TARGETARCH}/compa-kernel /usr/local/bin/compa-kernel
+COPY LICENSE NOTICE bin/linux_${TARGETARCH}/THIRD_PARTY_NOTICES /usr/share/doc/compa/
+ENV COMPA_HOME=/data
+VOLUME /data
+USER compa
+ENTRYPOINT ["compa-kernel"]

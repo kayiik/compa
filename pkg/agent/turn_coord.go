@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -78,6 +79,7 @@ func (al *AgentLoop) runTurn(ctx context.Context, ts *turnState, pipeline *Pipel
 				ToolExecutions:        ts.toolExecutionsSnapshot(),
 				Error:                 failure,
 				FromOwner:             inboundFromOwner(ts.opts.Dispatch.InboundContext),
+				MessageIDs:            ts.requestIDsSnapshot(),
 			},
 		)
 	}()
@@ -93,6 +95,7 @@ func (al *AgentLoop) runTurn(ctx context.Context, ts *turnState, pipeline *Pipel
 		TurnStartPayload{
 			UserMessage: ts.userMessage,
 			MediaCount:  len(ts.media),
+			MessageIDs:  ts.requestIDsSnapshot(),
 		},
 	)
 
@@ -165,12 +168,19 @@ func (al *AgentLoop) runTurn(ctx context.Context, ts *turnState, pipeline *Pipel
 
 		// Inject pending steering messages
 		if len(pendingMessages) > 0 {
+			if inserted := ts.applyVoiceCallSteering(&messages, pendingMessages); inserted {
+				exec.currentTurnStart++
+			}
 			resolvedPending := resolveMediaRefs(pendingMessages, pipeline.MediaStore, maxMediaSize, 0)
 			totalContentLen := 0
+			var appliedIDs []string
 			for i, pm := range pendingMessages {
 				messages = append(messages, resolvedPending[i])
 				totalContentLen += len(pm.Content)
 				ts.notices.answer(pm.MessageID)
+				if pm.MessageID != "" && !slices.Contains(appliedIDs, pm.MessageID) {
+					appliedIDs = append(appliedIDs, pm.MessageID)
+				}
 				if !ts.opts.NoHistory {
 					ts.noteSessionWrite(turnCtx, al, ts.agent.Sessions.AddFullMessage(ts.sessionKey, pm))
 					ts.recordPersistedMessage(pm)
@@ -184,12 +194,14 @@ func (al *AgentLoop) runTurn(ctx context.Context, ts *turnState, pipeline *Pipel
 						"media_count": len(pm.Media),
 					})
 			}
+			ts.addRequestIDs(appliedIDs...)
 			al.emitEvent(
 				runtimeevents.KindAgentSteeringInjected,
 				ts.eventMeta("runTurn", "turn.steering.injected"),
 				SteeringInjectedPayload{
 					Count:           len(pendingMessages),
 					TotalContentLen: totalContentLen,
+					MessageIDs:      appliedIDs,
 				},
 			)
 			// Clear exec.pendingMessages after injection so InitialSteeringMessages

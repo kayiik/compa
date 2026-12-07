@@ -27,6 +27,10 @@ var (
 	// ErrQuestionNotWaiting is what a QuestionResponder returns when its
 	// question no longer waits: answered, cancelled or expired.
 	ErrQuestionNotWaiting = errors.New("this question is no longer waiting for an answer")
+
+	// ErrApprovalNotWaiting is what an ApprovalResponder returns when its
+	// approval no longer waits: answered, denied or expired.
+	ErrApprovalNotWaiting = errors.New("this approval is no longer waiting for an answer")
 )
 
 // RateLimitError is a rate-limit response that says how long to wait before

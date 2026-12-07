@@ -2,9 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   NoSpeechError,
+  normalizeVoiceMode,
   transcribeAudioBlob,
   voiceCapabilities,
 } from "./voice-client"
+
+it("accepts old mode aliases but exposes the new names", () => {
+  expect(normalizeVoiceMode("live")).toBe("hands_free")
+  expect(normalizeVoiceMode("cascade")).toBe("push_to_talk")
+  expect(normalizeVoiceMode("hands_free")).toBe("hands_free")
+  expect(normalizeVoiceMode()).toBe("push_to_talk")
+})
 
 describe("voiceCapabilities", () => {
   const config = (enabled: boolean, stt: string, tts: string) => ({

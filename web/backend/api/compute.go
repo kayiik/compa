@@ -1,11 +1,13 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/kayiik/compa/pkg/compute"
 	"github.com/kayiik/compa/pkg/config"
@@ -25,6 +27,12 @@ func (h *Handler) registerComputeRoutes(mux *http.ServeMux) {
 	h.registerComputeRunRoutes(mux)
 	mux.HandleFunc("POST /api/compitas", h.handleCompitaAdd)
 	mux.HandleFunc("DELETE /api/compitas/{id}", h.handleCompitaRemove)
+	mux.HandleFunc("POST /api/compitas/{id}/model-route", h.handleCompitaModelRoute)
+	h.registerDeliveryRoutes(mux)
+	h.registerArtifactRoutes(mux)
+	h.registerMemoryRoutes(mux)
+	h.registerApprovalReceiptRoutes(mux)
+	h.registerM4SuperpowerRoutes(mux)
 }
 
 func (h *Handler) computeStore() *compute.Store {
@@ -170,6 +178,25 @@ func manualCommand(r *http.Request, publicURL, token string) string {
 	return fmt.Sprintf("compa-kernel compute enroll --url %s --token %s", shellQuote(enrollBase(r, publicURL)), shellQuote(token))
 }
 
+func reachablePublicURL(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return errors.New("public_url must be an http(s) address")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return errors.New("public_url is not reachable")
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return errors.New("public_url is not reachable")
+	}
+	defer resp.Body.Close()
+	return nil
+}
+
 func (h *Handler) handleComputeAdd(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name      string       `json:"name"`
@@ -186,6 +213,12 @@ func (h *Handler) handleComputeAdd(w http.ResponseWriter, r *http.Request) {
 		if u, err := url.Parse(req.PublicURL); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 			writeJSONError(w, http.StatusBadRequest, "public_url must be an http(s) address")
 			return
+		}
+		if req.Mode == compute.ModeDialOut {
+			if err := reachablePublicURL(req.PublicURL); err != nil {
+				writeJSONError(w, http.StatusBadRequest, err.Error())
+				return
+			}
 		}
 	}
 	c, token, err := h.computeStore().AddRemote(req.Name, req.Mode, req.URL)
@@ -252,6 +285,7 @@ func (h *Handler) handleCompitaAdd(w http.ResponseWriter, r *http.Request) {
 		Isolation   compute.Isolation `json:"isolation"`
 		Approvals   string            `json:"approvals"`
 		Browser     bool              `json:"browser"`
+		ModelRoute  string            `json:"model_route"`
 	}
 	if err := decodeJSONBody(r, &req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
@@ -285,11 +319,37 @@ func (h *Handler) handleCompitaAdd(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if req.ModelRoute != "" {
+		if err := h.computeStore().SetCompitaModelRoute(added.ID, req.ModelRoute); err != nil {
+			writeJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
 	h.writeComputeState(w, http.StatusCreated)
 }
 
 func (h *Handler) handleCompitaRemove(w http.ResponseWriter, r *http.Request) {
 	if err := h.computeStore().RemoveCompita(r.PathValue("id")); err != nil {
+		writeJSONError(w, computeErrorStatus(err), err.Error())
+		return
+	}
+	h.writeComputeState(w, http.StatusOK)
+}
+
+func (h *Handler) handleCompitaModelRoute(w http.ResponseWriter, r *http.Request) {
+	p, _, err := h.findCompita(r.PathValue("id"))
+	if err != nil {
+		writeJSONError(w, computeErrorStatus(err), err.Error())
+		return
+	}
+	var req struct {
+		ModelRoute string `json:"model_route"`
+	}
+	if err := decodeJSONBody(r, &req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.computeStore().SetCompitaModelRoute(p.ID, req.ModelRoute); err != nil {
 		writeJSONError(w, computeErrorStatus(err), err.Error())
 		return
 	}

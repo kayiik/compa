@@ -52,6 +52,18 @@ var gateway = struct {
 	logs:          NewLogBuffer(200),
 }
 
+func desktopAuthFilteredEnvironment(environment []string) []string {
+	filtered := make([]string, 0, len(environment))
+	prefix := config.EnvDesktopAuth + "="
+	for _, entry := range environment {
+		if strings.HasPrefix(entry, prefix) {
+			continue
+		}
+		filtered = append(filtered, entry)
+	}
+	return filtered
+}
+
 // refreshWebChatTokenLocked reads the web chat token from config and caches it.
 // Caller must hold gateway.mu (or be sole writer).
 func refreshWebChatTokenLocked(configPath string) {
@@ -756,7 +768,7 @@ func (h *Handler) startGatewayLocked(initialStatus string, existingPid int) (int
 			cmd.Dir = home
 		}
 	}
-	cmd.Env = os.Environ()
+	cmd.Env = desktopAuthFilteredEnvironment(os.Environ())
 	// Forward the launcher's config path via the environment variable that
 	// GetConfigPath() already reads, so the gateway sub-process uses the same
 	// config file without requiring a --config flag on the gateway subcommand.

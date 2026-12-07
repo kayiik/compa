@@ -2,8 +2,12 @@ import { IconRobot, IconX } from "@tabler/icons-react"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 
-import { getApprovals, getComputeState } from "@/api/compute"
+import { getApprovals } from "@/api/compute"
 import { CompitaChat } from "@/components/compitas/compita-chat"
+import {
+  refreshComputeState,
+  subscribeComputeState,
+} from "@/components/compitas/compute-state"
 import { Button } from "@/components/ui/button"
 
 /** Side pane available on every page: one tab per Compita, each its own chat. */
@@ -12,12 +16,16 @@ export function CompitaDock() {
   const [open, setOpen] = React.useState(false)
   const [active, setActive] = React.useState<string>()
   const [state, setState] = React.useState<Awaited<
-    ReturnType<typeof getComputeState>
+    ReturnType<typeof refreshComputeState>
   > | null>(null)
   const [waiting, setWaiting] = React.useState(0)
 
   React.useEffect(() => {
-    void getComputeState().then(setState, () => setState(null))
+    return subscribeComputeState(setState)
+  }, [])
+
+  React.useEffect(() => {
+    void refreshComputeState().catch(() => setState(null))
   }, [open])
 
   // Approvals owed to you show on the button even when the pane is closed.

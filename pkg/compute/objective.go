@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	controlledger "github.com/kayiik/compa/pkg/compute/ledger"
 	"github.com/kayiik/compa/pkg/fileutil"
 )
 
@@ -85,6 +86,20 @@ func loadObjective(home, id string) (*Objective, error) {
 	if err != nil {
 		return nil, err
 	}
+	control, err := controlledger.Open(home)
+	if err != nil {
+		return nil, err
+	}
+	defer control.Close()
+	if raw, found, err := control.LoadObjective(id); err != nil {
+		return nil, err
+	} else if found {
+		var o Objective
+		if err := json.Unmarshal(raw, &o); err != nil {
+			return nil, err
+		}
+		return &o, nil
+	}
 	raw, err := os.ReadFile(p)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -94,6 +109,9 @@ func loadObjective(home, id string) (*Objective, error) {
 	}
 	var o Objective
 	if err := json.Unmarshal(raw, &o); err != nil {
+		return nil, err
+	}
+	if err := control.SaveObjective(id, raw); err != nil {
 		return nil, err
 	}
 	return &o, nil
@@ -112,7 +130,15 @@ func saveObjective(home, id string, o *Objective) error {
 	if err != nil {
 		return err
 	}
-	return fileutil.WriteFileAtomic(p, raw, 0o600)
+	if err := fileutil.WriteFileAtomic(p, raw, 0o600); err != nil {
+		return err
+	}
+	control, err := controlledger.Open(home)
+	if err != nil {
+		return err
+	}
+	defer control.Close()
+	return control.SaveObjective(id, raw)
 }
 
 // UpdateObjective applies fn to the stored objective under a lock.
@@ -245,6 +271,20 @@ func outcomeMarked(reply string) (status ObjectiveStatus, text string, found boo
 	return ObjActive, "", false
 }
 
+// verifiedMarked reads only an explicit VERIFIED verdict. OBJECTIVE_DONE,
+// CONTINUE and lack of a marker must never confirm a claim by themselves.
+func verifiedMarked(reply string) (text string, ok bool) {
+	lines := strings.Split(strings.TrimSpace(reply), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		l := strings.TrimSpace(lines[i])
+		if strings.HasPrefix(l, markVerified) {
+			text = strings.TrimSpace(strings.TrimPrefix(l, markVerified))
+			return text, text != ""
+		}
+	}
+	return "", false
+}
+
 // signature identifies a reply for repeat detection, ignoring case and spacing.
 func signature(reply string) string {
 	sum := sha256.Sum256([]byte(strings.ToLower(strings.Join(strings.Fields(reply), " "))))
@@ -313,6 +353,24 @@ func Drive(ctx context.Context, home, id string, opt DriveOptions) {
 			return true
 		}
 	}
+	debitTurn := func(spent int) bool {
+		exhausted := false
+		_, _ = UpdateObjective(home, id, func(o *Objective) error {
+			if o.Status != ObjActive {
+				return nil
+			}
+			o.Turns++
+			o.SpentSeconds += spent
+			switch {
+			case o.Turns >= o.MaxTurns:
+				o.Status, o.Reason, exhausted = ObjExhausted, fmt.Sprintf("used all %d turns", o.MaxTurns), true
+			case o.SpentSeconds >= o.MaxMinutes*60:
+				o.Status, o.Reason, exhausted = ObjExhausted, fmt.Sprintf("used all %d minutes", o.MaxMinutes), true
+			}
+			return nil
+		})
+		return exhausted
+	}
 	failures := 0
 	for {
 		o, err := LoadObjective(home, id)
@@ -341,6 +399,7 @@ func Drive(ctx context.Context, home, id string, opt DriveOptions) {
 		reply, err := opt.Turn(ctx, prompt)
 		spent := int(time.Since(began).Seconds())
 		if ctx.Err() != nil {
+			debitTurn(spent)
 			return
 		}
 		if err != nil {
@@ -350,6 +409,9 @@ func Drive(ctx context.Context, home, id string, opt DriveOptions) {
 					return
 				}
 				continue
+			}
+			if debitTurn(spent) {
+				return
 			}
 			failures++
 			if opt.Say != nil {
@@ -369,13 +431,13 @@ func Drive(ctx context.Context, home, id string, opt DriveOptions) {
 		sig := signature(reply)
 		ended := false
 		_, _ = UpdateObjective(home, id, func(o *Objective) error {
+			if o.Status != ObjActive {
+				return nil
+			}
 			o.Turns++
 			o.SpentSeconds += spent
 			if text != "" {
 				o.Note = text
-			}
-			if o.Status != ObjActive {
-				return nil
 			}
 			if sig == o.Sig {
 				o.Stalls++
@@ -385,12 +447,12 @@ func Drive(ctx context.Context, home, id string, opt DriveOptions) {
 			switch {
 			case st == ObjBlocked:
 				o.Status, o.Reason, o.Claimed, ended = ObjBlocked, text, "", true
-			case verifying && st == ObjActive && marked:
-				o.Claimed = "" // the check found gaps: back to work
 			case verifying:
-				// Confirmed (or the Compita gave no verdict, which must not
-				// strand finished work).
-				o.Status, o.Summary, o.Claimed, ended = ObjDone, firstNonEmpty(text, o.Claimed), "", true
+				if evidence, ok := verifiedMarked(reply); ok {
+					o.Status, o.Summary, o.Claimed, ended = ObjDone, evidence, "", true
+				} else if marked && st == ObjActive {
+					o.Claimed = "" // an explicit CONTINUE gap means the check found work left
+				}
 			case st == ObjDone:
 				o.Claimed = firstNonEmpty(text, "the objective is complete")
 				o.Stalls = 0

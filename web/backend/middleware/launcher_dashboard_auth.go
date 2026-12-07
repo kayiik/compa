@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
+	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -15,6 +16,10 @@ import (
 
 // LauncherDashboardCookieName is the HttpOnly cookie set after a successful password login.
 const LauncherDashboardCookieName = "compa_launcher_auth"
+
+// LauncherDesktopAuthHeader carries the native desktop shell's per-process
+// loopback credential. It is accepted only for loopback peer connections.
+const LauncherDesktopAuthHeader = "X-Compa-Desktop-Auth"
 
 // launcherDashboardSessionMaxAgeSec is the dashboard session cookie lifetime (31 days).
 const launcherDashboardSessionMaxAgeSec = 31 * 24 * 3600
@@ -118,6 +123,8 @@ type LauncherDashboardAuthConfig struct {
 	ExpectedCookie string
 	// LocalAutoLogin enables one-shot startup auto-login.
 	LocalAutoLogin *LauncherDashboardLocalAutoLogin
+	// DesktopAuth is the native desktop shell's loopback-only credential.
+	DesktopAuth string
 	// SecureCookie sets the session cookie's Secure flag. If nil, DefaultLauncherDashboardSecureCookie is used.
 	SecureCookie func(*http.Request) bool
 }
@@ -356,6 +363,8 @@ func isPublicLauncherDashboardPath(method, p string) bool {
 	switch p {
 	case "/api/auth/login":
 		return method == http.MethodPost
+	case "/api/auth/desktop-session":
+		return method == http.MethodPost
 	case "/api/auth/logout":
 		return method == http.MethodPost
 	case "/api/auth/status":
@@ -381,13 +390,18 @@ func isMachineEndpoint(method, p string) bool {
 		// A dial-out compute connects back for the live view of a Compita's
 		// browser, with its credential, for a session Compa asked for.
 		parts := strings.Split(p, "/")
-		return len(parts) == 5 && parts[1] == "api" && parts[2] == "compute" && parts[3] == "live" && parts[4] != ""
+		if len(parts) == 5 && parts[1] == "api" && parts[2] == "compute" && parts[3] == "live" && parts[4] != "" {
+			return true
+		}
+		// A trigger bearer token, rather than a dashboard cookie, authorizes
+		// polling an automation turn.
+		return len(parts) == 5 && parts[1] == "api" && parts[2] == "agent" && parts[3] == "turns" && parts[4] != ""
 	}
 	if method != http.MethodPost {
 		return false
 	}
 	switch p {
-	case "/api/compute/enroll", "/api/compute/poll", "/api/compute/result", "/api/compute/events", "/api/compute/peer", "/api/compute/approval":
+	case "/api/compute/enroll", "/api/compute/poll", "/api/compute/result", "/api/compute/events", "/api/compute/peer", "/api/compute/approval", "/api/agent/turns":
 		return true
 	}
 	parts := strings.Split(p, "/")
@@ -431,7 +445,25 @@ func validLauncherDashboardAuth(r *http.Request, cfg LauncherDashboardAuthConfig
 	if c, err := r.Cookie(LauncherDashboardCookieName); err == nil {
 		return cfg.session().Valid(c.Value)
 	}
+	if cfg.DesktopAuth != "" &&
+		subtle.ConstantTimeCompare(
+			[]byte(r.Header.Get(LauncherDesktopAuthHeader)),
+			[]byte(cfg.DesktopAuth),
+		) == 1 &&
+		remoteAddressIsLoopback(r.RemoteAddr) {
+		return true
+	}
 	return false
+}
+
+func remoteAddressIsLoopback(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(remoteAddr))
+	if err != nil {
+		host = strings.TrimSpace(remoteAddr)
+	}
+	host = strings.Trim(host, "[]")
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func rejectLauncherDashboardAuth(w http.ResponseWriter, r *http.Request, canonicalPath string) {

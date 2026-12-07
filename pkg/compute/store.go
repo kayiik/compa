@@ -412,6 +412,24 @@ func (s *Store) SetCompitaApprovals(id, preset string) error {
 	})
 }
 
+// SetCompitaModelRoute switches the exact model route a Compita uses without
+// replacing its workspace, chat history or isolation.
+func (s *Store) SetCompitaModelRoute(id, route string) error {
+	route = strings.TrimSpace(route)
+	if route == "" {
+		return errors.New("compute: model route is required")
+	}
+	return s.update(func(st *State) error {
+		for i := range st.Compitas {
+			if st.Compitas[i].ID == id {
+				st.Compitas[i].ModelRoute = route
+				return nil
+			}
+		}
+		return ErrNotFound
+	})
+}
+
 // RemoveCompute deletes a compute that no Compita uses. This computer cannot
 // be removed; turn Compitas support off instead.
 func (s *Store) RemoveCompute(id string) error {

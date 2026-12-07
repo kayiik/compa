@@ -1,10 +1,13 @@
 import {
   IconArrowUp,
+  IconClock,
   IconLoader2,
-  IconMicrophone,
   IconPhotoPlus,
   IconPlayerStop,
+  IconPlayerStopFilled,
   IconRadio,
+  IconSearch,
+  IconTextRecognition,
   IconVolume,
   IconVolumeOff,
   IconX,
@@ -13,13 +16,17 @@ import {
   type ClipboardEvent as ReactClipboardEvent,
   type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
   useRef,
+  useState,
 } from "react"
 import { useTranslation } from "react-i18next"
 import TextareaAutosize from "react-textarea-autosize"
 
 import { ContextUsageRing } from "@/components/chat/context-usage-ring"
 import { Button } from "@/components/ui/button"
+import type { VoiceMode } from "@/features/voice/voice-client"
 import { cn } from "@/lib/utils"
 import type { ChatAttachment, ContextUsage } from "@/store/chat"
 
@@ -41,8 +48,17 @@ export type ChatInputDisabledReason =
 export type LiveVoiceStatus =
   "idle" | "listening" | "transcribing" | "waiting" | "speaking"
 
+export interface MentionSuggestion {
+  id: string
+  label: string
+  insert: string
+}
+
 interface ChatComposerProps {
   input: string
+  autoFocus?: boolean
+  autoFocusKey?: number
+  onAutoFocusConsumed?: () => void
   attachments: ChatAttachment[]
   onInputChange: (value: string) => void
   onAddImages: () => void
@@ -62,8 +78,8 @@ interface ChatComposerProps {
   canDictate?: boolean
   /** The voice config speaks replies: the spoken-replies toggle shows. */
   canSpeak?: boolean
-  voiceMode?: "cascade" | "live"
-  onVoiceModeChange?: (mode: "cascade" | "live") => void
+  voiceMode?: VoiceMode
+  onVoiceModeChange?: (mode: VoiceMode) => void
   isRecording?: boolean
   isTranscribing?: boolean
   recordingSeconds?: number
@@ -77,10 +93,24 @@ interface ChatComposerProps {
   onToggleAutoSpeak?: () => void
   /** Voice cannot be used right now, e.g. while Chat is unavailable. */
   voiceDisabled?: boolean
+  voiceMessageRecorder?: (panel: HTMLDivElement | null) => ReactNode
+  isSpeaking?: boolean
+  onStopSpeaking?: () => void
+  temporaryChat?: boolean
+  onTemporaryChatChange?: (temporary: boolean) => void
+  onSearch?: () => void
+  mentionSuggestions?: MentionSuggestion[]
+  onMentionSelect?: (mention: string) => void
+  /** A reply is in progress: show Stop beside Send. */
+  isTurnActive?: boolean
+  onStopTurn?: () => void
 }
 
 export function ChatComposer({
   input,
+  autoFocus = false,
+  autoFocusKey = 0,
+  onAutoFocusConsumed,
   attachments,
   onInputChange,
   onAddImages,
@@ -98,7 +128,7 @@ export function ChatComposer({
   contextUsage,
   canDictate = false,
   canSpeak = false,
-  voiceMode = "cascade",
+  voiceMode = "push_to_talk",
   onVoiceModeChange,
   isRecording = false,
   isTranscribing = false,
@@ -112,10 +142,28 @@ export function ChatComposer({
   isAutoSpeak = false,
   onToggleAutoSpeak,
   voiceDisabled = false,
+  voiceMessageRecorder,
+  isSpeaking = false,
+  onStopSpeaking,
+  isTurnActive = false,
+  onStopTurn,
+  temporaryChat = false,
+  onTemporaryChatChange,
+  onSearch,
+  mentionSuggestions = [],
+  onMentionSelect,
 }: ChatComposerProps) {
   const { t } = useTranslation()
   const canInput = inputDisabledReason === null
   const composingRef = useRef(false)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [voicePanel, setVoicePanel] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (autoFocus && canInput) {
+      textareaRef.current?.focus({ preventScroll: true })
+      onAutoFocusConsumed?.()
+    }
+  }, [autoFocus, autoFocusKey, canInput, onAutoFocusConsumed])
   const hasInput = input.trim().length > 0
   // "No model" reads the same here as in the empty chat above it.
   const disabledMessage =
@@ -127,13 +175,13 @@ export function ChatComposer({
   const placeholder = disabledMessage ?? t("chat.placeholder")
   // Hands-free listens and answers aloud, so it needs both directions.
   const canHandsFree = canDictate && canSpeak
-  const mode = canHandsFree ? voiceMode : "cascade"
+  const mode = canHandsFree ? voiceMode : "push_to_talk"
   const autoSpeakLabel = isAutoSpeak
     ? t("chat.voice.autoSpeakOn")
     : t("chat.voice.autoSpeakOff")
   const recordLabel = isRecording
     ? t("chat.voice.stopAndTranscribe")
-    : t("chat.voice.speak")
+    : t("chat.voice.dictate")
 
   const handleKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     const nativeEvent = e.nativeEvent as Event & {
@@ -145,6 +193,11 @@ export function ChatComposer({
       nativeEvent.isComposing ||
       nativeEvent.keyCode === 229
     ) {
+      return
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault()
+      onSearch?.()
       return
     }
     if (e.key === "Enter" && !e.shiftKey) {
@@ -166,6 +219,7 @@ export function ChatComposer({
           onDragOver={onDragOver}
           onDrop={onDrop}
         >
+          <div ref={setVoicePanel} />
           {isDragActive && (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-violet-400/70 bg-violet-500/10">
               <div className="bg-background/95 text-foreground rounded-full px-4 py-2 text-sm font-medium shadow-sm">
@@ -262,6 +316,8 @@ export function ChatComposer({
           )}
 
           <TextareaAutosize
+            autoFocus={autoFocus}
+            ref={textareaRef}
             value={input}
             onChange={(e) => onInputChange(e.target.value)}
             onCompositionStart={() => {
@@ -284,6 +340,27 @@ export function ChatComposer({
             maxRows={8}
           />
 
+          {input.includes("@") && mentionSuggestions.length > 0 && (
+            <div
+              role="list"
+              aria-label={t("m3.mentionSuggestions")}
+              className="mx-2 mb-2 flex flex-wrap gap-1"
+            >
+              {mentionSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion.id}
+                  type="button"
+                  role="button"
+                  aria-label={suggestion.label}
+                  className="border-border/60 bg-muted/40 text-foreground hover:bg-muted/70 rounded-full border px-2.5 py-1 text-xs"
+                  onClick={() => onMentionSelect?.(suggestion.insert)}
+                >
+                  {suggestion.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="mt-2 flex items-center justify-between gap-2 px-1">
             <div className="flex min-w-0 items-center gap-1">
               <Button
@@ -299,7 +376,44 @@ export function ChatComposer({
                 <IconPhotoPlus className="size-4" />
               </Button>
 
-              {mode === "cascade" ? (
+              {onSearch && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:text-foreground h-8 w-8 rounded-full"
+                  onClick={onSearch}
+                  aria-label={t("m3.search")}
+                  title={t("m3.searchHint")}
+                >
+                  <IconSearch className="size-4" />
+                </Button>
+              )}
+
+              {onTemporaryChatChange && (
+                <Button
+                  type="button"
+                  variant={temporaryChat ? "secondary" : "ghost"}
+                  size="sm"
+                  className={cn(
+                    "h-8 gap-1.5 rounded-full px-2.5 text-xs",
+                    temporaryChat
+                      ? "border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                      : "text-muted-foreground",
+                  )}
+                  onClick={() => onTemporaryChatChange(!temporaryChat)}
+                  aria-label={t("m3.temporaryChat")}
+                  aria-pressed={temporaryChat}
+                  title={t("m3.temporaryChatHint")}
+                >
+                  <IconClock className="size-3.5" />
+                  <span className="hidden sm:inline">
+                    {t("m3.temporaryChat")}
+                  </span>
+                </Button>
+              )}
+
+              {mode === "push_to_talk" ? (
                 <>
                   {canDictate && (
                     <Button
@@ -307,7 +421,7 @@ export function ChatComposer({
                       variant={isRecording ? "destructive" : "ghost"}
                       size="icon"
                       className={cn(
-                        "h-8 w-8 rounded-full transition-all",
+                        "relative z-20 h-8 w-8 rounded-full transition-all",
                         isRecording
                           ? "animate-pulse bg-red-500 text-white"
                           : isTranscribing
@@ -324,7 +438,7 @@ export function ChatComposer({
                       ) : isRecording ? (
                         <IconPlayerStop className="size-4" />
                       ) : (
-                        <IconMicrophone className="size-4" />
+                        <IconTextRecognition className="size-4" />
                       )}
                     </Button>
                   )}
@@ -381,14 +495,16 @@ export function ChatComposer({
                   type="button"
                   onClick={() =>
                     onVoiceModeChange(
-                      voiceMode === "cascade" ? "live" : "cascade",
+                      voiceMode === "push_to_talk"
+                        ? "hands_free"
+                        : "push_to_talk",
                     )
                   }
                   disabled={isLiveConnected}
                   className="border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50 ml-1 truncate rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors"
                   title={t("chat.voice.switchMode")}
                 >
-                  {voiceMode === "cascade"
+                  {voiceMode === "push_to_talk"
                     ? t("chat.voice.pushToTalk")
                     : t("chat.voice.handsFree")}
                 </button>
@@ -396,11 +512,38 @@ export function ChatComposer({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
+              {voiceMessageRecorder?.(voicePanel)}
+              {isSpeaking && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={onStopSpeaking}
+                  aria-label={t("chat.voice.stopSpeaking")}
+                  title={t("chat.voice.stopSpeaking")}
+                  className="size-8 rounded-full"
+                >
+                  <IconPlayerStop className="size-4" />
+                </Button>
+              )}
               {contextUsage && (
                 <ContextUsageRing
                   usage={contextUsage}
                   onDetailClick={onContextDetail}
                 />
+              )}
+              {isTurnActive && onStopTurn && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={onStopTurn}
+                  aria-label={t("chat.stopTask")}
+                  title={t("chat.stopTask")}
+                  className="size-8 rounded-full"
+                >
+                  <IconPlayerStopFilled className="size-4" />
+                </Button>
               )}
               {canInput ? (
                 <span tabIndex={!canSend ? 0 : undefined}>

@@ -35,6 +35,34 @@ func init() {
 // active one resumes at the next start.
 func stopObjectiveRuns() { objectiveRuns.stop() }
 
+// pauseObjectiveRuns halts active objective loops and replaces the process
+// base context so the scheduler and loops can resume after maintenance.
+func pauseObjectiveRuns() []string {
+	objectiveRuns.mu.Lock()
+	ids := make([]string, 0, len(objectiveRuns.runs))
+	for id := range objectiveRuns.runs {
+		ids = append(ids, id)
+	}
+	objectiveRuns.mu.Unlock()
+	for _, id := range ids {
+		haltObjective(id)
+	}
+	objectiveRuns.stop()
+	ctx, stop := context.WithCancel(context.Background())
+	objectiveRuns.mu.Lock()
+	objectiveRuns.ctx = ctx
+	objectiveRuns.stop = stop
+	objectiveRuns.mu.Unlock()
+	return ids
+}
+
+func resumeObjectiveRuns(h *Handler, ids []string) {
+	for _, id := range ids {
+		h.startObjectiveLoop(id)
+	}
+	h.StartScheduler()
+}
+
 // haltObjective cancels the loop for a Compita and waits for it to end.
 func haltObjective(id string) {
 	objectiveRuns.mu.Lock()
@@ -49,7 +77,10 @@ func haltObjective(id string) {
 // startObjectiveLoop (re)starts the loop that drives a Compita's objective.
 func (h *Handler) startObjectiveLoop(id string) {
 	haltObjective(id)
-	ctx, cancel := context.WithCancel(objectiveRuns.ctx)
+	objectiveRuns.mu.Lock()
+	baseContext := objectiveRuns.ctx
+	objectiveRuns.mu.Unlock()
+	ctx, cancel := context.WithCancel(baseContext)
 	run := &objectiveRun{cancel: cancel, done: make(chan struct{})}
 	objectiveRuns.mu.Lock()
 	objectiveRuns.runs[id] = run
@@ -216,8 +247,20 @@ func (h *Handler) handleObjectiveAction(w http.ResponseWriter, r *http.Request) 
 			}
 			o.Status, o.Reason = compute.ObjActive, ""
 			o.BaseURL = requestBase(r)
-		case o.Status == compute.ObjActive:
-			o.Status = target
+		case target == compute.ObjStopped:
+			switch o.Status {
+			case compute.ObjActive, compute.ObjPaused, compute.ObjBlocked, compute.ObjExhausted:
+				o.Status, o.Reason, o.Summary, o.Claimed = compute.ObjStopped, "", "", ""
+			case compute.ObjDone, compute.ObjStopped:
+				return errString("this objective has ended")
+			default:
+				return errString("this objective is not running")
+			}
+		case target == compute.ObjPaused:
+			if o.Status != compute.ObjActive {
+				return errString("this objective is not running")
+			}
+			o.Status = compute.ObjPaused
 		default:
 			return errString("this objective is not running")
 		}

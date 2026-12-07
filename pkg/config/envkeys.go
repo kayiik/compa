@@ -41,6 +41,10 @@ const (
 	// EnvGatewayHost overrides the host address for the gateway server.
 	// Default: "localhost"
 	EnvGatewayHost = "COMPA_GATEWAY_HOST"
+
+	// EnvDesktopAuth is a private, per-process loopback credential issued by
+	// the native desktop shell. It is never a user-facing auth secret.
+	EnvDesktopAuth = "COMPA_DESKTOP_AUTH"
 )
 
 // GetHome returns the base directory for Compa's data: COMPA_HOME when set,

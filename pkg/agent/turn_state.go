@@ -326,11 +326,14 @@ type turnState struct {
 	toolExecutions    []ToolExecutionRecord
 	turnCtx           *TurnContext
 
-	channel     string
-	chatID      string
-	workspace   string
-	userMessage string
-	media       []string
+	channel                   string
+	chatID                    string
+	workspace                 string
+	userMessage               string
+	media                     []string
+	requestIDs                []string
+	voiceCall                 *providers.VoiceCallContext
+	inputCancellationReported bool
 	// origin is where the turn came from, for the approval policy: set when
 	// the turn starts (runTurn); a sub-turn takes its parent's.
 	origin approval.Origin
@@ -400,8 +403,16 @@ func newTurnState(agent *AgentInstance, opts processOptions, scope turnEventScop
 		workspace:    agent.Workspace,
 		userMessage:  opts.Dispatch.UserMessage,
 		media:        append([]string(nil), opts.Dispatch.Media...),
+		voiceCall:    voiceCallContextForOptions(opts),
 		phase:        TurnPhaseSetup,
 		startedAt:    time.Now(),
+	}
+	if len(opts.InitialSteeringMessages) > 0 {
+		for _, message := range opts.InitialSteeringMessages {
+			ts.addRequestIDs(message.MessageID)
+		}
+	} else {
+		ts.addRequestIDs(opts.Dispatch.MessageID())
 	}
 
 	// Bind session store and capture initial history length for rollback logic
@@ -709,13 +720,14 @@ func (ts *turnState) hardAbortRequested() bool {
 func (ts *turnState) eventMeta(source, tracePath string) HookMeta {
 	snap := ts.snapshot()
 	return HookMeta{
-		AgentID:     snap.AgentID,
-		TurnID:      snap.TurnID,
-		SessionKey:  snap.SessionKey,
-		Iteration:   snap.Iteration,
-		Source:      source,
-		TracePath:   tracePath,
-		turnContext: cloneTurnContext(ts.turnCtx),
+		AgentID:      snap.AgentID,
+		TurnID:       snap.TurnID,
+		ParentTurnID: snap.ParentTurnID,
+		SessionKey:   snap.SessionKey,
+		Iteration:    snap.Iteration,
+		Source:       source,
+		TracePath:    tracePath,
+		turnContext:  cloneTurnContext(ts.turnCtx),
 	}
 }
 

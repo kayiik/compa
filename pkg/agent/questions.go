@@ -14,6 +14,7 @@ import (
 	"github.com/kayiik/compa/pkg/bus"
 	"github.com/kayiik/compa/pkg/channels"
 	"github.com/kayiik/compa/pkg/commands"
+	"github.com/kayiik/compa/pkg/config"
 	"github.com/kayiik/compa/pkg/cron"
 	runtimeevents "github.com/kayiik/compa/pkg/events"
 	"github.com/kayiik/compa/pkg/logger"
@@ -150,7 +151,7 @@ func (al *AgentLoop) resolveQuestions(
 	}
 	// The owner may take ownerQuestionTimeout to answer, so the owner is
 	// asked outside the hooks' timeout.
-	return al.askOwnerQuestions(ctx, inbound, questions)
+	return al.askOwnerQuestions(ctx, inbound, questions, id, meta)
 }
 
 // askOwnerQuestions asks the owner questions where an approval would be
@@ -160,6 +161,8 @@ func (al *AgentLoop) askOwnerQuestions(
 	ctx context.Context,
 	inbound *bus.InboundContext,
 	questions []bus.Question,
+	requestID string,
+	meta HookMeta,
 ) questionResult {
 	if al.questions == nil {
 		return questionResult{outcome: questionUnavailable, reason: questionNoChatReason}
@@ -174,13 +177,28 @@ func (al *AgentLoop) askOwnerQuestions(
 	presenter := al.questionPresenter(target.channel)
 	timeout := al.questions.timeout
 	var postedID string
+	home := config.GetHome()
+	summary := ""
+	if len(questions) > 0 {
+		summary = "Question: " + questions[0].Header
+		if n := utf8.RuneCountInString(summary); n > 100 {
+			summary = string([]rune(summary)[:97]) + "..."
+		}
+	}
 	answer, outcome, err := al.questions.prompts.wait(ctx, &operatorPrompt{
 		kind:      promptQuestion,
 		chat:      chatKey(target.channel, target.chatID, target.topicID()),
 		questions: questions,
+		requestID: requestID,
 	}, timeout, func(id string) error {
+		al.emitEvent(runtimeevents.KindQuestionWaiting, meta, QuestionRequestedPayload{QuestionID: requestID, Questions: cloneQuestions(questions)})
 		if presenter == nil {
-			return al.postApprovalRequest(ctx, target, questionText(questions))
+			if err := al.postApprovalRequest(ctx, target, questionText(questions)); err != nil {
+				return err
+			}
+			postedID = id
+			journalAdd(home, promptJournalEntry{ID: id, Kind: "question", Channel: target.channel, ChatID: target.chatID, Summary: summary})
+			return nil
 		}
 		prompt := bus.QuestionPrompt{ID: id, Questions: cloneQuestions(questions), ExpiresAt: time.Now().Add(timeout)}
 		err := presenter.ShowQuestion(ctx, target.chatID, prompt, func(answers []bus.QuestionAnswer, cancel bool) error {
@@ -188,6 +206,15 @@ func (al *AgentLoop) askOwnerQuestions(
 		})
 		if err == nil {
 			postedID = id
+			journalAdd(home, promptJournalEntry{ID: id, Kind: "question", Channel: target.channel, ChatID: target.chatID, TopicID: target.topicID(), Summary: summary})
+			// The card replaces the text message in the chat, but the
+			// enabled webhooks still get their copy: a message with no
+			// channel goes to the webhooks only.
+			notifyCtx, notifyCancel := context.WithTimeout(ctx, 5*time.Second)
+			_ = al.bus.PublishOutbound(notifyCtx, bus.OutboundMessage{
+				Content: questionText(questions), Notify: true,
+			})
+			notifyCancel()
 		}
 		return err
 	})
@@ -209,6 +236,9 @@ func (al *AgentLoop) askOwnerQuestions(
 		result = questionResult{outcome: questionUnavailable, reason: questionNotPostedReason}
 	}
 	if postedID != "" {
+		journalRemove(home, postedID)
+	}
+	if postedID != "" && presenter != nil {
 		// The turn's context may have ended: the chat is told anyway.
 		resolveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		presenter.QuestionResolved(resolveCtx, target.chatID, postedID, result.outcome)
@@ -445,11 +475,24 @@ func optionLabel(q bus.Question, label string) (string, bool) {
 // other text starting with "/" (a path, say) is an answer. Only the owner's
 // answer counts.
 func (al *AgentLoop) questionReply(ctx context.Context, msg bus.InboundMessage) (reply string, handled bool) {
-	if al.questions == nil || isScheduledTurn(ctx) {
+	if al.questions == nil || isScheduledTurn(ctx) || inboundFromAutomation(&msg.Context) {
 		return "", false
 	}
-	id, questions, waiting := al.questions.prompts.question(chatKey(msg.Channel, msg.ChatID, msg.Context.TopicID))
+	expected := ""
+	if fromVoiceCall(msg.Context) && msg.Context.Raw[bus.MetadataKeyCallControl] == "" {
+		expected = msg.Context.Raw[bus.MetadataKeyCallQuestionID]
+		if expected == "" {
+			return "", false
+		}
+	}
+	id, questions, waiting := al.questions.prompts.questionForRequest(chatKey(msg.Channel, msg.ChatID, msg.Context.TopicID), expected)
+	if expected != "" && !waiting {
+		return questionNotWaitingReply, true
+	}
 	name, isCommand := commands.CommandName(msg.Content)
+	if expected != "" {
+		isCommand = false
+	}
 	if isCommand && name != "cancel" && !al.isRegisteredCommand(name) {
 		isCommand = false
 	}
@@ -482,6 +525,9 @@ func (al *AgentLoop) questionReply(ctx context.Context, msg bus.InboundMessage) 
 		err = al.questions.respond(id, answers, false)
 	}
 	if errors.Is(err, errQuestionGone) {
+		if expected != "" {
+			return questionNotWaitingReply, true
+		}
 		// Answered or expired meanwhile: the message is an ordinary one.
 		return "", false
 	}

@@ -134,6 +134,7 @@ let requests: { method: string; path: string; body?: unknown }[] = []
 let config: unknown = CONFIG
 
 beforeEach(() => {
+  localStorage.setItem("compa-show-advanced-settings", "true")
   requests = []
   config = CONFIG
   vi.mocked(toast.error).mockClear()
@@ -229,6 +230,85 @@ function renderPage() {
 }
 
 describe("ConfigPage", () => {
+  it("keeps the Compa app card short until advanced settings are on", async () => {
+    localStorage.removeItem("compa-show-advanced-settings")
+    renderPage()
+    expect(await screen.findByText("Login Password")).toBeInTheDocument()
+    expect(
+      screen.getByRole("switch", { name: "Enable LAN Access" }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText("Service Port")).toBeNull()
+    expect(
+      screen.queryByRole("switch", { name: "Allow LAN Without Password" }),
+    ).toBeNull()
+
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Show advanced settings" }),
+    )
+
+    expect(await screen.findByText("Service Port")).toBeInTheDocument()
+    expect(
+      screen.getByRole("switch", { name: "Allow LAN Without Password" }),
+    ).toBeInTheDocument()
+  })
+
+  it("opens with the everyday settings and shows the rest on request", async () => {
+    localStorage.removeItem("compa-show-advanced-settings")
+    renderPage()
+    const toggle = await screen.findByRole("switch", {
+      name: "Show advanced settings",
+    })
+    expect(toggle).not.toBeChecked()
+    expect(
+      screen.getByRole("switch", { name: "Launch at Login" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("switch", { name: "Owner-Only Commands" }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole("region", { name: "Reset all settings" }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole("navigation", { name: "On this page" }),
+    ).toBeNull()
+    expect(screen.queryByText("Raw Config")).toBeNull()
+
+    fireEvent.click(toggle)
+
+    expect(
+      await screen.findByRole("switch", { name: "Owner-Only Commands" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("region", { name: "Reset all settings" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("navigation", { name: "On this page" }),
+    ).toBeInTheDocument()
+    expect(screen.getByText("Raw Config")).toBeInTheDocument()
+    expect(localStorage.getItem("compa-show-advanced-settings")).toBe("true")
+  })
+
+  it("keeps Launch at Login in the Compa app card", async () => {
+    renderPage()
+    const launch = await screen.findByRole("switch", {
+      name: "Launch at Login",
+    })
+    const card = launch.closest<HTMLElement>('[data-slot="card"]')
+    if (!card) throw new Error("Launch at Login is not inside a card")
+    expect(within(card).getByText("Compa app")).toBeInTheDocument()
+  })
+
+  it("keeps Factory Reset away from Save, in its own block", async () => {
+    renderPage()
+    const save = await screen.findByRole("button", { name: "Save" })
+    const block = screen.getByRole("region", { name: "Reset all settings" })
+    const reset = within(block).getByRole("button", { name: "Factory Reset" })
+    expect(save.parentElement?.contains(reset)).toBe(false)
+    expect(
+      screen.getAllByRole("button", { name: "Factory Reset" }),
+    ).toHaveLength(1)
+  })
+
   it("saves the command and logging settings with the config", async () => {
     renderPage()
     const ownerOnly = await screen.findByRole("switch", {

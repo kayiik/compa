@@ -76,6 +76,18 @@ func TestSplitHistoryForActiveTurn_ProtectsPersistedTail(t *testing.T) {
 	}
 }
 
+func TestTurnStateEventMetaIncludesParentTurnID(t *testing.T) {
+	ts := &turnState{
+		turnID:       "child",
+		agentID:      "main",
+		sessionKey:   "session",
+		parentTurnID: "parent",
+	}
+	if meta := ts.eventMeta("test", "test.path"); meta.ParentTurnID != "parent" {
+		t.Fatalf("ParentTurnID = %q, want parent", meta.ParentTurnID)
+	}
+}
+
 func TestTrimHistoryToFitContextWindow_WithProtectedTurnTailKeepsActiveTurn(t *testing.T) {
 	current := strings.Repeat("current turn ", 80)
 	history := []providers.Message{

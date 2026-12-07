@@ -1,6 +1,96 @@
 {
+  "call": {
+    "title": "ভয়েস কল",
+    "start": "কল করুন",
+    "end": "কল শেষ করুন",
+    "mute": "মিউট করুন",
+    "unmute": "মাইক চালু করুন",
+    "space": "স্পেস",
+    "duration": "কলের সময় {{value}}",
+    "captions": "কলের লাইভ ক্যাপশন",
+    "waiting": "কল শোনার সময় কথা বলুন। সহকারীর কাজ এই চ্যাটে দেখা যাবে।",
+    "noCaptions": "কোনও ক্যাপশন রেকর্ড হয়নি।",
+    "fullTranscript": "কলের সম্পূর্ণ প্রতিলিপি",
+    "tasks": "কলের কাজ",
+    "stopTask": "কাজ থামান",
+    "stopping": "থামানো হচ্ছে…",
+    "stopConfirmTitle": "বর্তমান কাজ থামাবেন?",
+    "stopConfirmDescription": "Compa এই চ্যাটের কাজটি থামাবে। ভয়েস কল চালু থাকবে।",
+    "approvalOnScreen": "চ্যাটের কার্ডে টুল অনুমোদন বা প্রত্যাখ্যান করুন। কথায় অনুমোদন দিলে টুল চালানোর অনুমতি হয় না।",
+    "ended": "কল শেষ হয়েছে। চলমান কাজ চ্যাটে চলতে থাকবে।",
+    "unconfirmed": "প্রদানকারী সংযোগ বন্ধ হওয়া নিশ্চিত করেনি।",
+    "fallbackStarted": "এই চ্যাটে হ্যান্ডস-ফ্রি চালু করা হচ্ছে।",
+    "mutedFallback": "মাইক্রোফোন মিউট থাকছে। কথা বলার জন্য প্রস্তুত হলে নিজে হ্যান্ডস-ফ্রি চালু করুন।",
+    "resumeHandsFree": "মাইক ও হ্যান্ডস-ফ্রি চালু করুন",
+    "phase": {
+      "idle": "প্রস্তুত",
+      "connecting": "সংযোগ হচ্ছে…",
+      "listening": "শুনছে",
+      "speaking": "বলছে",
+      "working": "কাজ করছে",
+      "ending": "শেষ হচ্ছে…",
+      "ended": "শেষ হয়েছে"
+    },
+    "speaker": { "owner": "আপনি", "assistant": "Compa" },
+    "task": {
+      "running": "চলছে",
+      "steered": "আপডেট হয়েছে",
+      "waiting_approval": "স্ক্রিনে অনুমোদন দিন",
+      "waiting_answer": "উত্তরের অপেক্ষায়",
+      "done": "সম্পন্ন",
+      "failed": "ব্যর্থ",
+      "stopped": "থামানো হয়েছে"
+    },
+    "error": {
+      "microphone": "মাইক্রোফোন চালু করা যায়নি। অনুমতি পরীক্ষা করুন এবং localhost বা HTTPS ব্যবহার করুন।",
+      "audio": "অডিও চালু করা যায়নি। ইনপুট ও আউটপুট ডিভাইস পরীক্ষা করুন।",
+      "playback": "অডিও বন্ধ হয়েছে। সংযোগ পরীক্ষা করে নতুন কল শুরু করুন।",
+      "network": "কলের সংযোগ বিচ্ছিন্ন হয়েছে। কাজগুলি চ্যাটে চলতে থাকবে।",
+      "protocol": "কল চালানো যায়নি। নতুন কল শুরু করুন।",
+      "provider": "কল প্রদানকারী ব্যর্থ হয়েছে। ভয়েস সেটিংস পরীক্ষা করুন।",
+      "auth": "কল প্রদানকারীর পরিচয় যাচাই হয়নি। মডেল পাতায় শংসাপত্র পরীক্ষা করুন।",
+      "quota": "কল প্রদানকারীর কোটা বা অনুরোধের সীমা শেষ হয়েছে।",
+      "not_configured": "ভয়েস সেটিংসে কলের প্রদানকারী ও মডেল বেছে নিন।",
+      "busy": "এই চ্যাটে একটি কল চলছে।",
+      "forbidden": "শুধু সাইন-ইন করা মালিক কল শুরু করতে পারেন।"
+    },
+    "settings": {
+      "title": "কল",
+      "description": "Compa এই চ্যাটে কাজ করার সময় স্বাভাবিকভাবে কথা বলুন। কল সংযুক্ত প্রদানকারীর রিয়েলটাইম মডেল ব্যবহার করে।",
+      "provider": "কল প্রদানকারী",
+      "none": "কল বন্ধ",
+      "connect": "কল সেট করতে মডেল পাতায় Gemini বা OpenAI প্রদানকারী যুক্ত করুন।",
+      "model": "কল মডেলের ID",
+      "modelHint": "প্রদানকারীর সমর্থিত Live বা নেটিভ অডিও মডেল ব্যবহার করুন।",
+      "voice": "কলের কণ্ঠ",
+      "voiceHint": "খালি রাখলে প্রদানকারীর ডিফল্ট কণ্ঠ ব্যবহার হবে।",
+      "language": "কলের ভাষা",
+      "languageHint": "en বা pt-BR-এর মতো ভাষার কোড। খালি রাখলে কথোপকথনের ভাষা ব্যবহার হবে।",
+      "maximum": "সর্বোচ্চ মিনিট",
+      "limits": "কলের সীমা ও বিকল্প ব্যবস্থা",
+      "idle": "নিষ্ক্রিয়তার সীমা (সেকেন্ড)",
+      "fallback": "কল ব্যর্থ হলে",
+      "handsFree": "হ্যান্ডস-ফ্রিতে যান",
+      "noFallback": "কল শেষ করুন",
+      "protocol": "প্রোটোকল বেছে নিন",
+      "automatic": "প্রদানকারী ও মডেল অনুযায়ী",
+      "test": "সংযোগ পরীক্ষা",
+      "testing": "পরীক্ষা হচ্ছে…",
+      "testHint": "সেটিংস সংরক্ষণ করে প্রদানকারীর একটি সংক্ষিপ্ত সংযোগ খুলে বন্ধ করে।",
+      "testPassed": "কলের সংযোগ কাজ করছে।",
+      "invalid": "উপলব্ধ প্রদানকারী, সঠিক মডেল, ভাষা ও ধনাত্মক সময়সীমা বেছে নিন।",
+      "testFailed": "কলের সংযোগ পরীক্ষা ব্যর্থ হয়েছে।"
+    },
+    "record": {
+      "title": "কল · {{duration}}",
+      "transcript": "কলের প্রতিলিপি",
+      "noTranscript": "কোনও ক্যাপশন রেকর্ড হয়নি।",
+      "saveFailed": "কলের প্রতিলিপি সংরক্ষণ করা যায়নি। নীচের ক্যাপশন এই পাতায় এখনও দেখা যাবে।"
+    }
+  },
   "navigation": {
     "chat": "চ্যাট",
+    "superpowers": "Superpowers",
     "models": "মডেল",
     "channels": "চ্যানেল",
     "agent_group": "এজেন্ট",
@@ -9,11 +99,13 @@
     "modules": "মডিউল",
     "tools": "সরঞ্জাম",
     "services": "সার্ভিস",
-    "config": "কনফিগ",
+    "config": "সেটিংস",
     "voice": "ভয়েস",
     "logs": "লগ",
     "label": "প্রধান নেভিগেশন",
-    "compitas": "Compitas"
+    "compitas": "Compitas",
+    "advanced": "উন্নত",
+    "help": "সহায়তা"
   },
   "launcherLogin": {
     "title": "সাইন ইন",
@@ -26,6 +118,13 @@
     "errorNetwork": "নেটওয়ার্ক ত্রুটি। আবার চেষ্টা করুন।"
   },
   "launcherSetup": {
+    "linkNeeded": {
+      "title": "Compa-র সেটআপ লিঙ্ক খুলুন",
+      "description": "Compa চালু হওয়ার সময় একবার ব্যবহারের লিঙ্ক দিয়ে এই পৃষ্ঠাটি খোলে। এই ঠিকানাটি সেই লিঙ্ক ছাড়া খোলা হয়েছে, তাই এখানে পাসওয়ার্ড সেট করা যাবে না।",
+      "tray": "ডেস্কটপে সিস্টেম ট্রে বা মেনু বারে Compa-র আইকনে ক্লিক করে Open Console বেছে নিন।",
+      "terminal": "টার্মিনালে বা সার্ভারে, Compa চালু হওয়ার সময় যে সেটআপ লিঙ্কটি দেখিয়েছিল সেটি ব্যবহার করুন।",
+      "signIn": "আগে থেকেই পাসওয়ার্ড আছে? সাইন ইন করুন"
+    },
     "title": "Compa-র জন্য একটি পাসওয়ার্ড সেট করুন",
     "description": "Compa-তে প্রবেশ সুরক্ষিত রাখতে একটি পাসওয়ার্ড বেছে নিন। সাইন ইন করার সময় এটি লিখতে হবে।",
     "passwordLabel": "পাসওয়ার্ড",
@@ -70,6 +169,23 @@
       "invalidSelection": "নির্বাচিত মডেলটি আর উপলব্ধ নেই। অন্য একটি মডেল বেছে নিন।"
     },
     "voice": {
+      "dictate": "বার্তা বাক্সে বলে লিখুন",
+      "recordMessage": "ভয়েস বার্তা রেকর্ড করুন",
+      "reviewRecording": "থামিয়ে শুনুন",
+      "sendRecording": "রেকর্ডিং পাঠান",
+      "messageAudio": "ভয়েস বার্তার অডিও",
+      "microphoneStarting": "মাইক্রোফোনের জন্য অপেক্ষা করা হচ্ছে…",
+      "messageSendFailed": "পাঠানো যায়নি। রেকর্ডিংটি এখানে রাখা আছে; সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+      "transcriptionFailed": "রেকর্ডিংটি লিপিবদ্ধ করা যায়নি। আপনি এটি শুনতে বা অন্য বার্তা পাঠাতে পারেন।",
+      "stopSpeaking": "কথ্য উত্তর থামান",
+      "endHandsFree": "হ্যান্ডস-ফ্রি শেষ করুন",
+      "sttLanguage": "কথ্য ভাষা",
+      "sttLanguageHint": "ভাষার কোড, যেমন en, pt বা zh। মডেলকে শনাক্ত করতে দিতে ফাঁকা রাখুন।",
+      "stopFailed": "অডিও থেমেছে, কিন্তু কাজ থামানোর অনুরোধ পাঠানো যায়নি। চ্যাটে আবার সংযোগ করে কাজটি থামান।",
+      "setupVoice": "ভয়েস সেট আপ করুন",
+      "speakRepliesHint": "টেক্সট-টু-স্পিচ মডেল সেট থাকলে চ্যাটে নতুন উত্তর পড়ে শোনান। বার্তা বাক্স থেকে প্লেব্যাক থামানো যায়।",
+      "whatsappReplies": "WhatsApp ভয়েস বার্তার অডিও উত্তর দিন",
+      "whatsappRepliesHint": "Ogg Opus ফেরত দেয় এমন টেক্সট-টু-স্পিচ মডেল প্রয়োজন। অন্য ফরম্যাট বা সংশ্লেষণ ব্যর্থ হলে টেক্সট পাঠানো হবে।",
       "unavailable": "চ্যাট অনুপলব্ধ থাকাকালীন ভয়েস ইনপুট পাঠানো যায় না।",
       "noSpeech": "কোনো কথা শনাক্ত হয়নি। মাইক্রোফোনের একটু কাছে এসে আবার চেষ্টা করুন।",
       "transcriptKept": "চ্যাট অনুপলব্ধ, তাই আপনার কথাগুলো বার্তা বাক্সে রাখা আছে।",
@@ -119,6 +235,14 @@
       "sendFailed": "পাঠানো যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
       "next": "পরবর্তী"
     },
+    "approval": {
+      "title": "{{tool}}-এর অনুমোদন প্রয়োজন",
+      "details": "বিস্তারিত",
+      "approve": "অনুমোদন",
+      "deny": "প্রত্যাখ্যান",
+      "sending": "পাঠানো হচ্ছে…",
+      "sendFailed": "পাঠানো যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+    },
     "thinking": {
       "step1": "চিন্তা করা হচ্ছে..."
     },
@@ -138,6 +262,7 @@
     "copyMessage": "বার্তা কপি করুন",
     "copyCode": "কোড কপি করুন",
     "copiedLabel": "কপি করা হয়েছে",
+    "automationOrigin": "স্বয়ংক্রিয়তা · {{name}}",
     "enableCodeWrap": "লাইন র‍্যাপ করুন",
     "disableCodeWrap": "র‍্যাপ নিষ্ক্রিয় করুন",
     "expandCode": "কোড প্রসারিত করুন",
@@ -152,6 +277,7 @@
     "deleteSessionFailed": "এই চ্যাট ইতিহাস মুছতে ব্যর্থ হয়েছে",
     "messagesCount": "{{count}}টি বার্তা",
     "sendMessage": "বার্তা পাঠান",
+    "stopTask": "কাজ থামান",
     "composeHint": "পাঠাতে Enter চাপুন, নতুন লাইনের জন্য Shift + Enter",
     "contextTitle": "প্রসঙ্গ",
     "contextDetail": "বিস্তারিত দেখুন",
@@ -177,7 +303,11 @@
       "notRunningDescription": "Compa আপনার জন্য গেটওয়ে চালু করে। এটি বন্ধ করা হয়ে থাকলে, উপরের বারের স্ট্যাটাস মেনু থেকে আবার চালু করুন।",
       "noModelTitle": "এখনও কোনো মডেল নেই",
       "noModelDescription": "চ্যাট শুরু করতে মডেল পৃষ্ঠায় একটি মডেল সেট আপ করুন: API কী দিয়ে একটি প্রোভাইডার সংযুক্ত করুন, বিনামূল্যের প্রোভাইডারগুলো চেষ্টা করুন, অথবা এক্সটেনশনের মাধ্যমে প্রোভাইডার যোগ করুন।",
-      "setUpModels": "মডেল সেট আপ করুন"
+      "setUpModels": "মডেল সেট আপ করুন",
+      "tryFree": "বিনামূল্যের মডেল চেষ্টা করুন",
+      "tryingFree": "বিনামূল্যের মডেল চেষ্টা করা হচ্ছে…",
+      "freeNote": "বিনামূল্যের মডেলগুলো অন্য কোম্পানি চালায়। আপনি যা পাঠান তা তাদের কাছে যায়।",
+      "freeNone": "কোনো বিনামূল্যের মডেল সাড়া দেয়নি। কারণ দেখতে মডেল খুলুন, অথবা সেখানে একটি প্রোভাইডার যুক্ত করুন।"
     },
     "module": {
       "label": "মডিউল",
@@ -227,6 +357,7 @@
         "restart": "গেটওয়ে পুনরায় চালু করুন"
       },
       "restartRequired": "কনফিগারেশনের পরিবর্তন কার্যকর হতে গেটওয়ে পুনরায় চালু করা প্রয়োজন।",
+      "restartFailed": "গেটওয়ে পুনরায় চালু হয়নি। উপরের স্ট্যাটাস মেনু থেকে আবার চেষ্টা করুন।",
       "state": {
         "running": "চলছে",
         "stopped": "বন্ধ",
@@ -608,7 +739,8 @@
       "connectedModels_one": "{{name}} {{count}}টি মডেলসহ সংযুক্ত হয়েছে।",
       "connectedModels_other": "{{name}} {{count}}টি মডেলসহ সংযুক্ত হয়েছে।",
       "connectedNoModels": "{{name}} সংযুক্ত হয়েছে, কিন্তু এর মডেলগুলো লোড হয়নি: {{error}}",
-      "saved": "{{name}} সংরক্ষিত হয়েছে।"
+      "saved": "{{name}} সংরক্ষিত হয়েছে।",
+      "nextStep": "পরের ধাপ: কোনো মডেলে “চ্যাটে যোগ করুন” চাপুন, তাহলে সেটি চ্যাটে বেছে নিতে পারবেন।"
     }
   },
   "channels": {
@@ -744,6 +876,20 @@
         "marketplace_empty_results": "“{{query}}”-এর সাথে কোনো ইনস্টলযোগ্য দক্ষতা মেলেনি।",
         "marketplace_idle": "কনফিগার করা রেজিস্ট্রি থেকে ইনস্টলযোগ্য দক্ষতা আবিষ্কার করতে একটি ক্ষমতার জন্য অনুসন্ধান করুন।",
         "marketplace_unavailable": "রেজিস্ট্রি অনুসন্ধান বর্তমানে অনুপলব্ধ। দক্ষতা টুল কনফিগারেশন পরীক্ষা করুন।",
+        "bundled_title": "অন্তর্ভুক্ত নির্দেশিকা",
+        "bundled_description": "Compa-র সাথে থাকা স্থানীয় নির্দেশিকা ইনস্টল করুন। রেজিস্ট্রি বা নেটওয়ার্ক অ্যাক্সেসের প্রয়োজন নেই।",
+        "bundled_loading": "অন্তর্ভুক্ত নির্দেশিকা লোড হচ্ছে...",
+        "bundled_unavailable": "অন্তর্ভুক্ত নির্দেশিকা এখন অনুপলব্ধ। আবার চেষ্টা করতে পৃষ্ঠাটি রিলোড করুন।",
+        "bundled_local": "স্থানীয়",
+        "bundled_hardware_title": "হার্ডওয়্যার নির্দেশিকা",
+        "bundled_hardware_description": "LicheeRV Nano, MaixCAM এবং NanoKVM-সহ Sipeed বোর্ডের জন্য I2C ও SPI নির্দেশিকা।",
+        "bundled_safety": "শুধু নির্দেশিকা ইনস্টল হয়। I2C, SPI ও serial টুলে বন্ধ থাকে; Devices সেটিংসে বন্ধ থাকে।",
+        "bundled_install_action": "স্থানীয়ভাবে ইনস্টল করুন",
+        "bundled_installing": "ইনস্টল হচ্ছে...",
+        "bundled_installed": "ইনস্টল করা হয়েছে",
+        "bundled_view_installed": "স্থানীয় দেখুন",
+        "bundled_install_success": "হার্ডওয়্যার নির্দেশিকা স্থানীয়ভাবে ইনস্টল হয়েছে।",
+        "bundled_install_error": "স্থানীয় হার্ডওয়্যার নির্দেশিকা ইনস্টল করতে ব্যর্থ।",
         "sort": {
           "name_asc": "নাম (A-Z)",
           "name_desc": "নাম (Z-A)",
@@ -1054,6 +1200,29 @@
       "remote_images": "রিমোট ছবি",
       "remote_images_click": "ক্লিক করলে",
       "remote_images_always": "সবসময়",
+      "automation_title": "স্বয়ংক্রিয় ট্রিগার",
+      "automation_description": "মূল এজেন্টের টার্ন শুরু করা পরিষেবার জন্য আলাদা টোকেন তৈরি করুন। প্রতিটি টোকেন শুধু নিজের টার্ন দেখতে পারে।",
+      "automation_name": "টোকেনের নাম",
+      "automation_name_placeholder": "যেমন, nightly-report",
+      "automation_create": "টোকেন তৈরি করুন",
+      "automation_creating": "তৈরি করা হচ্ছে…",
+      "automation_token_created": "টোকেন তৈরি হয়েছে",
+      "automation_token_created_hint": "এখনই কপি করুন। নিরাপত্তার জন্য Compa এই টোকেন আর কখনও দেখাবে না।",
+      "automation_raw_token": "নতুন স্বয়ংক্রিয় টোকেন",
+      "automation_copy": "কপি করুন",
+      "automation_copied": "কপি হয়েছে",
+      "automation_copy_error": "টোকেন কপি করা যায়নি। নির্বাচন করে নিজে কপি করুন।",
+      "automation_dismiss": "আমি সংরক্ষণ করেছি",
+      "automation_created": "তৈরি হয়েছে {{value}}",
+      "automation_last_used": "সর্বশেষ ব্যবহার {{value}}",
+      "automation_never": "কখনও নয়",
+      "automation_empty": "এখনও কোনও স্বয়ংক্রিয় টোকেন নেই। একটি বিশ্বস্ত পরিষেবাকে মূল এজেন্টের টার্ন শুরু করতে দিতে একটি তৈরি করুন।",
+      "automation_load_error": "স্বয়ংক্রিয় টোকেন লোড করা যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন।",
+      "automation_create_error": "স্বয়ংক্রিয় টোকেন তৈরি করা যায়নি।",
+      "automation_revoke": "বাতিল করুন",
+      "automation_revoke_title": "স্বয়ংক্রিয় টোকেন বাতিল করবেন?",
+      "automation_revoke_description": "{{name}} সঙ্গে সঙ্গে অ্যাক্সেস হারাবে। এটি ব্যবহার করা পরিষেবাগুলোকে নতুন টোকেন দিতে হবে।",
+      "automation_revoke_error": "স্বয়ংক্রিয় টোকেন বাতিল করা যায়নি।",
       "evolution_section_hint": "এজেন্টকে সম্পন্ন টার্ন থেকে শিখতে দিন এবং দক্ষতার উন্নতি প্রস্তুত করুন।",
       "evolution_enabled": "ইভোলিউশন সক্ষম করুন",
       "evolution_enabled_hint": "সম্পন্ন টার্নের জন্য শেখার ডেটা রেকর্ড করুন। ড্রাফ্ট এবং অ্যাপ্লাই মোড দক্ষতা আপডেটও তৈরি করতে পারে।",
@@ -1119,7 +1288,7 @@
         "logging": "লগিং"
       },
       "open_raw": "র কনফিগ",
-      "back_to_visual": "ভিজ্যুয়াল কনফিগ",
+      "back_to_visual": "সেটিংসে ফিরুন",
       "raw_json_title": "র JSON কনফিগারেশন",
       "json_placeholder": "বৈধ JSON কনফিগারেশন লিখুন...",
       "save_success": "কনফিগারেশন সফলভাবে সংরক্ষিত হয়েছে।",
@@ -1141,7 +1310,7 @@
       "groups": {
         "access": {
           "title": "অ্যাক্সেস ও চালু হওয়া",
-          "description": "কীভাবে Compa-তে পৌঁছাবেন: এর ঠিকানা, নেটওয়ার্ক অ্যাক্সেস ও পাসওয়ার্ড।"
+          "description": "কীভাবে Compa-তে পৌঁছাবেন: পাসওয়ার্ড, লগইনে চালু হওয়া, নেটওয়ার্ক অ্যাক্সেস ও ঠিকানা।"
         },
         "agent": {
           "title": "এজেন্ট",
@@ -1153,7 +1322,7 @@
         },
         "advanced": {
           "title": "উন্নত",
-          "description": "আগের কাজ থেকে শেখা, হার্ডওয়্যার ডিভাইস এবং লগইনের সময় চালু হওয়া।"
+          "description": "আগের কাজ থেকে শেখা, হার্ডওয়্যার ডিভাইস এবং লগিং।"
         }
       },
       "errors": {
@@ -1173,7 +1342,12 @@
         "json": "{{label}} অবশ্যই বৈধ JSON হতে হবে।",
         "json_object": "{{label}} অবশ্যই একটি JSON অবজেক্ট হতে হবে।",
         "json_string": "{{label}}.{{key}} অবশ্যই একটি স্ট্রিং হতে হবে।"
-      }
+      },
+      "reset_section_title": "সব সেটিংস রিসেট করুন",
+      "reset_section_desc": "সব সেটিংস ডিফল্টে ফিরিয়ে দেয়। আপনার API কী ও সাইন-ইনের তথ্য থাকে, আর আগে বর্তমান সেটিংসের একটি ব্যাকআপ রাখা হয়।",
+      "allow_lan_without_password_hint": "বন্ধ রাখাই নিরাপদ। চালু থাকলে পাসওয়ার্ড সেট করার আগেই Compa আপনার নেটওয়ার্ক থেকে সংযোগ গ্রহণ করে, যাতে অন্য ডিভাইস থেকে প্রথমবারের সেটআপ করা যায়।",
+      "show_advanced": "উন্নত সেটিংস দেখান",
+      "show_advanced_hint": "নেটওয়ার্কের খুঁটিনাটি, এজেন্টের সীমা, টুল, অটোমেশন ও লগিং। বেশিরভাগ মানুষের এগুলো কখনও দরকার হয় না।"
     },
     "logs": {
       "log_level_error": "লগ লেভেল আপডেট করতে ব্যর্থ।",
@@ -1189,7 +1363,7 @@
     "skip": "ট্যুর এড়িয়ে যান",
     "prev": "পূর্ববর্তী",
     "next": "পরবর্তী",
-    "finish": "শেষ করুন",
+    "finish": "মডেল সেট আপ করুন",
     "welcome": {
       "title": "Compa-এ স্বাগতম",
       "description": "Compa আপনার নিজের AI সহকারী, যা এই কম্পিউটারে চলে। এটি চ্যাট করে, সরঞ্জাম ব্যবহার করে এবং আপনার ফাইল নিয়ে কাজ করে। চলুন সেট আপ করে নিই — মাত্র এক মুহূর্ত লাগবে।"
@@ -1278,6 +1452,9 @@
     "backToChat": "চ্যাটে ফিরে যান"
   },
   "compitas": {
+    "removeConfirmTitle": "{{name}} সরাবেন?",
+    "removeCompitaBody": "এর চ্যাট ও ফাইল ডিস্কে নিজের ফোল্ডারেই থেকে যায়। এটি কোনো লক্ষ্যে কাজ করতে থাকলে আগে লক্ষ্যটি থামান: এখানে সরালে সেই কাজ থামে না।",
+    "removeComputeBody": "Compa এই মেশিনটি আর ব্যবহার করবে না। এতে থাকা কিছুই মোছা হয় না। যে মেশিনে এখনও Compitas আছে সেটি সরানো যায় না।",
     "title": "Compitas",
     "intro": "Compitas হল সবসময় চালু থাকা সহকর্মী এজেন্ট। প্রতিটি আপনার বেছে নেওয়া মেশিনে চলে এবং তার নিজস্ব ওয়ার্কস্পেস ও চ্যাট থাকে। এটি ঐচ্ছিক এবং ডিফল্টভাবে বন্ধ থাকে।",
     "enable": "Compitas সাপোর্ট সক্ষম করুন",
@@ -1292,6 +1469,7 @@
     "newToken": "নতুন টোকেন",
     "remove": "সরান",
     "computeName": "মেশিনের নাম",
+    "publicUrlPlaceholder": "Compa-এর পাবলিক URL (বহির্গামী সংযোগের জন্য)",
     "addCompute": "মেশিন যোগ করুন",
     "runThis": "{{minutes}} মিনিটের মধ্যে অন্য মেশিনে এটি চালান। এটি এখান থেকে Compa কার্নেল নামিয়ে নেয়, তাই এই Compa-তে পৌঁছাতে পারা চাই; নিজের নেটওয়ার্কের বাইরে HTTPS ব্যবহার করুন। টোকেনটি একবারই কাজ করে।",
     "runThisManual": "সেখানে কি আগেই compa-kernel আছে? এটি দিয়ে নথিভুক্ত করুন:",
@@ -1371,5 +1549,155 @@
     "dockWaiting": "Compitas · {{n}}টি আপনার অপেক্ষায়",
     "dockOpen": "Compitas",
     "dockClose": "Compitas প্যানেল বন্ধ করুন"
+  },
+  "m3": {
+    "temporaryChat": "অস্থায়ী চ্যাট",
+    "temporaryChatHint": "এই টার্ন চ্যাট ইতিহাস বা মেমরি পড়ে বা সংরক্ষণ করে না",
+    "search": "খুঁজুন",
+    "searchHint": "চ্যাট খুঁজুন (Ctrl+K)",
+    "searchChats": "চ্যাট খুঁজুন",
+    "searchPlaceholder": "শিরোনাম ও বার্তার লেখা খুঁজুন",
+    "noSearchResults": "কোনো মিল পাওয়া যায়নি",
+    "mentionSuggestions": "মেনশন পরামর্শ",
+    "hygiene": "চ্যাট পরিচ্ছন্নতা",
+    "editLast": "শেষ বার্তা সম্পাদনা",
+    "regenerateLast": "আবার তৈরি করুন",
+    "branchLast": "চ্যাট শাখা করুন",
+    "exportMarkdown": "Markdown রপ্তানি",
+    "invalidAttachment": "অসমর্থিত অ্যাটাচমেন্ট: {{name}}",
+    "attachmentTooLarge": "{{name}} {{size}} অতিক্রম করেছে",
+    "attachmentReadFailed": "{{name}} পড়া যায়নি",
+    "roster": {
+      "title": "ওয়ার্কস্পেস",
+      "search": "ওয়ার্কস্পেস খুঁজুন",
+      "label": "ওয়ার্কস্পেস তালিকা",
+      "sections": "ওয়ার্কস্পেস বিভাগ",
+      "compitas": "Compitas",
+      "goals": "লক্ষ্য",
+      "empty": "কোনো মিল থাকা Compita নেই",
+      "idle": "নিষ্ক্রিয়"
+    },
+    "inspector": {
+      "emptyTitle": "কম্পিউটার ইন্সপেক্টর",
+      "label": "কম্পিউটার পরিদর্শক",
+      "tabsLabel": "Compita কম্পিউটার ট্যাব",
+      "overview": "সংক্ষিপ্ত",
+      "computer": "কম্পিউটার",
+      "tasks": "কাজ",
+      "memory": "মেমরি",
+      "setup": "সেটআপ",
+      "noDescription": "কোনো বর্ণনা নেই",
+      "isolation": "বিচ্ছিন্নতা",
+      "approvals": "অনুমোদন",
+      "browserOff": "এই Compita-তে ব্রাউজার চালু নেই।",
+      "files": "ওয়ার্কস্পেস ফাইল",
+      "noFiles": "হোস্ট-যাচাইকৃত ফাইল নেই",
+      "objective": "লক্ষ্য",
+      "noObjective": "কোনো লক্ষ্য নেই",
+      "noApprovals": "কোনো অনুমোদন অপেক্ষমাণ নেই",
+      "noMemory": "কোনো মেমরি তথ্য নেই",
+      "compute": "কম্পিউট",
+      "model": "মডেল",
+      "defaultModel": "ডিফল্ট",
+      "selectCompita": "একটি Compita বেছে নিন"
+    },
+    "compitaTabs": {
+      "label": "Compita ওয়ার্কস্পেস",
+      "chat": "চ্যাট",
+      "computer": "কম্পিউটার",
+      "tasks": "কাজ",
+      "memory": "মেমরি",
+      "setup": "সেটআপ"
+    },
+    "compitaComputer": {
+      "browserOff": "এই Compita-তে ব্রাউজার চালু নেই।"
+    },
+    "compitaMemory": {
+      "notice": "Compita মেমরি ও উত্স ledger-ভিত্তিক মেমরি দৃশ্যে পরিচালিত হয়।"
+    }
+  },
+  "m4": {
+    "title": "সুপারপাওয়ার",
+    "tabsLabel": "M4 সুপারপাওয়ার",
+    "tabs": {
+      "rooms": "রুম",
+      "templates": "টেমপ্লেট",
+      "playbooks": "প্লেবুক",
+      "connectors": "কানেক্টর",
+      "onboarding": "শুরু করুন"
+    },
+    "rooms": {
+      "name": "রুমের নাম",
+      "lead": "লিড Compita",
+      "members": "সদস্য (কমা দিয়ে আলাদা)",
+      "create": "রুম তৈরি করুন",
+      "empty": "কোনো শেয়ার্ড লক্ষ্যের রুম নেই",
+      "leadLabel": "লিড",
+      "archive": "আর্কাইভ",
+      "restore": "পুনরুদ্ধার"
+    },
+    "templates": {
+      "install": "টেমপ্লেট ইনস্টল করুন",
+      "saveChat": "চ্যাটকে স্কিল হিসেবে সংরক্ষণ করুন",
+      "name": "স্কিলের নাম",
+      "chat": "চ্যাট ট্রান্সক্রিপ্ট",
+      "routine": "নিষ্ক্রিয় রুটিন তৈরি করুন",
+      "save": "স্কিল সংরক্ষণ করুন",
+      "disable": "নিষ্ক্রিয় করুন",
+      "enable": "সক্রিয় করুন"
+    },
+    "playbooks": {
+      "name": "প্লেবুকের নাম",
+      "worker": "কর্মী Compita",
+      "reviewer": "পর্যালোচক Compita",
+      "create": "প্লেবুক তৈরি করুন",
+      "empty": "কোনো প্লেবুক নেই",
+      "run": "চালান",
+      "steps": "{{count}}টি ধাপ"
+    },
+    "connectors": {
+      "configured": "কনফিগার করা হয়েছে",
+      "configure": "কনফিগার করুন",
+      "comingSoon": "শীঘ্রই আসছে",
+      "compita": "Compita ID",
+      "token": "অ্যাক্সেস টোকেন (লোকালি সংরক্ষিত, আর দেখানো হবে না)",
+      "readOnlyNote": "কানেক্টর শুধু পড়ার জন্য। শুধু পড়ার অনুমতিযুক্ত টোকেন ব্যবহার করুন।"
+    },
+    "onboarding": {
+      "free": "বিনামূল্যের প্রদানকারী",
+      "local": "লোকাল প্রদানকারী",
+      "none": "কোনো লোকাল প্রদানকারী পাওয়া যায়নি",
+      "target": "লক্ষ্য (ollama:মডেল)",
+      "verify": "যাচাই করুন",
+      "verified": "প্রথম উত্তর প্রস্তুত",
+      "notVerified": "যাচাই হয়নি"
+    }
+  },
+  "m5": {
+    "desktop": {
+      "title": "Desktop maintenance",
+      "description": "Back up or restore this computer's Compa data, preview redacted diagnostics, update, or delete owned data.",
+      "backup": "Create backup",
+      "creating": "Creating...",
+      "backupSuccess": "Compa backup created.",
+      "restore": "Restore",
+      "restorePlaceholder": "Full path to a Compa backup ZIP",
+      "restoreRequired": "Choose a backup archive path.",
+      "restoreSuccess": "Compa data restored.",
+      "preview": "Preview diagnostics",
+      "export": "Export diagnostics",
+      "exportSuccess": "Redacted diagnostics exported",
+      "update": "Check and update",
+      "updating": "Updating...",
+      "updateSuccess": "Compa update completed.",
+      "updateIdle": "No update pending.",
+      "restartRequired": "Restart required for {{version}}.",
+      "delete": "Delete owned data",
+      "deleteConfirmTitle": "Delete all owned Compa data?",
+      "deleteConfirmDescription": "This removes the Compa home and all files owned there. Files outside it are not removed.",
+      "deleteSuccess": "Owned Compa data deleted.",
+      "cancel": "Cancel",
+      "error": "The maintenance operation failed."
+    }
   }
 }

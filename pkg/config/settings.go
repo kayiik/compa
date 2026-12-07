@@ -70,6 +70,12 @@ func (c *Config) ValidateSettings() error {
 	if c == nil {
 		return nil
 	}
+	if err := c.Voice.Validate(); err != nil {
+		return err
+	}
+	if err := c.ValidateVoiceCallTarget(); err != nil {
+		return err
+	}
 	if t := strings.TrimSpace(c.Tools.Message.Targets); t != "" &&
 		t != MessageTargetsCurrentChat && t != MessageTargetsAny {
 		return fmt.Errorf("tools.message.targets %q must be current_chat or any", t)

@@ -8,7 +8,9 @@
 
 # Local runtime state (never committed)
 /.runtime/
-/modules/
+/modules/*
+!/modules/whatsapp/
+!/modules/whatsapp/**
 *.db
 *.db-wal
 *.db-shm
@@ -45,3 +47,10 @@ backend.exe
 .brains/
 build/
 .cache/
+
+# Desktop shell tooling and Rust build output
+/desktop/tauri/node_modules/
+/desktop/tauri/dist/
+/desktop/tauri/src-tauri/target/
+/desktop/tauri/src-tauri/binaries/
+*.flock

@@ -175,4 +175,27 @@ describe("the chat connection", () => {
     second.open()
     expect(getChatState().questionsBySession[session]).toBeUndefined()
   })
+
+  it("never sends an ended hands-free utterance after reconnecting", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    vi.resetModules()
+    const controller = await import("./controller")
+    const { updateGatewayStore } = await import("@/store/gateway")
+    const { getChatState } = await import("@/store/chat")
+    updateGatewayStore({ status: "running" })
+    controller.initializeChatStore()
+    const socket = FakeSocket.instances[0]
+    const abort = new AbortController()
+    const pending = controller.sendChatMessageWhenReady(
+      { content: "late speech", voiceText: true },
+      5000,
+      abort.signal,
+    )
+    abort.abort()
+    socket.open()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(await pending).toBe(false)
+    expect(socket.sent).toEqual([])
+    expect(getChatState().messages).toEqual([])
+  })
 })

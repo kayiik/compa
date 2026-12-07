@@ -7,6 +7,113 @@ Notable changes to Compa, newest first. Versions follow
 
 ### Added
 
+- Isolated runs can use launcher `-port 0` and `gateway.port: 0`; the dashboard
+  prints its bound address and the gateway records its actual port in the PID
+  file, without rewriting the saved config.
+- Voice calls with Gemini Live and GPT-Live, using Compa's existing chat agent
+  for delegated work. The chat panel shows captions and task state, with mute,
+  confirmed Stop task and independent End call controls. Voice settings selects
+  the call target and limits, tests the connection and configures hands-free
+  fallback. Calls save a collapsible text record, separate from agent history;
+  deleting the chat removes it. Provider keys remain server-side.
+
+- Hands-free sentence playback while replies stream, a persistent microphone
+  with adaptive barge-in, explicit task cancellation on End, and an optional
+  speech-to-text language (`voice.stt_language`).
+- Web voice messages: record, review, send or cancel; play the original audio
+  with its transcript, including after reopening the session. Failed or silent
+  transcription keeps the recording without starting an agent turn. Deleting
+  the session deletes its recordings.
+- Optional Ogg Opus voice-note replies on WhatsApp, using the configured
+  text-to-speech target (`voice.reply_to_voice_notes`). Other formats or a
+  synthesis/upload failure fall back to text.
+- Approval requests show as a card in the web chat, with Approve and Deny,
+  instead of a message to answer with `/approve` or `/deny`. Other chats keep
+  the message, which still works everywhere.
+- Releases publish version-matched Compita and browser images for Linux amd64
+  and arm64. A compute downloads a missing image before starting an isolated
+  turn and shows pull progress or failure in the Compita's panel. Source builds
+  keep using the images made by `make compita-images`.
+- Automation triggers: n8n, Home Assistant, a script or any other tool can hand
+  Compa a task. Create a token under Access & startup in the settings, then send
+  the task to `POST /api/agent/turns` with that token. The task runs as a chat
+  turn, approval rules apply as usual, and each token is rate limited and can be
+  revoked.
+
+### Changed
+
+- A Stop button beside Send in the chat shows while Compa is working on a
+  reply and stops the task, as typing `/stop` does.
+- A "Try free models" button in the empty chat of a new install connects the
+  free providers without leaving Chat, and says that other companies run them.
+- A Help link at the bottom of the sidebar opens Compa's guide.
+- The sidebar now shows Chat, Models, Channels, Voice and Settings; Compitas,
+  Skill hub, Skills, Modules, Tools and Logs sit in one Advanced group that is
+  closed at first and remembers when it is opened.
+- On the Models page, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq,
+  Mistral AI and DeepSeek now come first among the providers that take an API
+  key.
+- The "Gateway restart required" notice now has a Restart gateway button and
+  stays on screen for ten seconds.
+- The setup page, opened without Compa's one-time link, now says where to get
+  the link instead of showing a password form that could not work.
+- Removing a Compita or another computer on the Compitas page now asks first,
+  and says that a Compita's files stay on disk and its running work is not
+  stopped.
+- Browser recording uses shared AudioWorklet capture and PCM utilities instead
+  of ScriptProcessorNode. Voice mode names are `push_to_talk` and `hands_free`;
+  older `cascade` and `live` names remain accepted when loading settings.
+- `/stop` cancels voice transcription/intake as well as a model turn, while
+  preserving messages sent afterwards. Hands-free has no 90-second reply limit.
+- Dictation fills the message box for editing instead of immediately sending.
+  Browser spoken replies default on with text-to-speech (`voice.speak_replies`),
+  and stop when recording starts or the owner presses Stop.
+- Built on llmgw-core 0.0.3: Google Gemini models return structured output
+  when a request asks for it, and Edge text-to-speech no longer asks for a
+  base URL.
+- Compita images default to a non-root user; Unix container turns still use the
+  directory owner's UID/GID for private bind-mounted homes.
+- The welcome tour's last button is now "Set up models" and opens the Models
+  page instead of only closing the tour.
+- On Models, **Try free providers** is the main button until a model is in Chat.
+- After you connect a provider, the confirmation says the next step: add one of
+  its models to Chat.
+- Factory Reset moved out of the Save row into its own block at the bottom of
+  the settings page.
+- **Allow LAN Without Password** has a line that says what it does and that off
+  is safer.
+- The **Config** page is now called **Settings**, in the sidebar and in the
+  guides.
+- Launch at Login moved from the Devices settings to the Compa app card, beside
+  the password and network access.
+- The Settings page opens with the everyday settings only: password, Launch at
+  Login and network access. A "Show advanced settings" switch, remembered in the
+  browser, brings back the other groups, the automation tokens, the reset block
+  and Raw Config.
+- On the Settings page, the "Compa app" card shows its service port, network
+  ranges, allowed hosts, proxies and remote-images choice only with "Show
+  advanced settings" on.
+
+### Removed
+
+- The unused Discord-era voice orchestrator, audio-chunk/control bus APIs,
+  voice-capability startup logging and pion RTP/WebRTC dependencies. Current
+  web, WhatsApp and Slack transcription paths remain in the agent.
+
+### Fixed
+
+- Gateway readiness waits until its reload and shutdown controls are installed,
+  so a ready gateway can be stopped immediately through its authenticated API.
+- The Tools page no longer says that shell commands run in a sandbox. They run
+  as your user account, starting in the workspace folder.
+- The Compitas page scrolls, so its lower sections can be reached in a short
+  window or on a phone.
+- The Modules page scrolls when its content is taller than the window.
+
+## 0.0.3 - 2026-10-13
+
+### Added
+
 - The agent can ask you questions with choices (the `ask_user` tool) and wait
   for your answer: the web chat shows the options (new `question.*` frames),
   other chats a numbered list you answer with option numbers, your own words or

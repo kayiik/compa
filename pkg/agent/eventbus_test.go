@@ -4,9 +4,11 @@ import (
 	"context"
 	"os"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/kayiik/compa/pkg/approval"
 	"github.com/kayiik/compa/pkg/bus"
 	"github.com/kayiik/compa/pkg/config"
 	runtimeevents "github.com/kayiik/compa/pkg/events"
@@ -100,6 +102,52 @@ func TestAgentLoop_PublishesRuntimeEvents(t *testing.T) {
 	}
 }
 
+func TestAgentLoopCriticalRuntimeEventsRespectBlockingSubscribers(t *testing.T) {
+	runtimeBus := runtimeevents.NewBus()
+	al := &AgentLoop{runtimeEvents: runtimeBus}
+	t.Cleanup(func() { _ = runtimeBus.Close() })
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var handled atomic.Int32
+	sub, err := runtimeBus.Channel().OfKind(runtimeevents.KindAgentTurnEnd).Subscribe(
+		context.Background(),
+		runtimeevents.SubscribeOptions{Buffer: 1, Backpressure: runtimeevents.Block},
+		func(context.Context, runtimeevents.Event) error {
+			if handled.Add(1) == 1 {
+				close(started)
+				<-release
+			}
+			return nil
+		},
+	)
+	if err != nil {
+		t.Fatalf("Subscribe() error = %v", err)
+	}
+	t.Cleanup(func() { _ = sub.Close() })
+
+	evt := runtimeevents.Event{Kind: runtimeevents.KindAgentTurnEnd}
+	al.publishRuntimeEvent(evt)
+	<-started
+	al.publishRuntimeEvent(evt)
+	thirdPublished := make(chan struct{})
+	go func() {
+		al.publishRuntimeEvent(evt)
+		close(thirdPublished)
+	}()
+	select {
+	case <-thirdPublished:
+		t.Fatal("critical runtime event was dropped instead of waiting for the tracker")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case <-thirdPublished:
+	case <-time.After(time.Second):
+		t.Fatal("critical runtime event did not resume after the tracker drained")
+	}
+}
+
 type scriptedToolProvider struct {
 	calls int
 }
@@ -149,6 +197,7 @@ func TestAgentLoop_EmitsMinimalTurnEvents(t *testing.T) {
 				MaxToolIterations: 10,
 			},
 		},
+		Tools: config.ToolsConfig{Approval: approval.Policy{Default: approval.AllowOnce}},
 	}
 
 	msgBus := bus.NewMessageBus()
@@ -302,6 +351,7 @@ func TestAgentLoop_EmitsSteeringAndSkippedToolEvents(t *testing.T) {
 				MaxToolIterations: 10,
 			},
 		},
+		Tools: config.ToolsConfig{Approval: approval.Policy{Default: approval.AllowOnce}},
 	}
 
 	tool1ExecCh := make(chan struct{})

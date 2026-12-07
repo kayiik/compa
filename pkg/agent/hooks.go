@@ -1052,6 +1052,14 @@ func cloneProviderMessages(messages []providers.Message) []providers.Message {
 	cloned := make([]providers.Message, len(messages))
 	for i, msg := range messages {
 		cloned[i] = msg
+		if msg.Voice != nil {
+			voice := *msg.Voice
+			cloned[i].Voice = &voice
+		}
+		if msg.VoiceCall != nil {
+			call := *msg.VoiceCall
+			cloned[i].VoiceCall = &call
+		}
 		if len(msg.Media) > 0 {
 			cloned[i].Media = append([]string(nil), msg.Media...)
 		}

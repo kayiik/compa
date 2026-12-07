@@ -11,14 +11,17 @@ import (
 
 // Job is one message for a Compita, handed to the compute that hosts it.
 type Job struct {
-	ID        string    `json:"id"`
-	CompitaID string    `json:"compita_id"`
-	Isolation Isolation `json:"isolation"`
-	Session   string    `json:"session"`
-	Message   string    `json:"message"`
-	Depth     int       `json:"depth,omitempty"`
-	Approvals string    `json:"approvals,omitempty"`
-	Browser   bool      `json:"browser,omitempty"`
+	ID         string    `json:"id"`
+	CompitaID  string    `json:"compita_id"`
+	Isolation  Isolation `json:"isolation"`
+	Session    string    `json:"session"`
+	Message    string    `json:"message"`
+	Generation int       `json:"generation,omitempty"`
+	ModelRoute string    `json:"model_route,omitempty"`
+	Temporary  bool      `json:"temporary,omitempty"`
+	Depth      int       `json:"depth,omitempty"`
+	Approvals  string    `json:"approvals,omitempty"`
+	Browser    bool      `json:"browser,omitempty"`
 	// Connections are the Compita's own MCP servers.
 	Connections map[string]Connection `json:"connections,omitempty"`
 	// Events asks the compute to report the turn as it runs.
@@ -30,9 +33,10 @@ type Job struct {
 
 // Result is a compute's answer to a Job.
 type Result struct {
-	JobID string `json:"job_id"`
-	Reply string `json:"reply"`
-	Error string `json:"error,omitempty"`
+	JobID      string `json:"job_id"`
+	Reply      string `json:"reply"`
+	Error      string `json:"error,omitempty"`
+	Generation int    `json:"generation,omitempty"`
 }
 
 // ErrOffline means no compute picked the job up in time.
@@ -163,6 +167,9 @@ func (b *Broker) SubmitStream(ctx context.Context, computeID string, job Job, on
 		return Result{}, ErrOffline
 	}
 	job.ID = randomToken(18)
+	if job.Generation == 0 {
+		job.Generation = 1
+	}
 	job.Events = onEvent != nil
 	done := make(chan Result, 1)
 	b.waiting[job.ID], b.owner[job.ID] = done, computeID

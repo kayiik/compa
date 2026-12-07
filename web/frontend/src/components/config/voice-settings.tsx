@@ -14,6 +14,7 @@ import {
   listProviderInstances,
   listProviderTargets,
 } from "@/api/provider-instances"
+import { CallSettings } from "@/components/config/call-settings"
 import { instanceDisplayName } from "@/components/models/provider-model"
 import {
   SearchableSelect,
@@ -40,6 +41,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { validCallConfig } from "@/features/call/settings"
 import { useVoiceRecording } from "@/features/voice/use-voice-recording"
 import {
   NoSpeechError,
@@ -60,12 +62,15 @@ import {
 
 const EMPTY: VoiceConfig = {
   enabled: false,
-  mode: "cascade",
+  mode: "push_to_talk",
   stt_target: "",
+  stt_language: "",
   stt_via_chat: false,
   tts_target: "",
   tts_voice: "",
   echo_transcription: false,
+  speak_replies: true,
+  reply_to_voice_notes: false,
 }
 
 // Target picker values that are not targets: no target, and a target typed
@@ -172,6 +177,10 @@ export function VoiceSettings() {
   const canHandsFree = capabilities.dictation && capabilities.spokenReplies
 
   const save = async (quiet = false) => {
+    if (!validCallConfig(config.call)) {
+      toast.error(t("call.settings.invalid"))
+      return false
+    }
     if (
       config.enabled &&
       !config.stt_target.trim() &&
@@ -185,7 +194,7 @@ export function VoiceSettings() {
       // Hands-free needs both directions; without them voice is push-to-talk.
       const updated = await updateVoiceConfig({
         ...config,
-        mode: canHandsFree ? config.mode : "cascade",
+        mode: canHandsFree ? config.mode : "push_to_talk",
       })
       setConfig({ ...EMPTY, ...updated })
       setTyping(NOT_TYPING)
@@ -352,7 +361,7 @@ export function VoiceSettings() {
             hint={canHandsFree ? t("voice.modeHint") : t("voice.modeNeedsBoth")}
           >
             <Select
-              value={canHandsFree ? config.mode : "cascade"}
+              value={canHandsFree ? config.mode : "push_to_talk"}
               disabled={!canHandsFree}
               onValueChange={(mode) =>
                 setConfig((current) => ({
@@ -365,10 +374,12 @@ export function VoiceSettings() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="cascade">
+                <SelectItem value="push_to_talk">
                   {t("chat.voice.pushToTalk")}
                 </SelectItem>
-                <SelectItem value="live">{t("voice.handsFree")}</SelectItem>
+                <SelectItem value="hands_free">
+                  {t("voice.handsFree")}
+                </SelectItem>
               </SelectContent>
             </Select>
           </Field>
@@ -403,6 +414,24 @@ export function VoiceSettings() {
             t("voice.sttModel"),
             t("voice.sttModelHint"),
           )}
+          <Field
+            label={t("chat.voice.sttLanguage")}
+            hint={t("chat.voice.sttLanguageHint")}
+            htmlFor="voice-language"
+          >
+            <Input
+              id="voice-language"
+              value={config.stt_language ?? ""}
+              onChange={(event) =>
+                setConfig((current) => ({
+                  ...current,
+                  stt_language: event.target.value,
+                }))
+              }
+              placeholder="en"
+              spellCheck={false}
+            />
+          </Field>
           {optionsLoaded &&
             !config.stt_via_chat &&
             options.stt.length === 0 && (
@@ -526,9 +555,32 @@ export function VoiceSettings() {
               setConfig((current) => ({ ...current, echo_transcription }))
             }
           />
+          <SwitchCardField
+            label={t("chat.voice.autoSpeak")}
+            hint={t("chat.voice.speakRepliesHint")}
+            checked={config.speak_replies !== false}
+            onCheckedChange={(speak_replies) =>
+              setConfig((current) => ({ ...current, speak_replies }))
+            }
+          />
+          <SwitchCardField
+            label={t("chat.voice.whatsappReplies")}
+            hint={t("chat.voice.whatsappRepliesHint")}
+            checked={config.reply_to_voice_notes === true}
+            disabled={!config.tts_target.trim()}
+            onCheckedChange={(reply_to_voice_notes) =>
+              setConfig((current) => ({ ...current, reply_to_voice_notes }))
+            }
+          />
         </CardContent>
       </Card>
 
+      <CallSettings
+        value={config.call}
+        onChange={(call) => setConfig((current) => ({ ...current, call }))}
+        onSave={() => save(true)}
+        disabled={saving}
+      />
       <div className="flex justify-end">
         <Button type="button" disabled={saving} onClick={() => void save()}>
           <IconDeviceFloppy className="size-4" />

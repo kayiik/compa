@@ -1,4 +1,5 @@
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react"
+import { useNavigate } from "@tanstack/react-router"
 import { useAtom } from "jotai"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { useEffect, useState } from "react"
@@ -30,6 +31,7 @@ export function TourGuide() {
   const [, setCurrentStep] = useAtom(tourCurrentStepAtom)
   const [, setIsActive] = useAtom(tourIsActiveAtom)
   const { goToNextStep, goToPrevStep } = useTourActions()
+  const navigate = useNavigate()
   // The highlight and the card follow the target when the window resizes.
   const [, setViewportVersion] = useState(0)
   useEffect(() => {
@@ -75,6 +77,8 @@ export function TourGuide() {
     setCurrentStep(nextStep)
     if (nextStep === "completed") {
       setIsActive(false)
+      // The last card is about models, so finishing the tour opens Models.
+      void navigate({ to: "/models" })
     }
   }
 

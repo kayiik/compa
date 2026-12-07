@@ -710,9 +710,10 @@ func (t *CronTool) checkCommand(ctx context.Context, jobName string, args map[st
 	}
 	policyTool, _ := approval.Describe(call.Tool, t.execTool)
 	switch t.policy.Decide(policyTool, call.Origin).Action {
-	case approval.Allow:
+	case approval.AllowOnce:
 		return nil
-	case approval.Ask:
+	case approval.Allow, approval.Ask:
+		// A scheduled run is never allowed outright: it needs the owner.
 		return errors.New("The owner's approval is needed, and there is no chat to ask the owner in.")
 	case approval.Hide:
 		return fmt.Errorf("Tool %q is not available.", call.Tool)

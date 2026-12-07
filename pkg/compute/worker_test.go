@@ -50,7 +50,7 @@ func TestContainerCommandMountsOnlyOwnDir(t *testing.T) {
 	for _, a := range cmd.Args {
 		joined += a + " "
 	}
-	for _, need := range []string{"docker run --rm", r.CompitaHome("ana") + ":/data", DefaultImage, "agent -s s -m hi"} {
+	for _, need := range []string{"docker run --rm", r.CompitaHome("ana") + ":/data", DefaultImage(), "agent -s s -m hi"} {
 		if !contains(joined, need) {
 			t.Fatalf("missing %q in %q", need, joined)
 		}

@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
 import { formatMessageTime } from "@/hooks/use-web-chat"
 import { cn } from "@/lib/utils"
-import type { ChatAttachment } from "@/store/chat"
+import type { ChatAttachment, ChatVoiceMessage } from "@/store/chat"
 
 interface UserMessageProps {
   content: string
+  origin?: string
   attachments?: ChatAttachment[]
   timestamp?: string | number
+  voice?: ChatVoiceMessage
 }
 
 const EMPTY_ATTACHMENTS: ChatAttachment[] = []
@@ -20,12 +22,23 @@ const EMPTY_ATTACHMENTS: ChatAttachment[] = []
 // reply does not re-render the whole transcript.
 export const UserMessage = memo(function UserMessage({
   content,
+  origin,
   attachments = EMPTY_ATTACHMENTS,
   timestamp = "",
+  voice,
 }: UserMessageProps) {
   const { t } = useTranslation()
   const { copy, isCopied } = useCopyToClipboard()
-  const hasText = content.trim().length > 0
+  const voiceMarker = voice?.transcript
+    ? `[voice: ${voice.transcript}]`
+    : "[voice]"
+  const visibleContent =
+    !voice?.url && voice?.transcript
+      ? voice.transcript
+      : voice && content.endsWith(voiceMarker)
+        ? content.slice(0, -voiceMarker.length).trim()
+        : content
+  const hasText = visibleContent.trim().length > 0
   const isCommand = content.trim().startsWith("/")
   const imageAttachments = attachments.filter(
     (attachment) => attachment.type === "image",
@@ -35,9 +48,40 @@ export const UserMessage = memo(function UserMessage({
     : t("chat.copyMessage")
   const formattedTimestamp =
     timestamp !== "" ? formatMessageTime(timestamp) : ""
+  const originLabel = origin?.startsWith("automation:")
+    ? t("chat.automationOrigin", { name: origin.slice("automation:".length) })
+    : origin
 
   return (
     <div className="group flex w-full flex-col items-end gap-1.5">
+      {originLabel && (
+        <span className="text-muted-foreground px-1 text-[11px] font-medium">
+          {originLabel}
+        </span>
+      )}
+      {voice?.url && (
+        <div className="bg-muted flex w-full max-w-80 flex-col gap-2 rounded-2xl rounded-tr-sm px-4 py-3">
+          <audio
+            controls
+            preload="metadata"
+            src={voice.url}
+            aria-label={t("chat.voice.messageAudio")}
+            className="h-10 w-full min-w-0"
+          />
+          <p
+            role="status"
+            className="text-sm wrap-break-word whitespace-pre-wrap"
+          >
+            {voice.error
+              ? t(
+                  voice.error === "no_speech"
+                    ? "chat.voice.noSpeech"
+                    : "chat.voice.transcriptionFailed",
+                )
+              : voice.transcript || t("chat.voice.transcribing")}
+          </p>
+        </div>
+      )}
       {imageAttachments.length > 0 && (
         <div className="flex max-w-[70%] flex-wrap justify-end gap-2">
           {imageAttachments.map((attachment, index) => (
@@ -59,7 +103,7 @@ export const UserMessage = memo(function UserMessage({
             variant="ghost"
             size="icon"
             className="text-muted-foreground hover:text-foreground mt-1.5 size-7 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-            onClick={() => void copy(content)}
+            onClick={() => void copy(visibleContent)}
             aria-label={copyMessageLabel}
             title={copyMessageLabel}
           >
@@ -82,10 +126,10 @@ export const UserMessage = memo(function UserMessage({
                 <span className="font-bold text-emerald-600 select-none dark:text-emerald-400">
                   ❯
                 </span>
-                <span className="mt-[1px]">{content}</span>
+                <span className="mt-[1px]">{visibleContent}</span>
               </div>
             ) : (
-              content
+              visibleContent
             )}
           </div>
         </div>

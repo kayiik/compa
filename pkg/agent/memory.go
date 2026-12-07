@@ -49,6 +49,38 @@ func (ms *MemoryStore) ReadLongTerm() string {
 	return ""
 }
 
+// ForgetLongTerm removes only the long-term MEMORY.md projection.
+func (ms *MemoryStore) ForgetLongTerm() error {
+	if err := os.Remove(ms.memoryFile); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
+// ForgetAll removes the whole memory directory: long-term memory and daily notes.
+func (ms *MemoryStore) ForgetAll() error {
+	return os.RemoveAll(ms.memoryDir)
+}
+
+// tempChatEnv is set by the compute runner for a temporary chat, which neither
+// reads nor leaves memory behind.
+const tempChatEnv = "COMPA_TEMP_CHAT"
+const tempChatMetadataKey = "temporary_chat"
+
+func temporaryChatRequested() bool {
+	return os.Getenv(tempChatEnv) == "1"
+}
+
+func temporaryChatForOptions(opts processOptions) bool {
+	if temporaryChatRequested() {
+		return true
+	}
+	inbound := opts.Dispatch.InboundContext
+	return inbound != nil &&
+		inbound.Raw != nil &&
+		inbound.Raw[tempChatMetadataKey] == "true"
+}
+
 // recentDailyNoteDays is how many days of daily notes the prompt carries.
 const recentDailyNoteDays = 3
 

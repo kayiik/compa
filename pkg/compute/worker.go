@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	controlledger "github.com/kayiik/compa/pkg/compute/ledger"
+	"github.com/kayiik/compa/pkg/config"
 )
 
 // Paths a dial-out compute calls on Compa. All authenticate with the
@@ -159,12 +162,17 @@ func Serve(ctx context.Context, id Identity, runner Runner, logf func(string, ..
 			if job.Events {
 				onEvent, stopEvents = batchEvents(ctx, do, job.ID, logf)
 			}
-			reply, runErr := runner.withPeer(id).RunStream(jctx, Turn{CompitaID: job.CompitaID, Isolation: job.Isolation, Session: job.Session, Message: job.Message, Depth: job.Depth, Approvals: job.Approvals, Browser: job.Browser, Connections: job.Connections}, onEvent)
+			reply, runErr := runner.withPeer(id).RunStream(jctx, Turn{CompitaID: job.CompitaID, Isolation: job.Isolation, Session: job.Session, Message: job.Message, Depth: job.Depth, Approvals: job.Approvals, ModelRoute: job.ModelRoute, Temporary: job.Temporary, Browser: job.Browser, Connections: job.Connections}, onEvent)
 			cancel()
 			stopEvents()
-			res := Result{JobID: job.ID, Reply: reply}
+			res := Result{JobID: job.ID, Reply: reply, Generation: job.Generation}
 			if runErr != nil {
 				res.Error = runErr.Error()
+			}
+			control, ledgerErr := controlledger.Open(config.GetHome())
+			if ledgerErr == nil {
+				_, _ = control.RecordRemoteReceipt(id.ComputeID, job.ID, job.Generation, reply, res.Error)
+				_ = control.Close()
 			}
 			// The answer must get out even if the turn timed out.
 			pctx, pcancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
@@ -173,6 +181,11 @@ func Serve(ctx context.Context, id Identity, runner Runner, logf func(string, ..
 				logf("result post failed: %v", err)
 			} else {
 				r.Body.Close()
+				control, ledgerErr := controlledger.Open(config.GetHome())
+				if ledgerErr == nil {
+					_ = control.MarkRemoteSettled(id.ComputeID, job.ID)
+					_ = control.Close()
+				}
 			}
 		}()
 	}

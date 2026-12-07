@@ -115,7 +115,7 @@ curl -fsSL https://github.com/kayiik/compa/releases/latest/download/install.sh |
 
 | Port | Used by | Change it with |
 |---|---|---|
-| 18800 | The web UI (`compa`) | `compa -port <port>`, or **Config** → **Compa app** → **Service Port** |
+| 18800 | The web UI (`compa`) | `compa -port <port>`, or **Settings** → **Compa app** → **Service Port** |
 | 18790 | The gateway (`compa-kernel gateway`) | `gateway.port` in `config.json` |
 
 Both listen only on this computer by default.
@@ -123,7 +123,7 @@ Both listen only on this computer by default.
 ## LAN access
 
 To open Compa from another device, start it with `compa -public`, or turn on
-**Config** → **Compa app** → **Enable LAN Access** and restart. Then open
+**Settings** → **Compa app** → **Enable LAN Access** and restart. Then open
 `http://<this computer's address>:18800` there.
 
 - Set the password first. With LAN access on, Compa doesn't start without one.
@@ -166,7 +166,7 @@ Then open http://localhost:18800 on that computer. Compa answers only the
 names it knows, so give every other name or address you reach it by, such as
 the computer's address or a reverse proxy's host name, in
 `COMPA_ALLOWED_HOSTS` (comma-separated, for as long as it runs) or in
-**Config** → **Compa app** → **Allowed Hosts** (saved).
+**Settings** → **Compa app** → **Allowed Hosts** (saved).
 The container runs as uid 10001: a named volume works as it is, while a host
 folder mounted at `/data` must belong to that uid (`chown 10001:10001`).
 Update by pulling the new image and starting the container again;

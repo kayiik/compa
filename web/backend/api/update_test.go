@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kayiik/compa/pkg/updater"
 	"github.com/kayiik/compa/pkg/updater/updatertest"
@@ -23,9 +24,10 @@ func useUpdater(t *testing.T, fn func(context.Context, updater.Options) (*update
 	applyUpdate = fn
 	t.Cleanup(func() {
 		applyUpdate = orig
-		updateMu.Lock()
+		updateStateMu.Lock()
 		updateInstalled = ""
-		updateMu.Unlock()
+		updateRunning = false
+		updateStateMu.Unlock()
 	})
 }
 
@@ -173,6 +175,94 @@ func TestUpdateAcceptsOnlyPost(t *testing.T) {
 	if rec.Code != http.StatusMethodNotAllowed || resp.Status != "error" || rec.Header().Get("Allow") != http.MethodPost {
 		t.Fatalf("GET: status = %d %+v Allow=%q, want 405 and Allow: POST", rec.Code, resp, rec.Header().Get("Allow"))
 	}
+}
+
+func TestUpdateStatusReportsIdleAndRestartRequired(t *testing.T) {
+	updateStateMu.Lock()
+	updateInstalled = ""
+	updateRunning = false
+	updateStateMu.Unlock()
+	t.Cleanup(func() {
+		updateStateMu.Lock()
+		updateInstalled = ""
+		updateRunning = false
+		updateStateMu.Unlock()
+	})
+
+	mux := http.NewServeMux()
+	NewHandler("").RegisterRoutes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/update/status", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d %s", rec.Code, rec.Body.String())
+	}
+	var status updateStatusResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil {
+		t.Fatal(err)
+	}
+	if status.Status != "idle" || status.RestartRequired {
+		t.Fatalf("idle status = %+v", status)
+	}
+
+	updateStateMu.Lock()
+	updateInstalled = "v1.2.3"
+	updateStateMu.Unlock()
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/update/status", nil))
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil {
+		t.Fatal(err)
+	}
+	if status.Status != "installed" || status.InstalledVersion != "v1.2.3" || !status.RestartRequired {
+		t.Fatalf("installed status = %+v", status)
+	}
+}
+
+func TestUpdateStatusDoesNotBlockBehindRunningUpdate(t *testing.T) {
+	updateStateMu.Lock()
+	updateInstalled = ""
+	updateRunning = false
+	updateStateMu.Unlock()
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	useUpdater(t, func(context.Context, updater.Options) (*updater.Result, error) {
+		close(started)
+		<-release
+		return &updater.Result{Tag: "v1.2.3"}, nil
+	})
+
+	done := make(chan *httptest.ResponseRecorder)
+	go func() {
+		mux := http.NewServeMux()
+		NewHandler("").RegisterRoutes(mux)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/update", strings.NewReader(`{}`)))
+		done <- rec
+	}()
+	<-started
+
+	mux := http.NewServeMux()
+	NewHandler("").RegisterRoutes(mux)
+	statusRec := httptest.NewRecorder()
+	statusDone := make(chan struct{})
+	go func() {
+		mux.ServeHTTP(statusRec, httptest.NewRequest(http.MethodGet, "/api/update/status", nil))
+		close(statusDone)
+	}()
+	select {
+	case <-statusDone:
+	case <-time.After(time.Second):
+		t.Fatal("GET /api/update/status blocked behind the running update")
+	}
+	var status updateStatusResponse
+	if err := json.Unmarshal(statusRec.Body.Bytes(), &status); err != nil {
+		t.Fatal(err)
+	}
+	if status.Status != "running" {
+		t.Fatalf("running status = %+v, want running", status)
+	}
+	close(release)
+	<-done
 }
 
 func TestUpdateReportsTheUpdaterError(t *testing.T) {

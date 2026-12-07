@@ -1,6 +1,96 @@
 {
+  "call": {
+    "title": "语音通话",
+    "start": "通话",
+    "end": "结束通话",
+    "mute": "静音",
+    "unmute": "取消静音",
+    "space": "空格",
+    "duration": "通话时长 {{value}}",
+    "captions": "实时通话字幕",
+    "waiting": "通话开始聆听后即可说话。助手的工作会显示在此聊天中。",
+    "noCaptions": "未记录字幕。",
+    "fullTranscript": "完整通话记录",
+    "tasks": "通话任务",
+    "stopTask": "停止任务",
+    "stopping": "正在停止…",
+    "stopConfirmTitle": "停止当前任务？",
+    "stopConfirmDescription": "Compa 将停止聊天中的此任务。语音通话会保持连接。",
+    "approvalOnScreen": "请在聊天卡片上批准或拒绝工具操作。口头批准不会授权操作。",
+    "ended": "通话已结束。正在进行的工作会继续显示在聊天中。",
+    "unconfirmed": "服务商尚未确认关闭连接。",
+    "fallbackStarted": "正在为此聊天切换到免提模式。",
+    "mutedFallback": "麦克风仍保持静音。准备说话后，请主动启动免提。",
+    "resumeHandsFree": "取消静音并启动免提",
+    "phase": {
+      "idle": "就绪",
+      "connecting": "正在连接…",
+      "listening": "正在聆听",
+      "speaking": "正在说话",
+      "working": "正在处理",
+      "ending": "正在结束…",
+      "ended": "已结束"
+    },
+    "speaker": { "owner": "你", "assistant": "Compa" },
+    "task": {
+      "running": "运行中",
+      "steered": "已更新",
+      "waiting_approval": "请在屏幕上批准",
+      "waiting_answer": "等待回答",
+      "done": "已完成",
+      "failed": "失败",
+      "stopped": "已停止"
+    },
+    "error": {
+      "microphone": "无法访问麦克风。请检查权限并使用 localhost 或 HTTPS。",
+      "audio": "无法启动音频。请检查输入和输出设备。",
+      "playback": "音频播放已停止。请检查连接并重新通话。",
+      "network": "通话连接已断开。任务会在聊天中继续运行。",
+      "protocol": "无法继续通话。请重新开始通话。",
+      "provider": "通话服务商出错。请检查语音设置后重试。",
+      "auth": "通话服务商验证失败。请在模型页面检查凭据。",
+      "quota": "通话服务商已达到配额或请求速率限制。",
+      "not_configured": "请在语音设置中选择通话服务商和模型。",
+      "busy": "此聊天已有通话正在进行。",
+      "forbidden": "只有已登录的所有者才能开始通话。"
+    },
+    "settings": {
+      "title": "通话",
+      "description": "与 Compa 自然交谈，工作仍在此聊天中进行。通话使用已连接服务商的实时模型。",
+      "provider": "通话服务商",
+      "none": "关闭通话",
+      "connect": "请在模型页面连接 Gemini 或 OpenAI 服务商以配置通话。",
+      "model": "通话模型 ID",
+      "modelHint": "使用此服务商支持的 Live 或原生音频模型。",
+      "voice": "通话声音",
+      "voiceHint": "留空使用服务商默认声音。",
+      "language": "通话语言",
+      "languageHint": "语言代码，如 en 或 pt-BR。留空跟随对话语言。",
+      "maximum": "最长分钟数",
+      "limits": "通话时限和回退设置",
+      "idle": "空闲超时（秒）",
+      "fallback": "通话失败时",
+      "handsFree": "切换到免提",
+      "noFallback": "结束通话",
+      "protocol": "覆盖协议",
+      "automatic": "根据服务商和模型",
+      "test": "测试连接",
+      "testing": "正在测试…",
+      "testHint": "保存设置，然后建立并关闭一次简短的服务商连接。",
+      "testPassed": "通话连接正常。",
+      "invalid": "请选择可用服务商，并填写有效的模型、语言和正数时限。",
+      "testFailed": "通话连接测试失败。"
+    },
+    "record": {
+      "title": "通话 · {{duration}}",
+      "transcript": "通话记录",
+      "noTranscript": "未记录字幕。",
+      "saveFailed": "无法保存通话记录。下方字幕仍可在此页面查看。"
+    }
+  },
   "navigation": {
     "chat": "对话",
+    "superpowers": "超级能力",
     "models": "模型",
     "channels": "频道",
     "agent_group": "智能体",
@@ -9,11 +99,13 @@
     "modules": "模块",
     "tools": "工具",
     "services": "服务",
-    "config": "配置",
+    "config": "设置",
     "voice": "语音",
     "logs": "日志",
     "label": "主导航",
-    "compitas": "Compitas"
+    "compitas": "Compitas",
+    "advanced": "高级",
+    "help": "帮助"
   },
   "launcherLogin": {
     "title": "登录",
@@ -26,6 +118,13 @@
     "errorNetwork": "网络错误，请重试。"
   },
   "launcherSetup": {
+    "linkNeeded": {
+      "title": "请打开 Compa 的设置链接",
+      "description": "Compa 启动时会用一次性链接打开此页面。当前地址没有带该链接，因此无法在这里设置密码。",
+      "tray": "在桌面上，点击系统托盘或菜单栏中的 Compa 图标，然后选择“打开控制台”（Open Console）。",
+      "terminal": "在终端或服务器上，请使用 Compa 启动时打印的设置链接。",
+      "signIn": "已有密码？登录"
+    },
     "title": "为 Compa 设置密码",
     "description": "设置一个密码来保护对 Compa 的访问，登录时需要输入此密码。",
     "passwordLabel": "密码",
@@ -70,6 +169,23 @@
       "invalidSelection": "所选模型已不可用，请选择其他模型。"
     },
     "voice": {
+      "dictate": "听写到输入框",
+      "recordMessage": "录制语音消息",
+      "reviewRecording": "停止并试听",
+      "sendRecording": "发送录音",
+      "messageAudio": "语音消息音频",
+      "microphoneStarting": "正在等待麦克风…",
+      "messageSendFailed": "无法发送。录音已保留，请检查连接后重试。",
+      "transcriptionFailed": "无法转写这段录音。您仍可播放录音或发送新消息。",
+      "stopSpeaking": "停止语音回复",
+      "endHandsFree": "结束免提",
+      "sttLanguage": "口语语言",
+      "sttLanguageHint": "语言代码，例如 en、pt 或 zh。留空让模型自动识别。",
+      "stopFailed": "音频已停止，但无法发送停止任务的请求。请重新连接对话并在那里停止任务。",
+      "setupVoice": "设置语音",
+      "speakRepliesHint": "设置语音合成模型后，在对话中朗读新回复。您可在输入框旁停止播放。",
+      "whatsappReplies": "用语音回复 WhatsApp 语音消息",
+      "whatsappRepliesHint": "需要能返回 Ogg Opus 的语音合成模型。其他格式或合成失败时将发送文字。",
       "unavailable": "对话不可用时，语音输入无法发送。",
       "noSpeech": "未识别到语音。请靠近麦克风一些再试。",
       "transcriptKept": "对话当前不可用，您说的内容已保留在输入框中。",
@@ -119,6 +235,14 @@
       "sendFailed": "发送失败。请检查连接后重试。",
       "next": "下一个"
     },
+    "approval": {
+      "title": "{{tool}} 需要批准",
+      "details": "详细信息",
+      "approve": "批准",
+      "deny": "拒绝",
+      "sending": "发送中…",
+      "sendFailed": "发送失败。请检查连接后重试。"
+    },
     "thinking": {
       "step1": "思考中..."
     },
@@ -138,6 +262,7 @@
     "copyMessage": "复制消息",
     "copyCode": "复制代码",
     "copiedLabel": "已复制",
+    "automationOrigin": "自动化 · {{name}}",
     "enableCodeWrap": "开启换行",
     "disableCodeWrap": "关闭换行",
     "expandCode": "展开代码",
@@ -152,6 +277,7 @@
     "deleteSessionFailed": "删除聊天记录失败",
     "messagesCount": "{{count}} 条消息",
     "sendMessage": "发送消息",
+    "stopTask": "停止任务",
     "composeHint": "按 Enter 发送，Shift + Enter 换行",
     "contextTitle": "上下文",
     "contextDetail": "查看详情",
@@ -177,7 +303,11 @@
       "notRunningDescription": "Compa 会自动启动网关。如果它被停止了，请在顶部栏的状态菜单中重新启动。",
       "noModelTitle": "暂无模型",
       "noModelDescription": "请在“模型”页面设置模型以开始对话：使用 API 密钥连接服务商、试用免费服务商，或通过扩展添加服务商。",
-      "setUpModels": "设置模型"
+      "setUpModels": "设置模型",
+      "tryFree": "试用免费模型",
+      "tryingFree": "正在试用免费模型…",
+      "freeNote": "免费模型由其他公司运营。您发送的内容会传给它们。",
+      "freeNone": "没有免费模型作出响应。请打开“模型”查看原因，或在那里连接服务商。"
     },
     "module": {
       "label": "模块",
@@ -227,6 +357,7 @@
         "restart": "重启服务"
       },
       "restartRequired": "配置变更后需要重启服务才能生效。",
+      "restartFailed": "服务未能重启。请在顶部的状态菜单中重试。",
       "state": {
         "running": "运行中",
         "stopped": "已停止",
@@ -608,7 +739,8 @@
       "connectedModels_one": "已连接 {{name}}，共 {{count}} 个模型。",
       "connectedModels_other": "已连接 {{name}}，共 {{count}} 个模型。",
       "connectedNoModels": "已连接 {{name}}，但其模型未能加载：{{error}}",
-      "saved": "已保存 {{name}}。"
+      "saved": "已保存 {{name}}。",
+      "nextStep": "下一步：在某个模型上点击“添加到对话”，即可在对话中选择它。"
     }
   },
   "channels": {
@@ -744,6 +876,20 @@
         "marketplace_empty_results": "没有找到与“{{query}}”匹配的可安装技能。",
         "marketplace_idle": "输入一个关键词，搜索可安装的第三方技能。",
         "marketplace_unavailable": "当前无法使用技能搜索，请检查 Skills 相关工具配置。",
+        "bundled_title": "内置指南",
+        "bundled_description": "安装随 Compa 提供的本地指南，无需访问技能源或网络。",
+        "bundled_loading": "正在加载内置指南...",
+        "bundled_unavailable": "内置指南暂时不可用，请重新加载页面后重试。",
+        "bundled_local": "本地",
+        "bundled_hardware_title": "硬件指南",
+        "bundled_hardware_description": "面向 Sipeed 开发板的 I2C 和 SPI 指南，包括 LicheeRV Nano、MaixCAM 和 NanoKVM。",
+        "bundled_safety": "仅安装指南。I2C、SPI 和串口工具会继续在“工具”中保持关闭；“设备”会继续在“设置”中保持关闭。",
+        "bundled_install_action": "本地安装",
+        "bundled_installing": "正在安装...",
+        "bundled_installed": "已安装",
+        "bundled_view_installed": "查看本地技能",
+        "bundled_install_success": "硬件指南已在本地安装。",
+        "bundled_install_error": "无法安装本地硬件指南。",
         "sort": {
           "name_asc": "名称（A-Z）",
           "name_desc": "名称（Z-A）",
@@ -1054,6 +1200,29 @@
       "remote_images": "远程图片",
       "remote_images_click": "点击后加载",
       "remote_images_always": "始终加载",
+      "automation_title": "自动化触发器",
+      "automation_description": "为启动主代理回合的服务创建专用令牌。每个令牌只能查看自己的回合。",
+      "automation_name": "令牌名称",
+      "automation_name_placeholder": "例如：每晚报告",
+      "automation_create": "创建令牌",
+      "automation_creating": "正在创建…",
+      "automation_token_created": "令牌已创建",
+      "automation_token_created_hint": "请立即复制。出于安全考虑，Compa 不会再次显示此令牌。",
+      "automation_raw_token": "新的自动化令牌",
+      "automation_copy": "复制",
+      "automation_copied": "已复制",
+      "automation_copy_error": "无法复制令牌。请选中后手动复制。",
+      "automation_dismiss": "我已保存",
+      "automation_created": "创建于 {{value}}",
+      "automation_last_used": "上次使用 {{value}}",
+      "automation_never": "从未",
+      "automation_empty": "还没有自动化令牌。创建一个令牌，让受信任的服务启动主代理回合。",
+      "automation_load_error": "无法加载自动化令牌。请刷新后重试。",
+      "automation_create_error": "无法创建自动化令牌。",
+      "automation_revoke": "撤销",
+      "automation_revoke_title": "撤销自动化令牌？",
+      "automation_revoke_description": "{{name}} 将立即失去访问权限。使用它的服务必须更新为新令牌。",
+      "automation_revoke_error": "无法撤销自动化令牌。",
       "evolution_section_hint": "让 Agent 从已完成的回合中学习，并准备技能改进。",
       "evolution_enabled": "启用自进化",
       "evolution_enabled_hint": "记录已完成回合的学习数据。Draft 和 Apply 模式还可以生成技能更新。",
@@ -1119,7 +1288,7 @@
         "logging": "日志"
       },
       "open_raw": "原始配置",
-      "back_to_visual": "可视化配置",
+      "back_to_visual": "返回设置",
       "raw_json_title": "原始 JSON 配置",
       "json_placeholder": "请输入有效的 JSON 配置...",
       "save_success": "配置保存成功",
@@ -1141,7 +1310,7 @@
       "groups": {
         "access": {
           "title": "访问与启动",
-          "description": "如何访问 Compa：地址、网络访问和密码。"
+          "description": "如何访问 Compa：密码、开机自启、网络访问和地址。"
         },
         "agent": {
           "title": "智能体",
@@ -1153,7 +1322,7 @@
         },
         "advanced": {
           "title": "高级",
-          "description": "从过往工作中学习、硬件设备以及开机自启。"
+          "description": "从过往工作中学习、硬件设备以及日志。"
         }
       },
       "errors": {
@@ -1173,7 +1342,12 @@
         "json": "{{label}} 必须是有效的 JSON。",
         "json_object": "{{label}} 必须是 JSON 对象。",
         "json_string": "{{label}}.{{key}} 必须是字符串。"
-      }
+      },
+      "reset_section_title": "重置所有设置",
+      "reset_section_desc": "将所有设置恢复为默认值。您的 API 密钥和登录信息会保留，并会先保存当前设置的备份。",
+      "allow_lan_without_password_hint": "关闭更安全。开启后，即使尚未设置密码，Compa 也会接受来自您网络的连接，以便从另一台设备完成首次设置。",
+      "show_advanced": "显示高级设置",
+      "show_advanced_hint": "网络细节、智能体限制、工具、自动化和日志。大多数人用不到这些设置。"
     },
     "logs": {
       "log_level_error": "更新日志等级失败。",
@@ -1189,7 +1363,7 @@
     "skip": "跳过引导",
     "prev": "上一步",
     "next": "下一步",
-    "finish": "完成",
+    "finish": "设置模型",
     "welcome": {
       "title": "欢迎使用 Compa",
       "description": "Compa 是运行在您电脑上的个人 AI 助手，可以对话、使用工具并处理您的文件。我们花一点时间帮您完成设置。"
@@ -1278,6 +1452,9 @@
     "backToChat": "返回对话"
   },
   "compitas": {
+    "removeConfirmTitle": "要移除 {{name}} 吗？",
+    "removeCompitaBody": "它的对话和文件仍保留在磁盘上它自己的文件夹中。如果它正在执行某个目标，请先停止该目标：在这里移除并不会停止这项工作。",
+    "removeComputeBody": "Compa 将不再使用这个计算节点。其中的内容不会被删除。仍有 Compitas 的计算节点无法移除。",
     "title": "Compitas",
     "intro": "Compitas 是始终在线的对等智能体。每个 Compita 运行在您选择的计算节点上，拥有自己的工作区和对话。此功能为可选项，默认关闭。",
     "enable": "启用 Compitas 支持",
@@ -1292,6 +1469,7 @@
     "newToken": "新 Token",
     "remove": "移除",
     "computeName": "计算节点名称",
+    "publicUrlPlaceholder": "Compa 公网地址（用于向外连接）",
     "addCompute": "添加计算节点",
     "runThis": "请在 {{minutes}} 分钟内在另一台机器上运行此命令。它会从这里获取 Compa 内核，因此必须能访问此 Compa；在您自己的网络之外请使用 HTTPS。Token 仅可使用一次。",
     "runThisManual": "那台机器上已有 compa-kernel？用以下命令注册：",
@@ -1371,5 +1549,155 @@
     "dockWaiting": "Compitas · {{n}} 个在等您",
     "dockOpen": "Compitas",
     "dockClose": "关闭 Compitas 面板"
+  },
+  "m3": {
+    "temporaryChat": "临时聊天",
+    "temporaryChatHint": "本轮不会读取或保存聊天历史与记忆",
+    "search": "搜索",
+    "searchHint": "搜索聊天（Ctrl+K）",
+    "searchChats": "搜索聊天",
+    "searchPlaceholder": "搜索标题和消息文本",
+    "noSearchResults": "没有匹配的聊天",
+    "mentionSuggestions": "提及建议",
+    "hygiene": "聊天整理",
+    "editLast": "编辑最后一条消息",
+    "regenerateLast": "重新生成",
+    "branchLast": "创建分支",
+    "exportMarkdown": "导出 Markdown",
+    "invalidAttachment": "不支持的附件：{{name}}",
+    "attachmentTooLarge": "{{name}} 超过 {{size}}",
+    "attachmentReadFailed": "无法读取 {{name}}",
+    "roster": {
+      "title": "工作区",
+      "search": "搜索工作区",
+      "label": "工作区名册",
+      "sections": "工作区分区",
+      "compitas": "Compitas",
+      "goals": "目标",
+      "empty": "没有匹配的 Compita",
+      "idle": "空闲"
+    },
+    "inspector": {
+      "emptyTitle": "电脑检查器",
+      "label": "电脑检查器",
+      "tabsLabel": "Compita 电脑标签",
+      "overview": "概览",
+      "computer": "电脑",
+      "tasks": "任务",
+      "memory": "记忆",
+      "setup": "设置",
+      "noDescription": "没有描述",
+      "isolation": "隔离",
+      "approvals": "批准",
+      "browserOff": "此 Compita 未启用浏览器。",
+      "files": "工作区文件",
+      "noFiles": "没有主机验证的文件",
+      "objective": "目标",
+      "noObjective": "没有目标",
+      "noApprovals": "没有待批准项",
+      "noMemory": "没有记忆事实",
+      "compute": "计算机",
+      "model": "模型",
+      "defaultModel": "默认",
+      "selectCompita": "选择一个 Compita"
+    },
+    "compitaTabs": {
+      "label": "Compita 工作区",
+      "chat": "聊天",
+      "computer": "电脑",
+      "tasks": "任务",
+      "memory": "记忆",
+      "setup": "设置"
+    },
+    "compitaComputer": {
+      "browserOff": "此 Compita 未启用浏览器。"
+    },
+    "compitaMemory": {
+      "notice": "Compita 记忆与来源由 ledger 支撑的记忆视图管理。"
+    }
+  },
+  "m4": {
+    "title": "超级能力",
+    "tabsLabel": "M4 超级能力",
+    "tabs": {
+      "rooms": "房间",
+      "templates": "模板",
+      "playbooks": "剧本",
+      "connectors": "连接器",
+      "onboarding": "入门引导"
+    },
+    "rooms": {
+      "name": "房间名称",
+      "lead": "负责 Compita",
+      "members": "成员（以逗号分隔）",
+      "create": "创建房间",
+      "empty": "暂无共享目标房间",
+      "leadLabel": "负责人",
+      "archive": "归档",
+      "restore": "恢复"
+    },
+    "templates": {
+      "install": "安装模板",
+      "saveChat": "将对话保存为技能",
+      "name": "技能名称",
+      "chat": "对话记录",
+      "routine": "创建已禁用的例行任务",
+      "save": "保存技能",
+      "disable": "禁用",
+      "enable": "启用"
+    },
+    "playbooks": {
+      "name": "剧本名称",
+      "worker": "执行 Compita",
+      "reviewer": "审阅 Compita",
+      "create": "创建剧本",
+      "empty": "暂无剧本",
+      "run": "运行",
+      "steps": "{{count}} 个步骤"
+    },
+    "connectors": {
+      "configured": "已配置",
+      "configure": "配置",
+      "comingSoon": "即将推出",
+      "compita": "Compita ID",
+      "token": "访问令牌（仅本地保存，不再显示）",
+      "readOnlyNote": "连接器为只读。请使用仅限读取权限的令牌。"
+    },
+    "onboarding": {
+      "free": "免费提供商",
+      "local": "本地提供商",
+      "none": "未检测到本地提供商",
+      "target": "目标（ollama:模型）",
+      "verify": "验证",
+      "verified": "首次回复已就绪",
+      "notVerified": "未验证"
+    }
+  },
+  "m5": {
+    "desktop": {
+      "title": "Desktop maintenance",
+      "description": "Back up or restore this computer's Compa data, preview redacted diagnostics, update, or delete owned data.",
+      "backup": "Create backup",
+      "creating": "Creating...",
+      "backupSuccess": "Compa backup created.",
+      "restore": "Restore",
+      "restorePlaceholder": "Full path to a Compa backup ZIP",
+      "restoreRequired": "Choose a backup archive path.",
+      "restoreSuccess": "Compa data restored.",
+      "preview": "Preview diagnostics",
+      "export": "Export diagnostics",
+      "exportSuccess": "Redacted diagnostics exported",
+      "update": "Check and update",
+      "updating": "Updating...",
+      "updateSuccess": "Compa update completed.",
+      "updateIdle": "No update pending.",
+      "restartRequired": "Restart required for {{version}}.",
+      "delete": "Delete owned data",
+      "deleteConfirmTitle": "Delete all owned Compa data?",
+      "deleteConfirmDescription": "This removes the Compa home and all files owned there. Files outside it are not removed.",
+      "deleteSuccess": "Owned Compa data deleted.",
+      "cancel": "Cancel",
+      "error": "The maintenance operation failed."
+    }
   }
 }

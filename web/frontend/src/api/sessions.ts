@@ -1,4 +1,5 @@
 import { HttpError, launcherFetch } from "@/api/http"
+import type { CallRecord } from "@/features/call/protocol"
 
 export interface SessionSummary {
   id: string
@@ -14,13 +15,22 @@ export interface SessionDetail {
   messages: {
     role: "user" | "assistant"
     content: string
+    origin?: string
     created_at?: string
-    kind?: "normal" | "thought" | "tool_calls"
+    kind?: "normal" | "thought" | "tool_calls" | "call"
+    call?: CallRecord
     model_name?: string
     requested_selection?: string
     served_target?: string
     served_identity?: string
     media?: string[]
+    voice?: {
+      message_id: string
+      url: string
+      duration_ms?: number
+      transcript?: string
+      error?: "failed" | "no_speech"
+    }
     attachments?: {
       type?: "image" | "audio" | "video" | "file"
       url: string

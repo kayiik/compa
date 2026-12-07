@@ -1,6 +1,96 @@
 {
+  "call": {
+    "title": "Hlasový hovor",
+    "start": "Zavolat",
+    "end": "Ukončit hovor",
+    "mute": "Ztlumit",
+    "unmute": "Zapnout mikrofon",
+    "space": "Mezerník",
+    "duration": "Délka hovoru {{value}}",
+    "captions": "Živé titulky hovoru",
+    "waiting": "Mluvte, až hovor naslouchá. Práce asistenta se zobrazuje v tomto chatu.",
+    "noCaptions": "Nebyly zaznamenány žádné titulky.",
+    "fullTranscript": "Celý přepis hovoru",
+    "tasks": "Úkoly hovoru",
+    "stopTask": "Zastavit úkol",
+    "stopping": "Zastavování…",
+    "stopConfirmTitle": "Zastavit aktuální úkol?",
+    "stopConfirmDescription": "Compa zastaví tento úkol v chatu. Hlasový hovor zůstane otevřený.",
+    "approvalOnScreen": "Nástroj schvalte nebo zamítněte na kartě v chatu. Hlasové schválení jej nepovolí.",
+    "ended": "Hovor skončil. Běžící práce pokračuje v chatu.",
+    "unconfirmed": "Poskytovatel nepotvrdil ukončení spojení.",
+    "fallbackStarted": "Přepínání na hands-free v tomto chatu.",
+    "mutedFallback": "Mikrofon zůstává ztlumený. Hands-free spusťte výslovně, až budete připraveni mluvit.",
+    "resumeHandsFree": "Zapnout mikrofon a hands-free",
+    "phase": {
+      "idle": "Připraveno",
+      "connecting": "Připojování…",
+      "listening": "Naslouchá",
+      "speaking": "Mluví",
+      "working": "Pracuje",
+      "ending": "Ukončování…",
+      "ended": "Ukončeno"
+    },
+    "speaker": { "owner": "Vy", "assistant": "Compa" },
+    "task": {
+      "running": "Běží",
+      "steered": "Aktualizováno",
+      "waiting_approval": "Schvalte na obrazovce",
+      "waiting_answer": "Čeká na odpověď",
+      "done": "Hotovo",
+      "failed": "Selhalo",
+      "stopped": "Zastaveno"
+    },
+    "error": {
+      "microphone": "Přístup k mikrofonu selhal. Zkontrolujte oprávnění a použijte localhost nebo HTTPS.",
+      "audio": "Zvuk se nepodařilo spustit. Zkontrolujte vstupní a výstupní zařízení.",
+      "playback": "Přehrávání se zastavilo. Zkontrolujte připojení a zahajte nový hovor.",
+      "network": "Spojení hovoru bylo ztraceno. Úkoly pokračují v chatu.",
+      "protocol": "Hovor nemohl pokračovat. Zahajte nový hovor.",
+      "provider": "Poskytovatel hovoru selhal. Zkontrolujte nastavení Hlasu.",
+      "auth": "Ověření poskytovatele selhalo. Zkontrolujte přihlašovací údaj v Modelech.",
+      "quota": "Poskytovatel dosáhl kvóty nebo limitu požadavků.",
+      "not_configured": "Vyberte poskytovatele a model hovoru v nastavení Hlasu.",
+      "busy": "V tomto chatu již probíhá hovor.",
+      "forbidden": "Hovor může zahájit pouze přihlášený vlastník."
+    },
+    "settings": {
+      "title": "Hovory",
+      "description": "Mluvte přirozeně, zatímco Compa pracuje v tomto chatu. Hovory používají živý model připojeného poskytovatele.",
+      "provider": "Poskytovatel hovoru",
+      "none": "Hovory vypnuty",
+      "connect": "Pro nastavení hovorů připojte v Modelech poskytovatele Gemini nebo OpenAI.",
+      "model": "ID modelu hovoru",
+      "modelHint": "Použijte podporovaný Live model nebo model s nativním zvukem.",
+      "voice": "Hlas hovoru",
+      "voiceHint": "Prázdné pole použije výchozí hlas poskytovatele.",
+      "language": "Jazyk hovoru",
+      "languageHint": "Kód jazyka, např. en nebo pt-BR. Prázdné pole se řídí konverzací.",
+      "maximum": "Maximální počet minut",
+      "limits": "Limity hovoru a náhradní režim",
+      "idle": "Nečinnost (sekundy)",
+      "fallback": "Při selhání hovoru",
+      "handsFree": "Přepnout na hands-free",
+      "noFallback": "Ukončit hovor",
+      "protocol": "Vynutit protokol",
+      "automatic": "Podle poskytovatele a modelu",
+      "test": "Otestovat připojení",
+      "testing": "Testování…",
+      "testHint": "Uloží nastavení a krátce otevře a zavře spojení s poskytovatelem.",
+      "testPassed": "Připojení hovoru funguje.",
+      "invalid": "Vyberte dostupného poskytovatele a platný model, jazyk a kladné časové limity.",
+      "testFailed": "Test připojení hovoru selhal."
+    },
+    "record": {
+      "title": "Hovor · {{duration}}",
+      "transcript": "Přepis hovoru",
+      "noTranscript": "Žádné zaznamenané titulky.",
+      "saveFailed": "Přepis hovoru se nepodařilo uložit. Titulky níže zůstávají dostupné na této stránce."
+    }
+  },
   "navigation": {
     "chat": "Chat",
+    "superpowers": "Superpowers",
     "models": "Modely",
     "channels": "Kanály",
     "agent_group": "Agent",
@@ -13,7 +103,9 @@
     "voice": "Hlas",
     "logs": "Logy",
     "label": "Hlavní navigace",
-    "compitas": "Compitas"
+    "compitas": "Compitas",
+    "advanced": "Pokročilé",
+    "help": "Nápověda"
   },
   "launcherLogin": {
     "title": "Přihlášení",
@@ -26,6 +118,13 @@
     "errorNetwork": "Chyba sítě. Zkuste to znovu."
   },
   "launcherSetup": {
+    "linkNeeded": {
+      "title": "Otevřete odkaz pro nastavení Compa",
+      "description": "Compa otevírá tuto stránku při spuštění pomocí jednorázového odkazu. Tato adresa byla otevřena bez něj, takže zde heslo nastavit nelze.",
+      "tray": "Na počítači klikněte na ikonu Compa v oznamovací oblasti nebo v řádku nabídek a zvolte Open Console.",
+      "terminal": "V terminálu nebo na serveru použijte odkaz pro nastavení, který Compa vypsala při spuštění.",
+      "signIn": "Už máte heslo? Přihlaste se"
+    },
     "title": "Nastavte heslo pro Compa",
     "description": "Zvolte heslo pro ochranu přístupu ke Compa. Zadáte ho při přihlášení.",
     "passwordLabel": "Heslo",
@@ -70,6 +169,23 @@
       "invalidSelection": "Vybraný model už není k dispozici. Zvolte jiný model."
     },
     "voice": {
+      "dictate": "Diktovat do zprávy",
+      "recordMessage": "Nahrát hlasovou zprávu",
+      "reviewRecording": "Zastavit a zkontrolovat",
+      "sendRecording": "Odeslat nahrávku",
+      "messageAudio": "Zvuk hlasové zprávy",
+      "microphoneStarting": "Čekání na mikrofon…",
+      "messageSendFailed": "Odeslání se nezdařilo. Nahrávka zůstává zde; zkontrolujte připojení a zkuste to znovu.",
+      "transcriptionFailed": "Nahrávku se nepodařilo přepsat. Stále ji můžete přehrát nebo poslat další zprávu.",
+      "stopSpeaking": "Zastavit mluvenou odpověď",
+      "endHandsFree": "Ukončit hands-free",
+      "sttLanguage": "Mluvený jazyk",
+      "sttLanguageHint": "Kód jazyka, například en, pt nebo zh. Nechte prázdné pro automatické rozpoznání.",
+      "stopFailed": "Zvuk se zastavil, ale požadavek na zastavení úlohy nešel odeslat. Připojte Chat znovu a zastavte úlohu tam.",
+      "setupVoice": "Nastavit hlas",
+      "speakRepliesHint": "Číst nové odpovědi v Chatu, když je nastaven model převodu textu na řeč. Přehrávání lze zastavit u pole zprávy.",
+      "whatsappReplies": "Odpovídat zvukem na hlasové zprávy WhatsApp",
+      "whatsappRepliesHint": "Vyžaduje model převodu textu na řeč s výstupem Ogg Opus. Jiné formáty nebo selhání syntézy použijí text.",
       "unavailable": "Hlasový vstup nelze odeslat, dokud chat není k dispozici.",
       "noSpeech": "Nebyla rozpoznána žádná řeč. Zkuste to znovu o něco blíž k mikrofonu.",
       "transcriptKept": "Chat není k dispozici, takže vaše slova zůstávají v poli pro zprávu.",
@@ -121,6 +237,14 @@
       "sendFailed": "Odeslání se nezdařilo. Zkontrolujte připojení a zkuste to znovu.",
       "next": "Další"
     },
+    "approval": {
+      "title": "{{tool}} potřebuje schválení",
+      "details": "Podrobnosti",
+      "approve": "Schválit",
+      "deny": "Zamítnout",
+      "sending": "Odesílám…",
+      "sendFailed": "Odeslání se nezdařilo. Zkontrolujte připojení a zkuste to znovu."
+    },
     "thinking": {
       "step1": "Přemýšlím..."
     },
@@ -140,6 +264,7 @@
     "copyMessage": "Kopírovat zprávu",
     "copyCode": "Kopírovat kód",
     "copiedLabel": "Zkopírováno",
+    "automationOrigin": "Automatizace · {{name}}",
     "enableCodeWrap": "Zalamovat řádky",
     "disableCodeWrap": "Vypnout zalamování",
     "expandCode": "Rozbalit kód",
@@ -154,6 +279,7 @@
     "deleteSessionFailed": "Tuto historii chatu se nepodařilo smazat",
     "messagesCount": "{{count}} zpráv",
     "sendMessage": "Odeslat zprávu",
+    "stopTask": "Zastavit úkol",
     "composeHint": "Enter pro odeslání, Shift + Enter pro nový řádek",
     "contextTitle": "Kontext",
     "contextDetail": "Zobrazit detail",
@@ -179,7 +305,11 @@
       "notRunningDescription": "Compa spouští gateway sama. Pokud byla zastavena, spusťte ji znovu z nabídky stavu v horní liště.",
       "noModelTitle": "Zatím žádné modely",
       "noModelDescription": "Abyste mohli začít chatovat, nastavte model na stránce Modely: připojte poskytovatele pomocí API klíče, vyzkoušejte bezplatné poskytovatele nebo přidejte poskytovatele přes rozšíření.",
-      "setUpModels": "Nastavit modely"
+      "setUpModels": "Nastavit modely",
+      "tryFree": "Vyzkoušet bezplatné modely",
+      "tryingFree": "Zkouším bezplatné modely…",
+      "freeNote": "Bezplatné modely provozují jiné společnosti. Co odešlete, putuje k nim.",
+      "freeNone": "Žádný z bezplatných modelů neodpověděl. Otevřete Modely a podívejte se proč, nebo tam připojte poskytovatele."
     },
     "module": {
       "label": "Modul",
@@ -231,6 +361,7 @@
         "restart": "Restartovat gateway"
       },
       "restartRequired": "Změny konfigurace se projeví až po restartu gateway.",
+      "restartFailed": "Restart gateway se nezdařil. Zkuste to znovu z nabídky stavu nahoře.",
       "state": {
         "running": "Běží",
         "stopped": "Zastaveno",
@@ -621,7 +752,8 @@
       "connectedModels_few": "Připojeno: {{name}} s {{count}} modely.",
       "connectedModels_other": "Připojeno: {{name}} s {{count}} modely.",
       "connectedNoModels": "Připojeno: {{name}}, ale jeho modely se nenačetly: {{error}}",
-      "saved": "Uloženo: {{name}}."
+      "saved": "Uloženo: {{name}}.",
+      "nextStep": "Další krok: u modelu stiskněte Přidat do chatu, abyste ho mohli vybrat v Chatu."
     }
   },
   "channels": {
@@ -757,6 +889,20 @@
         "marketplace_empty_results": "Žádné instalovatelné dovednosti neodpovídají \"{{query}}\".",
         "marketplace_idle": "Hledejte schopnost pro zobrazení instalovatelných dovedností z nakonfigurovaných registrů.",
         "marketplace_unavailable": "Prohledávání registrů je momentálně nedostupné. Zkontrolujte nastavení nástrojů Dovednosti.",
+        "bundled_title": "Zahrnuté pokyny",
+        "bundled_description": "Nainstalujte místní pokyny dodávané s Compou. Není nutný přístup k registru ani síti.",
+        "bundled_loading": "Načítám zahrnuté pokyny...",
+        "bundled_unavailable": "Zahrnuté pokyny jsou momentálně nedostupné. Obnovte stránku a zkuste to znovu.",
+        "bundled_local": "Místní",
+        "bundled_hardware_title": "Pokyny pro hardware",
+        "bundled_hardware_description": "Pokyny pro I2C a SPI pro desky Sipeed, včetně LicheeRV Nano, MaixCAM a NanoKVM.",
+        "bundled_safety": "Instalují se pouze pokyny. I2C, SPI a serial zůstávají v Nástrojích vypnuté; Zařízení zůstávají v Nastavení vypnutá.",
+        "bundled_install_action": "Nainstalovat místně",
+        "bundled_installing": "Instaluji...",
+        "bundled_installed": "Nainstalováno",
+        "bundled_view_installed": "Zobrazit místní",
+        "bundled_install_success": "Pokyny pro hardware byly nainstalovány místně.",
+        "bundled_install_error": "Místní instalace pokynů pro hardware selhala.",
         "sort": {
           "name_asc": "Název (A-Z)",
           "name_desc": "Název (Z-A)",
@@ -1070,6 +1216,29 @@
       "remote_images": "Vzdálené obrázky",
       "remote_images_click": "Po kliknutí",
       "remote_images_always": "Vždy",
+      "automation_title": "Automatizační spouštěče",
+      "automation_description": "Vytvořte vyhrazené tokeny pro služby, které spouštějí tahy hlavního agenta. Každý token může zobrazit pouze své vlastní tahy.",
+      "automation_name": "Název tokenu",
+      "automation_name_placeholder": "např. noční-sestava",
+      "automation_create": "Vytvořit token",
+      "automation_creating": "Vytváření…",
+      "automation_token_created": "Token vytvořen",
+      "automation_token_created_hint": "Zkopírujte ho nyní. Z bezpečnostních důvodů ho Compa už nikdy nezobrazí.",
+      "automation_raw_token": "Nový automatizační token",
+      "automation_copy": "Kopírovat",
+      "automation_copied": "Zkopírováno",
+      "automation_copy_error": "Token se nepodařilo zkopírovat. Vyberte ho a zkopírujte ručně.",
+      "automation_dismiss": "Mám uloženo",
+      "automation_created": "Vytvořeno {{value}}",
+      "automation_last_used": "Naposledy použito {{value}}",
+      "automation_never": "Nikdy",
+      "automation_empty": "Zatím nejsou žádné automatizační tokeny. Vytvořte token, aby důvěryhodná služba mohla zahájit tah hlavního agenta.",
+      "automation_load_error": "Automatizační tokeny se nepodařilo načíst. Obnovte stránku a zkuste to znovu.",
+      "automation_create_error": "Automatizační token se nepodařilo vytvořit.",
+      "automation_revoke": "Odvolat",
+      "automation_revoke_title": "Odvolat automatizační token?",
+      "automation_revoke_description": "{{name}} okamžitě ztratí přístup. Služby, které ho používají, musí dostat nový token.",
+      "automation_revoke_error": "Automatizační token se nepodařilo odvolat.",
       "evolution_section_hint": "Nechte agenta učit se z dokončených tahů a připravovat vylepšení dovedností.",
       "evolution_enabled": "Povolit evoluci",
       "evolution_enabled_hint": "Zaznamenávat data učení pro dokončené tahy. Režimy Návrh a Aplikovat mohou také generovat aktualizace dovedností.",
@@ -1135,7 +1304,7 @@
         "logging": "Protokolování"
       },
       "open_raw": "Raw konfigurace",
-      "back_to_visual": "Vizuální konfigurace",
+      "back_to_visual": "Zpět do Nastavení",
       "raw_json_title": "Raw JSON konfigurace",
       "json_placeholder": "Zadejte platnou JSON konfiguraci...",
       "save_success": "Konfigurace úspěšně uložena.",
@@ -1157,7 +1326,7 @@
       "groups": {
         "access": {
           "title": "Přístup a spouštění",
-          "description": "Jak se ke Compa dostanete: jeho adresa, přístup ze sítě a heslo."
+          "description": "Jak se ke Compa dostanete: heslo, spuštění při přihlášení, přístup ze sítě a adresa."
         },
         "agent": {
           "title": "Agent",
@@ -1169,7 +1338,7 @@
         },
         "advanced": {
           "title": "Pokročilé",
-          "description": "Učení z předchozí práce, hardwarová zařízení a spuštění při přihlášení."
+          "description": "Učení z předchozí práce, hardwarová zařízení a protokolování."
         }
       },
       "errors": {
@@ -1189,7 +1358,12 @@
         "json": "{{label}}: musí být platný JSON.",
         "json_object": "{{label}}: musí být objekt JSON.",
         "json_string": "{{label}}.{{key}}: musí být řetězec."
-      }
+      },
+      "reset_section_title": "Obnovit všechna nastavení",
+      "reset_section_desc": "Vrátí všechna nastavení na výchozí hodnoty. Vaše klíče API a přihlašovací údaje zůstanou zachovány a nejprve se uloží záloha aktuálního nastavení.",
+      "allow_lan_without_password_hint": "Vypnuto je bezpečnější. Když je zapnuto, Compa přijímá připojení z vaší sítě i před nastavením hesla, aby šlo první nastavení provést z jiného zařízení.",
+      "show_advanced": "Zobrazit pokročilá nastavení",
+      "show_advanced_hint": "Síťové podrobnosti, limity agenta, nástroje, automatizace a protokolování. Většina lidí je nikdy nepotřebuje."
     },
     "logs": {
       "log_level_error": "Aktualizace úrovně logování selhala.",
@@ -1205,7 +1379,7 @@
     "skip": "Přeskočit průvodce",
     "prev": "Předchozí",
     "next": "Další",
-    "finish": "Dokončit",
+    "finish": "Nastavit modely",
     "welcome": {
       "title": "Vítejte v Compa",
       "description": "Compa je váš vlastní AI asistent, který běží na tomto počítači. Umí konverzovat, používat nástroje a pracovat s vašimi soubory. Pojďme ho nastavit – zabere to jen chvilku."
@@ -1294,6 +1468,9 @@
     "backToChat": "Zpět do chatu"
   },
   "compitas": {
+    "removeConfirmTitle": "Odebrat {{name}}?",
+    "removeCompitaBody": "Chat a soubory zůstanou na disku v jeho složce. Pokud pracuje na cíli, nejprve cíl zastavte: odebráním zde se tato práce nezastaví.",
+    "removeComputeBody": "Compa přestane tento výpočetní stroj používat. Nic se na něm nesmaže. Stroj, na kterém ještě jsou Compitas, odebrat nelze.",
     "title": "Compitas",
     "intro": "Compitas jsou vždy zapnutí agenti-kolegové. Každý běží na výpočetním stroji, který si zvolíte, a má vlastní workspace a chat. Funkce je volitelná a ve výchozím stavu vypnutá.",
     "enable": "Zapnout podporu Compitas",
@@ -1308,6 +1485,7 @@
     "newToken": "Nový token",
     "remove": "Odebrat",
     "computeName": "Název výpočetního stroje",
+    "publicUrlPlaceholder": "Veřejná adresa Compa (pro odchozí připojení)",
     "addCompute": "Přidat výpočetní stroj",
     "runThis": "Spusťte to na druhém stroji během {{minutes}} minut. Stáhne si odsud jádro Compa, takže se musí dostat k této instanci Compa; mimo vlastní síť používejte HTTPS. Token funguje jen jednou.",
     "runThisManual": "Už tam máte compa-kernel? Zaregistrujte ho příkazem:",
@@ -1387,5 +1565,155 @@
     "dockWaiting": "Compitas · čeká na vás: {{n}}",
     "dockOpen": "Compitas",
     "dockClose": "Zavřít panel Compitas"
+  },
+  "m3": {
+    "temporaryChat": "Dočasný chat",
+    "temporaryChatHint": "Tento tah nebude číst ani ukládat historii chatu nebo paměť",
+    "search": "Hledat",
+    "searchHint": "Hledat chaty (Ctrl+K)",
+    "searchChats": "Hledat chaty",
+    "searchPlaceholder": "Hledat názvy a text zpráv",
+    "noSearchResults": "Žádný odpovídající chat",
+    "mentionSuggestions": "Návrhy zmínek",
+    "hygiene": "Čistota chatu",
+    "editLast": "Upravit poslední zprávu",
+    "regenerateLast": "Znovu vygenerovat",
+    "branchLast": "Větvit chat",
+    "exportMarkdown": "Exportovat Markdown",
+    "invalidAttachment": "Nepodporovaná příloha: {{name}}",
+    "attachmentTooLarge": "{{name}} překračuje {{size}}",
+    "attachmentReadFailed": "{{name}} se nepodařilo přečíst",
+    "roster": {
+      "title": "Pracovní prostor",
+      "search": "Hledat pracovní prostor",
+      "label": "Seznam pracovního prostoru",
+      "sections": "Sekce pracovního prostoru",
+      "compitas": "Compitas",
+      "goals": "Cíle",
+      "empty": "Žádný odpovídající Compita",
+      "idle": "Nečinný"
+    },
+    "inspector": {
+      "emptyTitle": "Inspektor počítače",
+      "label": "Inspektor počítače",
+      "tabsLabel": "Karty počítače Compita",
+      "overview": "Přehled",
+      "computer": "Počítač",
+      "tasks": "Úlohy",
+      "memory": "Paměť",
+      "setup": "Nastavení",
+      "noDescription": "Bez popisu",
+      "isolation": "Izolace",
+      "approvals": "Schválení",
+      "browserOff": "Prohlížeč není pro tohoto Compitu povolen.",
+      "files": "Soubory pracovního prostoru",
+      "noFiles": "Žádné soubory ověřené hostitelem",
+      "objective": "Cíl",
+      "noObjective": "Žádný cíl",
+      "noApprovals": "Žádná čekající schválení",
+      "noMemory": "Žádné paměťové údaje",
+      "compute": "Výpočet",
+      "model": "Model",
+      "defaultModel": "Výchozí",
+      "selectCompita": "Vyberte Compitu"
+    },
+    "compitaTabs": {
+      "label": "Pracovní prostor Compita",
+      "chat": "Chat",
+      "computer": "Počítač",
+      "tasks": "Úlohy",
+      "memory": "Paměť",
+      "setup": "Nastavení"
+    },
+    "compitaComputer": {
+      "browserOff": "Prohlížeč není pro tohoto Compitu povolen."
+    },
+    "compitaMemory": {
+      "notice": "Paměť a původ Compity spravuje pohled paměti založený na ledgeru."
+    }
+  },
+  "m4": {
+    "title": "Superpowers",
+    "tabsLabel": "M4 superpowers",
+    "tabs": {
+      "rooms": "Místnosti",
+      "templates": "Šablony",
+      "playbooks": "Playbooky",
+      "connectors": "Konektory",
+      "onboarding": "Začínáme"
+    },
+    "rooms": {
+      "name": "Název místnosti",
+      "lead": "Vedoucí Compita",
+      "members": "Členové (oddělení čárkou)",
+      "create": "Vytvořit místnost",
+      "empty": "Žádné místnosti se sdíleným cílem",
+      "leadLabel": "Vedoucí",
+      "archive": "Archivovat",
+      "restore": "Obnovit"
+    },
+    "templates": {
+      "install": "Nainstalovat šablonu",
+      "saveChat": "Uložit chat jako skill",
+      "name": "Název skillu",
+      "chat": "Přepis chatu",
+      "routine": "Vytvořit vypnutou rutinu",
+      "save": "Uložit skill",
+      "disable": "Vypnout",
+      "enable": "Zapnout"
+    },
+    "playbooks": {
+      "name": "Název playbooku",
+      "worker": "Pracovní Compita",
+      "reviewer": "Kontrolní Compita",
+      "create": "Vytvořit playbook",
+      "empty": "Žádné playbooky",
+      "run": "Spustit",
+      "steps": "Kroků: {{count}}"
+    },
+    "connectors": {
+      "configured": "Nakonfigurováno",
+      "configure": "Nakonfigurovat",
+      "comingSoon": "Již brzy",
+      "compita": "ID Compity",
+      "token": "Přístupový token (uložen lokálně, znovu se nezobrazí)",
+      "readOnlyNote": "Konektory jsou jen pro čtení. Použijte token s oprávněním pouze ke čtení."
+    },
+    "onboarding": {
+      "free": "Bezplatní poskytovatelé",
+      "local": "Lokální poskytovatelé",
+      "none": "Nebyl zjištěn žádný lokální poskytovatel",
+      "target": "Cíl (ollama:model)",
+      "verify": "Ověřit",
+      "verified": "První odpověď je připravena",
+      "notVerified": "Neověřeno"
+    }
+  },
+  "m5": {
+    "desktop": {
+      "title": "Desktop maintenance",
+      "description": "Back up or restore this computer's Compa data, preview redacted diagnostics, update, or delete owned data.",
+      "backup": "Create backup",
+      "creating": "Creating...",
+      "backupSuccess": "Compa backup created.",
+      "restore": "Restore",
+      "restorePlaceholder": "Full path to a Compa backup ZIP",
+      "restoreRequired": "Choose a backup archive path.",
+      "restoreSuccess": "Compa data restored.",
+      "preview": "Preview diagnostics",
+      "export": "Export diagnostics",
+      "exportSuccess": "Redacted diagnostics exported",
+      "update": "Check and update",
+      "updating": "Updating...",
+      "updateSuccess": "Compa update completed.",
+      "updateIdle": "No update pending.",
+      "restartRequired": "Restart required for {{version}}.",
+      "delete": "Delete owned data",
+      "deleteConfirmTitle": "Delete all owned Compa data?",
+      "deleteConfirmDescription": "This removes the Compa home and all files owned there. Files outside it are not removed.",
+      "deleteSuccess": "Owned Compa data deleted.",
+      "cancel": "Cancel",
+      "error": "The maintenance operation failed."
+    }
   }
 }

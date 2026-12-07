@@ -8,12 +8,15 @@ const fakeAudioArg = process.env.COMPA_UAT_AUDIO_FILE
 
 export default defineConfig({
   testDir: "./tests/uat",
+  testMatch: "**/*.spec.ts",
   fullyParallel: false,
   workers: 1,
   retries: 0,
   timeout: 180_000,
   use: {
     baseURL,
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
     locale: "en-US",
     timezoneId: "UTC",
     trace: "retain-on-failure",

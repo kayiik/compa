@@ -78,3 +78,34 @@ func TestCopyEmbeddedToTargetKeepsUserFilesUnlessForced(t *testing.T) {
 		}
 	}
 }
+
+func TestCopyEmbeddedToTargetLeavesHardwareSkillOptional(t *testing.T) {
+	targetDir := t.TempDir()
+	hardwareDir := filepath.Join(targetDir, "skills", "hardware")
+
+	if _, err := copyEmbeddedToTarget(targetDir, false); err != nil {
+		t.Fatalf("copyEmbeddedToTarget() error = %v", err)
+	}
+	if _, err := os.Stat(hardwareDir); !os.IsNotExist(err) {
+		t.Fatalf("hardware skill should not be onboarded, stat err = %v", err)
+	}
+
+	if err := os.MkdirAll(hardwareDir, 0o755); err != nil {
+		t.Fatalf("MkdirAll(hardware skill) error = %v", err)
+	}
+	userSkill := []byte("my hardware notes\n")
+	skillPath := filepath.Join(hardwareDir, "SKILL.md")
+	if err := os.WriteFile(skillPath, userSkill, 0o644); err != nil {
+		t.Fatalf("WriteFile(hardware skill) error = %v", err)
+	}
+
+	if _, err := copyEmbeddedToTarget(targetDir, true); err != nil {
+		t.Fatalf("forced copyEmbeddedToTarget() error = %v", err)
+	}
+	if got, err := os.ReadFile(skillPath); err != nil || string(got) != string(userSkill) {
+		t.Fatalf("hardware skill changed during forced onboarding: %q, err = %v", got, err)
+	}
+	if backups, _ := filepath.Glob(skillPath + ".bak-*"); len(backups) != 0 {
+		t.Fatalf("hardware skill should not be backed up: %v", backups)
+	}
+}

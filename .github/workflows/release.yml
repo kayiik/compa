@@ -5,9 +5,9 @@
 # platforms, starts the linux/amd64 kernel once to check its version, packages
 # one archive per platform with SHA256SUMS and both installers, attests their
 # build provenance, stages them on a draft release tagged at main's head,
-# checks the digest of every uploaded asset, pushes the container image
-# ghcr.io/kayiik/compa for linux/amd64 and linux/arm64, and publishes the
-# release, then the docs site. It runs no test suites: they pass locally
+# checks the digest of every uploaded asset, pushes Compa and both Compita
+# images for linux/amd64 and linux/arm64, and publishes the release, then the
+# docs site. It runs no test suites: they pass locally
 # before a release starts.
 # Then:
 #
@@ -161,8 +161,18 @@ jobs:
           - { goos: linux, goarch: arm64, runner: ubuntu-latest }
           # compa's macOS tray icon (fyne.io/systray) needs cgo, so darwin
           # builds run on macOS; clang's -arch cross-compiles either CPU.
-          - { goos: darwin, goarch: amd64, runner: macos-latest, clang_arch: x86_64 }
-          - { goos: darwin, goarch: arm64, runner: macos-latest, clang_arch: arm64 }
+          - {
+              goos: darwin,
+              goarch: amd64,
+              runner: macos-latest,
+              clang_arch: x86_64,
+            }
+          - {
+              goos: darwin,
+              goarch: arm64,
+              runner: macos-latest,
+              clang_arch: arm64,
+            }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -278,10 +288,10 @@ jobs:
             mkdir -p "$stage"
             # Each build wrote the notices of its own programs.
             notices="bins/bin-$os-$arch/THIRD_PARTY_NOTICES"
-            grep -Fq "  compa, for $os/$arch, " "$notices" && grep -Fq "  compa-kernel, for $os/$arch, " "$notices" || {
+            if ! grep -Fq "  compa, for $os/$arch, " "$notices" || ! grep -Fq "  compa-kernel, for $os/$arch, " "$notices"; then
               echo "$notices does not list compa and compa-kernel for $os/$arch" >&2
               exit 1
-            }
+            fi
             # Artifacts do not keep file modes, so set them here.
             install -m 0755 "bins/bin-$os-$arch/compa$ext" "bins/bin-$os-$arch/compa-kernel$ext" "$stage/"
             install -m 0644 LICENSE NOTICE "$notices" "$stage/"
@@ -515,9 +525,111 @@ jobs:
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
+  compita-images:
+    name: Compita container images
+    needs: [validate, build, release-stage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}-compita
+      BROWSER_IMAGE: ghcr.io/${{ github.repository }}-compita-browser
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: bin-linux-amd64
+          path: bin/linux_amd64
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: bin-linux-arm64
+          path: bin/linux_arm64
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - id: kernel
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile.compita.release
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          tags: ${{ env.IMAGE }}:${{ needs.validate.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.validate.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.description=Compa kernel for isolated Compitas, data in /data
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.kernel.outputs.digest }}
+          push-to-registry: true
+
+      - id: browser
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile.compita-browser
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          build-args: KERNEL_IMAGE=${{ env.IMAGE }}@${{ steps.kernel.outputs.digest }}
+          tags: ${{ env.BROWSER_IMAGE }}:${{ needs.validate.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.validate.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.description=Compa kernel with Chromium and a live browser view for Compitas
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.BROWSER_IMAGE }}
+          subject-digest: ${{ steps.browser.outputs.digest }}
+          push-to-registry: true
+
+      # A first publication may need the package owner to make the new GHCR
+      # packages public. Do not publish a release whose default images require
+      # registry credentials. A fresh config tests pulls without the login above.
+      - name: Check anonymous access to both images
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          public_config=$(mktemp -d)
+          trap 'rm -rf "$public_config"' EXIT
+          for image in "$IMAGE" "$BROWSER_IMAGE"; do
+            if ! DOCKER_CONFIG="$public_config" docker manifest inspect "$image:$VERSION" > /dev/null; then
+              echo "Make the GHCR package $image public before publishing this release, then rerun this job." >&2
+              exit 1
+            fi
+          done
+
   release-publish:
     name: publish GitHub release
-    needs: [validate, release-stage, image]
+    needs: [validate, release-stage, image, compita-images]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -577,11 +689,15 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Point the image's latest tag at this release
+      - name: Point all images' latest tags at this release
         env:
           IMAGE: ghcr.io/${{ github.repository }}
           VERSION: ${{ needs.validate.outputs.version }}
-        run: docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$VERSION"
+        run: |
+          set -euo pipefail
+          for image in "$IMAGE" "$IMAGE-compita" "$IMAGE-compita-browser"; do
+            docker buildx imagetools create -t "$image:latest" "$image:$VERSION"
+          done
 
   # The docs site, published with the release it describes.
   pages:

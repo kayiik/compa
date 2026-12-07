@@ -22,6 +22,13 @@ const (
 type TurnStartPayload struct {
 	UserMessage string
 	MediaCount  int
+	// MessageIDs are the inbound inputs this turn starts with, including
+	// queued inputs when it is a continuation.
+	MessageIDs []string
+}
+
+type InputCancelledPayload struct {
+	MessageIDs []string
 }
 
 const (
@@ -62,6 +69,9 @@ type TurnEndPayload struct {
 	// FromOwner reports that the turn's message came from the instance's
 	// owner (see inboundFromOwner).
 	FromOwner bool
+	// MessageIDs are the ordered, distinct inputs actually taken up by this
+	// turn. Inputs still waiting for a continuation are not included.
+	MessageIDs []string
 }
 
 // LLMRequestPayload describes an outbound LLM request.
@@ -148,6 +158,8 @@ type ToolExecSkippedPayload struct {
 type SteeringInjectedPayload struct {
 	Count           int
 	TotalContentLen int
+	// MessageIDs names this batch of applied steering, not every queued input.
+	MessageIDs []string
 }
 
 // FollowUpQueuedPayload describes an async follow-up queued back into the inbound bus.

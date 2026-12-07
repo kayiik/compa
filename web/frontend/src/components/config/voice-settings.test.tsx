@@ -103,7 +103,7 @@ describe("VoiceSettings", () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it("offers the provider-derived voice targets", async () => {
-    stubVoiceAPI({ enabled: false, mode: "cascade" })
+    stubVoiceAPI({ enabled: false, mode: "push_to_talk" })
 
     render(<VoiceSettings />)
     const picker = await screen.findByRole("combobox", {
@@ -123,7 +123,7 @@ describe("VoiceSettings", () => {
   })
 
   it("groups voices by language, names their provider and filters as you type", async () => {
-    stubVoiceAPI({ enabled: true, mode: "cascade" })
+    stubVoiceAPI({ enabled: true, mode: "push_to_talk" })
 
     render(<VoiceSettings />)
     fireEvent.click(
@@ -156,7 +156,7 @@ describe("VoiceSettings", () => {
   it("saves only the voice settings, with the voice name under Advanced", async () => {
     const updates = stubVoiceAPI({
       enabled: true,
-      mode: "live",
+      mode: "hands_free",
       stt_target: "el/scribe_v2",
       tts_target: "el/eleven_v3",
       tts_voice: "",
@@ -191,19 +191,22 @@ describe("VoiceSettings", () => {
     await waitFor(() => expect(updates).toHaveLength(1))
     expect(updates[0]).toEqual({
       enabled: true,
-      mode: "live",
+      mode: "hands_free",
       stt_target: "el/scribe_v2",
       stt_via_chat: false,
+      stt_language: "",
       tts_target: "el/eleven_v3",
       tts_voice: "English-US.Male-1",
       echo_transcription: true,
+      speak_replies: true,
+      reply_to_voice_notes: false,
     })
   })
 
   it("saves spoken replies without dictation, as push-to-talk", async () => {
     const updates = stubVoiceAPI({
       enabled: true,
-      mode: "live",
+      mode: "hands_free",
       stt_target: "",
       tts_target: "el/eleven_v3",
     })
@@ -218,14 +221,14 @@ describe("VoiceSettings", () => {
     await waitFor(() => expect(updates).toHaveLength(1))
     expect(updates[0]).toMatchObject({
       enabled: true,
-      mode: "cascade",
+      mode: "push_to_talk",
       stt_target: "",
       tts_target: "el/eleven_v3",
     })
   })
 
   it("takes a target that no catalog lists", async () => {
-    const updates = stubVoiceAPI({ enabled: false, mode: "cascade" })
+    const updates = stubVoiceAPI({ enabled: false, mode: "push_to_talk" })
 
     render(<VoiceSettings />)
     fireEvent.click(
@@ -250,7 +253,7 @@ describe("VoiceSettings", () => {
   })
 
   it("transcribes with a chat model only when opted in", async () => {
-    const updates = stubVoiceAPI({ enabled: false, mode: "cascade" })
+    const updates = stubVoiceAPI({ enabled: false, mode: "push_to_talk" })
 
     render(<VoiceSettings />)
     const picker = await screen.findByRole("combobox", {
@@ -290,7 +293,7 @@ describe("VoiceSettings", () => {
 
   it("says so when no connected model accepts audio", async () => {
     stubVoiceAPI(
-      { enabled: true, mode: "cascade", stt_via_chat: true },
+      { enabled: true, mode: "push_to_talk", stt_via_chat: true },
       { ...OPTIONS, stt_chat: [] },
     )
 
@@ -301,7 +304,10 @@ describe("VoiceSettings", () => {
   })
 
   it("says so when no connected provider offers speech to text", async () => {
-    stubVoiceAPI({ enabled: false, mode: "cascade" }, { ...OPTIONS, stt: [] })
+    stubVoiceAPI(
+      { enabled: false, mode: "push_to_talk" },
+      { ...OPTIONS, stt: [] },
+    )
 
     render(<VoiceSettings />)
     const note = await screen.findByRole("note")
@@ -329,7 +335,7 @@ describe("VoiceSettings", () => {
   it("previews a voice and tests the microphone before voice is on in Chat", async () => {
     stubVoiceAPI({
       enabled: false,
-      mode: "cascade",
+      mode: "push_to_talk",
       stt_target: "el/scribe_v2",
       tts_target: "el/eleven_v3",
     })
@@ -347,7 +353,7 @@ describe("VoiceSettings", () => {
   })
 
   it("waits for a model before previewing or testing", async () => {
-    stubVoiceAPI({ enabled: true, mode: "cascade" })
+    stubVoiceAPI({ enabled: true, mode: "push_to_talk" })
 
     render(<VoiceSettings />)
     await screen.findByRole("combobox", { name: "Speech-to-text model" })

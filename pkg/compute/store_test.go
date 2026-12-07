@@ -143,6 +143,31 @@ func TestDialInNeedsURL(t *testing.T) {
 	}
 }
 
+func TestSetCompitaModelRoutePreservesIdentity(t *testing.T) {
+	s := testStore(t, false)
+	_ = s.SetEnabled(true)
+	p, err := s.AddCompita("Ana", "helper", LocalID, IsolationShared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetCompitaModelRoute(p.ID, "backup/test-model"); err != nil {
+		t.Fatal(err)
+	}
+	st, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, got := range st.Compitas {
+		if got.ID == p.ID {
+			if got.ModelRoute != "backup/test-model" || got.Name != "Ana" {
+				t.Fatalf("Compita route/state = %+v", got)
+			}
+			return
+		}
+	}
+	t.Fatal("Compita not found")
+}
+
 func TestRemoveRules(t *testing.T) {
 	s := testStore(t, false)
 	_ = s.SetEnabled(true)

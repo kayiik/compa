@@ -580,11 +580,12 @@ type DevicesConfig struct {
 // speaks the replies.
 type VoiceConfig struct {
 	Enabled bool `json:"enabled"`
-	// Mode is "cascade" (push-to-talk) or "live" (hands-free).
+	// Mode is push_to_talk or hands_free; older cascade/live names load as aliases.
 	Mode string `json:"mode,omitempty"`
 	// STTTarget is the exact target "instance-id/model-id" that transcribes
 	// speech.
-	STTTarget string `json:"stt_target,omitempty"`
+	STTTarget   string `json:"stt_target,omitempty"`
+	STTLanguage string `json:"stt_language,omitempty" env:"COMPA_VOICE_STT_LANGUAGE"`
 	// STTViaChat opts STTTarget in as a chat model that transcribes the audio
 	// it is sent (llmgw-core's chat transcription adapter) instead of a model
 	// serving audio_transcriptions. It is never inferred, and holds only for
@@ -596,6 +597,13 @@ type VoiceConfig struct {
 	// TTSVoice is the synthesis voice; empty uses the provider's default.
 	TTSVoice          string `json:"tts_voice,omitempty"`
 	EchoTranscription bool   `json:"echo_transcription" env:"COMPA_VOICE_ECHO_TRANSCRIPTION"`
+	// SpeakReplies enables browser playback when a TTS target is configured.
+	SpeakReplies bool `json:"speak_replies" env:"COMPA_VOICE_SPEAK_REPLIES"`
+	// ReplyToVoiceNotes opts WhatsApp voice-note replies in; text remains the
+	// default there. It also requires a TTS target returning Ogg Opus.
+	ReplyToVoiceNotes bool `json:"reply_to_voice_notes" env:"COMPA_VOICE_REPLY_TO_VOICE_NOTES"`
+	// Call is independent of dictation/reply playback; an empty target disables calls.
+	Call VoiceCallConfig `json:"call"`
 }
 
 type ToolDiscoveryConfig struct {
@@ -1031,12 +1039,19 @@ func (c *MCPConfig) GetMaxInlineTextChars() int {
 // defaults, completed the same way. LoadConfig never writes either file.
 func LoadConfig(path string) (*Config, error) {
 	updateResolver(filepath.Dir(path))
-
-	cfg, err := readConfigFile(path)
+	var cfg *Config
+	err := WithFileLock(path, func() error {
+		loaded, err := readConfigFile(path)
+		if err != nil {
+			return err
+		}
+		if err := loaded.completeLoad(path); err != nil {
+			return err
+		}
+		cfg = loaded
+		return nil
+	})
 	if err != nil {
-		return nil, err
-	}
-	if err = cfg.completeLoad(path); err != nil {
 		return nil, err
 	}
 	return cfg, nil
@@ -1157,6 +1172,7 @@ func loadConfig(data []byte) (*Config, error) {
 	if err := decodeJSONWithDiagnostics(data, cfg, "config.json"); err != nil {
 		return nil, err
 	}
+	cfg.Voice.Mode = NormalizeVoiceMode(cfg.Voice.Mode)
 	if evolutionExplicitWithoutMode {
 		cfg.Evolution.Mode = ""
 	}
@@ -1309,6 +1325,7 @@ func MakeBackup(path string) error {
 // a save that fails leaves the previous pair (see writeFilePair).
 func SaveConfig(path string, cfg *Config) error {
 	out := cfg.copyForSave()
+	out.Voice.Mode = NormalizeVoiceMode(out.Voice.Mode)
 	return WithFileLock(path, func() error {
 		// A secret map value that is unchanged, or a placeholder as a
 		// config decoded from masked JSON holds, keeps what .security.yml

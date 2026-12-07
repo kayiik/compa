@@ -8,6 +8,7 @@ export default defineConfig({
   // must not run concurrently.
   workers: 1,
   use: {
+    channel: process.env.COMPA_E2E_CHANNEL === "chrome" ? "chrome" : undefined,
     baseURL: "http://127.0.0.1:4178",
     locale: "en-US",
     timezoneId: "UTC",

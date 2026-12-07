@@ -9,11 +9,16 @@ import {
   type ChatQuestionItem,
   type ChatQuestionOption,
   type ContextUsage,
+  type PendingApproval,
   type PendingQuestion,
+  findApprovalByRequest,
   findQuestionByRequest,
+  patchApproval,
   patchQuestion,
+  removeApproval,
   removeQuestion,
   updateChatStore,
+  upsertApproval,
   upsertQuestion,
 } from "@/store/chat"
 
@@ -154,6 +159,22 @@ export function parseQuestionCreate(
   }
 }
 
+export function parseApprovalCreate(
+  payload: Record<string, unknown>,
+): PendingApproval | undefined {
+  const approvalId = parseString(payload, "approval_id")
+  if (!approvalId) return undefined
+  const args = typeof payload.arguments === "string" ? payload.arguments : ""
+  const expiresAt = Number(payload.expires_at)
+  return {
+    approvalId,
+    tool: typeof payload.tool === "string" ? payload.tool : "",
+    summary: typeof payload.summary === "string" ? payload.summary : "",
+    args,
+    expiresAt: Number.isFinite(expiresAt) ? expiresAt : 0,
+  }
+}
+
 export function handleWebChatMessage(
   message: WebChatMessage,
   expectedSessionId: string,
@@ -165,6 +186,43 @@ export function handleWebChatMessage(
   const payload = message.payload || {}
 
   switch (message.type) {
+    case "message.transcript": {
+      const messageId = parseString(payload, "message_id")
+      const text = parseString(payload, "text")
+      const error =
+        payload.error === "failed" || payload.error === "no_speech"
+          ? payload.error
+          : undefined
+      if (!messageId || (!text && !error)) break
+      const url = parseString(payload, "url")
+      updateChatStore((prev) => {
+        if (
+          !prev.messages.some(
+            (msg) => msg.id === messageId && msg.role === "user" && msg.voice,
+          )
+        )
+          return prev
+        return {
+          messages: prev.messages.map((msg) =>
+            msg.id === messageId && msg.role === "user" && msg.voice
+              ? {
+                  ...msg,
+                  voice: {
+                    ...msg.voice,
+                    ...(url?.startsWith("/web/media/") ? { url } : {}),
+                    transcript: error ? undefined : text,
+                    error,
+                  },
+                }
+              : msg,
+          ),
+          ...(error && openTurnSession !== expectedSessionId
+            ? { isTyping: false, isTurnActive: false }
+            : {}),
+        }
+      })
+      break
+    }
     case "message.create":
     case "media.create": {
       const messageId = (payload.message_id as string) || `web-${Date.now()}`
@@ -186,6 +244,7 @@ export function handleWebChatMessage(
             role: "assistant",
             content,
             kind,
+            ...(isPlaceholder ? { placeholder: true } : {}),
             ...(servedTarget || modelName
               ? { modelName: servedTarget || modelName }
               : {}),
@@ -234,6 +293,9 @@ export function handleWebChatMessage(
               content,
               kind,
               toolCalls,
+              ...(msg.placeholder && typeof payload.content === "string"
+                ? { placeholder: undefined }
+                : {}),
               ...(servedTarget || modelName
                 ? { modelName: servedTarget || modelName }
                 : {}),
@@ -321,6 +383,18 @@ export function handleWebChatMessage(
       break
     }
 
+    case "approval.create": {
+      const approval = parseApprovalCreate(payload)
+      if (approval) upsertApproval(expectedSessionId, approval)
+      break
+    }
+
+    case "approval.resolved": {
+      const approvalId = parseString(payload, "approval_id")
+      if (approvalId) removeApproval(expectedSessionId, approvalId)
+      break
+    }
+
     case "error": {
       const requestId =
         typeof payload.request_id === "string" ? payload.request_id : ""
@@ -343,6 +417,22 @@ export function handleWebChatMessage(
         break
       }
 
+      // A refused approval answer shows on its card; the turn still waits.
+      const answered = requestId ? findApprovalByRequest(requestId) : undefined
+      if (answered) {
+        // Already answered, denied or expired: the card is stale.
+        if (payload.code === "approval_not_waiting") {
+          removeApproval(answered.sessionId, answered.approval.approvalId)
+          break
+        }
+        patchApproval(answered.sessionId, answered.approval.approvalId, {
+          error:
+            errorMessage ||
+            (typeof payload.code === "string" ? payload.code : "error"),
+        })
+        break
+      }
+
       console.error("Web chat error:", payload)
       if (errorMessage) {
         toast.error(errorMessage)
@@ -355,6 +445,18 @@ export function handleWebChatMessage(
               (msg) => msg.id === requestId && msg.role === "user",
             )
           : undefined
+        if (refused?.voice?.url) {
+          return {
+            messages: prev.messages.map((msg) =>
+              msg.id === requestId && msg.voice
+                ? { ...msg, voice: { ...msg.voice, error: "failed" as const } }
+                : msg,
+            ),
+            ...(openTurnSession !== expectedSessionId
+              ? { isTyping: false, isTurnActive: false }
+              : {}),
+          }
+        }
         return {
           messages: requestId
             ? prev.messages.filter((msg) => msg.id !== requestId)

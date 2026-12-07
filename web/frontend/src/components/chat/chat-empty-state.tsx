@@ -24,12 +24,16 @@ interface ChatEmptyStateProps {
   gatewayState: GatewayState
   /** Installed modules can be picked in the Module menu beside the model. */
   hasModules?: boolean
+  onTryFree?: () => void
+  tryingFree?: boolean
 }
 
 export function ChatEmptyState({
   modelAvailability,
   gatewayState,
   hasModules = false,
+  onTryFree,
+  tryingFree = false,
 }: ChatEmptyStateProps) {
   const { t } = useTranslation()
 
@@ -45,9 +49,33 @@ export function ChatEmptyState({
         <p className="text-muted-foreground mb-4 max-w-md text-center text-sm">
           {t("chat.empty.noModelDescription")}
         </p>
-        <Button asChild size="sm" className="px-4">
-          <Link to="/models">{t("chat.empty.setUpModels")}</Link>
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {onTryFree && (
+            <Button
+              size="sm"
+              className="px-4"
+              disabled={tryingFree}
+              onClick={onTryFree}
+            >
+              {tryingFree
+                ? t("chat.empty.tryingFree")
+                : t("chat.empty.tryFree")}
+            </Button>
+          )}
+          <Button
+            asChild
+            size="sm"
+            variant={onTryFree ? "outline" : "default"}
+            className="px-4"
+          >
+            <Link to="/models">{t("chat.empty.setUpModels")}</Link>
+          </Button>
+        </div>
+        {onTryFree && (
+          <p className="text-muted-foreground mt-3 max-w-md text-center text-xs">
+            {t("chat.empty.freeNote")}
+          </p>
+        )}
       </div>
     )
   }

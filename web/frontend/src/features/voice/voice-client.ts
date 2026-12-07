@@ -1,13 +1,19 @@
 import { launcherFetch } from "@/api/http"
 
-/** Push-to-talk ("cascade") or hands-free ("live") voice turns. */
-export type VoiceMode = "cascade" | "live"
+export type VoiceMode = "push_to_talk" | "hands_free"
+
+export function normalizeVoiceMode(mode?: string): VoiceMode {
+  return mode === "hands_free" || mode === "live"
+    ? "hands_free"
+    : "push_to_talk"
+}
 
 export interface VoiceConfig {
   enabled: boolean
   mode: VoiceMode
   /** Exact target "instance-id/model-id" that transcribes speech. */
   stt_target: string
+  stt_language?: string
   /**
    * Opt-in: stt_target is a chat model that transcribes the audio it is
    * sent, instead of a model serving audio transcriptions.
@@ -19,6 +25,39 @@ export interface VoiceConfig {
   tts_voice: string
   /** Reply to channel voice messages with their transcript. */
   echo_transcription: boolean
+  /** Browser playback preference; omitted by older gateways (defaults on). */
+  speak_replies?: boolean
+  /** Opt in to Ogg Opus replies to WhatsApp voice notes. */
+  reply_to_voice_notes?: boolean
+  call?: CallConfig
+}
+
+export interface CallConfig {
+  target: string
+  voice: string
+  language: string
+  max_minutes: number
+  idle_seconds: number
+  fallback: "none" | "hands_free"
+  protocol: "" | "gpt-live" | "gemini-live"
+}
+export const DEFAULT_CALL_CONFIG: CallConfig = {
+  target: "",
+  voice: "",
+  language: "",
+  max_minutes: 30,
+  idle_seconds: 120,
+  fallback: "hands_free",
+  protocol: "",
+}
+export function callConfig(value?: Partial<CallConfig>): CallConfig {
+  return {
+    ...DEFAULT_CALL_CONFIG,
+    ...value,
+    max_minutes: value?.max_minutes || 30,
+    idle_seconds: value?.idle_seconds || 120,
+    fallback: value?.fallback || "hands_free",
+  }
 }
 
 export interface VoiceOption {
@@ -79,7 +118,11 @@ export async function fetchVoiceConfig(): Promise<VoiceConfig> {
   const resp = await launcherFetch("/api/voice/config")
   if (!resp.ok) throw await responseError(resp, "Failed to fetch voice config")
   const data = await resp.json()
-  return data.config
+  return {
+    ...data.config,
+    mode: normalizeVoiceMode(data.config.mode),
+    ...(data.config.call ? { call: callConfig(data.config.call) } : {}),
+  }
 }
 
 export async function updateVoiceConfig(
@@ -89,10 +132,14 @@ export async function updateVoiceConfig(
     enabled: cfg.enabled,
     mode: cfg.mode,
     stt_target: cfg.stt_target.trim(),
+    stt_language: cfg.stt_language?.trim() || "",
     stt_via_chat: cfg.stt_via_chat,
     tts_target: cfg.tts_target.trim(),
     tts_voice: cfg.tts_voice.trim(),
     echo_transcription: cfg.echo_transcription,
+    speak_replies: cfg.speak_replies !== false,
+    reply_to_voice_notes: cfg.reply_to_voice_notes === true,
+    ...(cfg.call ? { call: cfg.call } : {}),
   }
   const resp = await launcherFetch("/api/voice/config", {
     method: "PUT",
@@ -101,7 +148,24 @@ export async function updateVoiceConfig(
   })
   if (!resp.ok) throw await responseError(resp, "Failed to update voice config")
   const data = await resp.json()
-  return data.config
+  return {
+    ...data.config,
+    ...(data.config.call ? { call: callConfig(data.config.call) } : {}),
+  }
+}
+
+export async function testCallConnection(signal?: AbortSignal): Promise<void> {
+  const response = await launcherFetch("/api/voice/call/test", {
+    method: "POST",
+    signal,
+  })
+  const result = await response.json()
+  if (!response.ok || result.ok !== true)
+    throw new Error(
+      typeof result.message === "string"
+        ? result.message
+        : "Call connection test failed",
+    )
 }
 
 export async function transcribeAudioBlob(
@@ -126,11 +190,15 @@ export async function transcribeAudioBlob(
 }
 
 /** Synthesizes text with the configured voice; returns an object URL of the audio. */
-export async function synthesizeSpeech(text: string): Promise<string> {
+export async function synthesizeSpeech(
+  text: string,
+  signal?: AbortSignal,
+): Promise<string> {
   const resp = await launcherFetch("/api/voice/synthesize", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ input: text }),
+    signal,
   })
   if (!resp.ok) throw await responseError(resp, "Speech synthesis failed")
   const audioBlob = await resp.blob()

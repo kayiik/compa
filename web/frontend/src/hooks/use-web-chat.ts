@@ -3,15 +3,22 @@ import { useAtomValue } from "jotai"
 
 import {
   newChatSession,
+  sendApprovalAnswer,
   sendChatMessage,
   sendChatMessageWhenReady,
   sendQuestionAnswer,
   sendQuestionCancel,
   switchChatSession,
 } from "@/features/chat/controller"
-import { type PendingQuestion, chatAtom, setChatSelection } from "@/store/chat"
+import {
+  type PendingApproval,
+  type PendingQuestion,
+  chatAtom,
+  setChatSelection,
+} from "@/store/chat"
 
 const EMPTY_QUESTIONS: PendingQuestion[] = []
+const EMPTY_APPROVALS: PendingApproval[] = []
 
 // Live messages carry Unix-millisecond numbers; history carries RFC 3339 strings.
 export function formatMessageTime(timestamp: number | string): string {
@@ -46,6 +53,7 @@ export function useWebChat() {
     selectionBySession,
     failedDraft,
     questionsBySession,
+    approvalsBySession,
   } = useAtomValue(chatAtom)
 
   return {
@@ -59,6 +67,8 @@ export function useWebChat() {
     questions: questionsBySession[activeSessionId] ?? EMPTY_QUESTIONS,
     answerQuestion: sendQuestionAnswer,
     cancelQuestion: sendQuestionCancel,
+    approvals: approvalsBySession[activeSessionId] ?? EMPTY_APPROVALS,
+    answerApproval: sendApprovalAnswer,
     selection: selectionBySession[activeSessionId] || "",
     setSelection: (selection: string) =>
       setChatSelection(activeSessionId, selection),

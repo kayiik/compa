@@ -1,5 +1,12 @@
-import { IconAdjustmentsHorizontal, IconPlus } from "@tabler/icons-react"
-import { CatchBoundary } from "@tanstack/react-router"
+import {
+  IconAdjustmentsHorizontal,
+  IconDownload,
+  IconGitBranch,
+  IconPhoneCall,
+  IconPlus,
+  IconRefresh,
+} from "@tabler/icons-react"
+import { CatchBoundary, Link } from "@tanstack/react-router"
 import { useAtom } from "jotai"
 import {
   type ChangeEvent,
@@ -14,38 +21,60 @@ import {
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { type CompitaView, getComputeState } from "@/api/compute"
+import { type SessionSummary, getSessionHistory } from "@/api/sessions"
+import { ApprovalCard } from "@/components/chat/approval-card"
 import { AssistantMessage } from "@/components/chat/assistant-message"
+import { CallNotice } from "@/components/chat/call-notice"
+import { CallPanel } from "@/components/chat/call-panel"
+import { CallRecordItem } from "@/components/chat/call-record"
 import {
   ChatComposer,
   type ChatInputDisabledReason,
-  type LiveVoiceStatus,
 } from "@/components/chat/chat-composer"
 import { ChatEmptyState } from "@/components/chat/chat-empty-state"
 import { ModelSelector } from "@/components/chat/model-selector"
 import { ModuleSelector, NO_MODULE } from "@/components/chat/module-selector"
 import { QuestionCard } from "@/components/chat/question-card"
 import { SessionHistoryMenu } from "@/components/chat/session-history-menu"
+import { tryFreeModels } from "@/components/chat/try-free-models"
 import { TypingIndicator } from "@/components/chat/typing-indicator"
 import { UserMessage } from "@/components/chat/user-message"
+import { VoiceMessageRecorder } from "@/components/chat/voice-message-recorder"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { appendCallRecord, appendCallRequest } from "@/features/call/chat-sync"
+import {
+  shouldOfferHandsFree,
+  shouldStartHandsFree,
+} from "@/features/call/fallback"
+import { useCall } from "@/features/call/use-call"
+import { stopChatSession } from "@/features/chat/controller"
 import { finishedReply } from "@/features/chat/finished-reply"
 import {
-  CHAT_IMAGE_ACCEPT,
-  buildChatImageAttachments,
+  CHAT_FILE_ACCEPT,
+  buildChatAttachments,
   getTransferredFiles,
   hasFileTransfer,
 } from "@/features/chat/image-input"
@@ -53,12 +82,17 @@ import {
   type ChatModelAvailability,
   resolveChatModelAvailability,
 } from "@/features/chat/model-availability"
+import { HandsFreeStopError } from "@/features/voice/hands-free"
 import { speakableText } from "@/features/voice/speakable-text"
+import { useHandsFree } from "@/features/voice/use-hands-free"
 import { useVoicePlayer } from "@/features/voice/use-voice-player"
 import { useVoiceRecording } from "@/features/voice/use-voice-recording"
 import {
+  type CallConfig,
   NoSpeechError,
   type VoiceCapabilities,
+  type VoiceMode,
+  callConfig,
   fetchVoiceConfig,
   voiceCapabilities,
 } from "@/features/voice/voice-client"
@@ -75,6 +109,7 @@ import {
   assistantDetailVisibilityAtom,
   clearFailedDraft,
   shouldShowAssistantMessage,
+  temporaryChatAtom,
 } from "@/store/chat"
 import type { GatewayState } from "@/store/gateway"
 
@@ -107,7 +142,9 @@ const ChatMessageItem = memo(function ChatMessageItem({
           console.error("Failed to render a chat message:", error)
         }
       >
-        {message.role === "assistant" ? (
+        {message.call ? (
+          <CallRecordItem record={message.call} />
+        ) : message.role === "assistant" ? (
           <AssistantMessage
             content={message.content}
             attachments={message.attachments}
@@ -120,8 +157,10 @@ const ChatMessageItem = memo(function ChatMessageItem({
         ) : (
           <UserMessage
             content={message.content}
+            origin={message.origin}
             attachments={message.attachments}
             timestamp={message.timestamp}
+            voice={message.voice}
           />
         )}
       </CatchBoundary>
@@ -194,6 +233,13 @@ export function ChatPage() {
   const { t } = useTranslation()
   const scrollRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [quickCaptureKey, setQuickCaptureKey] = useState(() => {
+    if (typeof window === "undefined") return 0
+    return new URLSearchParams(window.location.search).get("quick_capture") ===
+      "1"
+      ? 1
+      : 0
+  })
   const dragDepthRef = useRef(0)
   const [isAtBottom, setIsAtBottom] = useState(true)
   const [hasScrolled, setHasScrolled] = useState(false)
@@ -204,9 +250,35 @@ export function ChatPage() {
   const [input, setInput] = useState("")
   const [attachments, setAttachments] = useState<ChatAttachment[]>([])
   const [isDragActive, setIsDragActive] = useState(false)
+  const [temporaryChat, setTemporaryChat] = useAtom(temporaryChatAtom)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [searchResults, setSearchResults] = useState<
+    Array<{ session: SessionSummary; matched: string }>
+  >([])
+  const [compitas, setCompitas] = useState<CompitaView[]>([])
   const [assistantDetailVisibility, setAssistantDetailVisibility] = useAtom(
     assistantDetailVisibilityAtom,
   )
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("quick_capture") === "1") {
+      params.delete("quick_capture")
+      const query = params.toString()
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+      )
+    }
+    const handleQuickCapture = () => {
+      setQuickCaptureKey((current) => current + 1)
+    }
+    window.addEventListener("compa:quick-capture", handleQuickCapture)
+    return () =>
+      window.removeEventListener("compa:quick-capture", handleQuickCapture)
+  }, [])
 
   const assistantDetailVisibilityOptions: Array<{
     value: AssistantDetailVisibility
@@ -232,6 +304,8 @@ export function ChatPage() {
     questions,
     answerQuestion,
     cancelQuestion,
+    approvals,
+    answerApproval,
     sendMessage,
     sendVoiceMessage,
     selection,
@@ -283,6 +357,15 @@ export function ChatPage() {
     .join("; ")
   const retryModelLoad = () =>
     void Promise.all([refreshSelections(), defaultModel.refresh()])
+  const [tryingFree, setTryingFree] = useState(false)
+  const handleTryFree = async () => {
+    setTryingFree(true)
+    try {
+      if (await tryFreeModels(t)) retryModelLoad()
+    } finally {
+      setTryingFree(false)
+    }
+  }
   const inputDisabledReason = resolveChatInputDisabledReason({
     modelAvailability,
     connectionState,
@@ -300,7 +383,10 @@ export function ChatPage() {
     handleDeleteSession,
   } = useSessionHistory({
     activeSessionId,
-    onDeletedActiveSession: newChat,
+    onDeletedActiveSession: () => {
+      handsFree.end()
+      newChat()
+    },
   })
 
   const syncScrollState = (element: HTMLDivElement) => {
@@ -320,31 +406,38 @@ export function ChatPage() {
       }
       syncScrollState(scrollRef.current)
     }
-  }, [messages, isTyping, isAtBottom])
+    // Cards change neither messages nor isTyping: follow questions and
+    // approvals too, so a card that appears below the viewport scrolls into
+    // view unless the owner scrolled up.
+  }, [messages, isTyping, isAtBottom, questions, approvals])
 
-  const [voiceMode, setVoiceMode] = useState<"cascade" | "live">("cascade")
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>("push_to_talk")
+  const [calls, setCalls] = useState<CallConfig>(() => callConfig())
   const [voice, setVoice] = useState<VoiceCapabilities>(NO_VOICE)
   const [isAutoSpeak, setIsAutoSpeak] = useState(false)
-  const [isHandsFree, setIsHandsFree] = useState(false)
-  const [liveStatus, setLiveStatus] = useState<LiveVoiceStatus>("idle")
+  const [isVoiceMessageRecording, setIsVoiceMessageRecording] = useState(false)
   const [moduleCount, setModuleCount] = useState(0)
-  const handsFreeRef = useRef(false)
-  const handsFreeGenerationRef = useRef(0)
-  const pendingHandsFreeReplyRef = useRef(false)
-  const handsFreeReplyTimerRef = useRef<number | null>(null)
   // A turn ran since the last reply was spoken, so the next finished reply
   // answers it. Replies loaded from history are never spoken.
   const replyExpectedRef = useRef(false)
   // What a hands-free turn sends with. A turn outlives the render it started
   // in, so it reads the current model and module here rather than the ones
   // it closed over.
-  const turnContextRef = useRef({ selection, selectedModule })
+  const turnContextRef = useRef({
+    selection,
+    selectedModule,
+    temporaryChat,
+  })
   useEffect(() => {
-    turnContextRef.current = { selection, selectedModule }
-  }, [selection, selectedModule])
+    turnContextRef.current = {
+      selection,
+      selectedModule,
+      temporaryChat,
+    }
+  }, [selection, selectedModule, temporaryChat])
   // Hands-free listens and answers aloud, so it needs both directions.
   const canHandsFree = voice.dictation && voice.spokenReplies
-  const activeVoiceMode = canHandsFree ? voiceMode : "cascade"
+  const activeVoiceMode = canHandsFree ? voiceMode : "push_to_talk"
 
   const {
     isRecording,
@@ -354,30 +447,98 @@ export function ChatPage() {
     startRecording,
     stopRecording,
     cancelRecording,
-    captureUtterance,
   } = useVoiceRecording()
 
-  const { speakText, stopSpeaking } = useVoicePlayer()
+  const { speakText, stopSpeaking, isPlaying, prepareMeter, playbackLevel } =
+    useVoicePlayer()
+  const handsFree = useHandsFree({
+    sessionId: activeSessionId,
+    messages,
+    turnActive: isTurnActive,
+    send: async (text, sessionId, signal) => {
+      const {
+        selection: turnSelection,
+        selectedModule: turnModule,
+        temporaryChat: turnTemporaryChat,
+      } = turnContextRef.current
+      const sent = await sendVoiceMessage(
+        {
+          content: text,
+          voiceText: true,
+          selection: turnSelection,
+          module: turnModule,
+          temporary: turnTemporaryChat,
+          sessionId,
+        },
+        5000,
+        signal,
+      )
+      if (!sent && !signal.aborted && sessionId === activeSessionId)
+        setInput((previous) => [previous, text].filter(Boolean).join("\n"))
+      return sent
+    },
+    stopTask: stopChatSession,
+    speak: speakText,
+    playbackLevel,
+    onError: (cause) => {
+      console.error("Hands-free voice failed:", cause)
+      toast.error(
+        t(
+          cause instanceof HandsFreeStopError
+            ? "chat.voice.stopFailed"
+            : "chat.voice.handsFreeFailed",
+        ),
+      )
+    },
+  })
+  const isHandsFree = handsFree.active
+  const liveStatus = handsFree.status
+  const call = useCall({
+    sessionId: activeSessionId,
+    selection,
+    module: selectedModule,
+    language: calls.language,
+    fallback: calls.fallback,
+    onTask: appendCallRequest,
+    onEnded: (sessionId, state) => {
+      if (sessionId !== activeSessionId) return
+      appendCallRecord(sessionId, state)
+      if (state.ended?.record_failed) toast.error(t("call.record.saveFailed"))
+      replyExpectedRef.current = false
+      if (
+        shouldStartHandsFree(
+          sessionId,
+          activeSessionId,
+          state,
+          canHandsFree,
+          gwState === "running",
+        )
+      ) {
+        toast.info(t("call.fallbackStarted"))
+        void prepareMeter().catch(playbackFailed)
+        void handsFree.start(false)
+      }
+    },
+  })
+  const startCall = () => {
+    if (!canInput || call.active) return
+    replyExpectedRef.current = false
+    handsFree.end(false)
+    cancelRecording()
+    stopSpeaking()
+    void call.start()
+  }
 
   useEffect(() => {
     void fetchVoiceConfig()
       .then((config) => {
         setVoice(voiceCapabilities(config))
-        setVoiceMode(config.mode || "cascade")
+        setVoiceMode(config.mode || "push_to_talk")
+        setIsAutoSpeak(config.speak_replies !== false)
+        setCalls(callConfig(config.call))
       })
       .catch(() => setVoice(NO_VOICE))
   }, [])
-
-  useEffect(
-    () => () => {
-      handsFreeRef.current = false
-      handsFreeGenerationRef.current += 1
-      pendingHandsFreeReplyRef.current = false
-      if (handsFreeReplyTimerRef.current !== null)
-        window.clearTimeout(handsFreeReplyTimerRef.current)
-    },
-    [],
-  )
 
   useEffect(() => {
     if (isTurnActive) replyExpectedRef.current = true
@@ -398,28 +559,11 @@ export function ChatPage() {
           return
         }
 
-        setInput(cleaned)
-        const canReconnectChat =
-          inputDisabledReason === "websocketConnecting" ||
-          inputDisabledReason === "websocketDisconnected" ||
-          inputDisabledReason === "websocketError"
-        if (!canInput && !canReconnectChat) {
-          toast.error(t("chat.voice.unavailable"))
-          return
-        }
-
-        if (
-          await sendVoiceMessage({
-            content: cleaned,
-            attachments: [],
-            module: selectedModule,
-            selection,
-          })
-        ) {
-          setInput("")
-        } else {
-          toast.error(t("chat.voice.transcriptKept"))
-        }
+        // Dictation is editable text. Only the separate recording control
+        // sends audio, and only after the owner presses Send recording.
+        setInput((previous) =>
+          [previous.trim(), cleaned].filter(Boolean).join(" "),
+        )
       } catch (err: unknown) {
         // Nothing was said: there is no message to send.
         if (err instanceof NoSpeechError) {
@@ -437,6 +581,7 @@ export function ChatPage() {
       }
     } else {
       try {
+        stopSpeaking()
         await startRecording()
       } catch (err: unknown) {
         console.error("Failed to start the microphone:", err)
@@ -445,96 +590,30 @@ export function ChatPage() {
     }
   }
 
-  const stopHandsFree = () => {
-    handsFreeRef.current = false
-    setIsHandsFree(false)
-    setLiveStatus("idle")
-  }
-
-  const runHandsFreeTurn = async (generation: number) => {
-    if (!handsFreeRef.current || generation !== handsFreeGenerationRef.current)
-      return
-    try {
-      setLiveStatus("listening")
-      let cleaned = ""
-      try {
-        cleaned = (await captureUtterance()).trim()
-      } catch (cause) {
-        // Silence or noise is not a turn: keep listening.
-        if (!(cause instanceof NoSpeechError)) throw cause
-      }
-      if (
-        !handsFreeRef.current ||
-        generation !== handsFreeGenerationRef.current
-      )
-        return
-      if (!cleaned || NON_SPEECH_TRANSCRIPT.test(cleaned)) {
-        void runHandsFreeTurn(generation)
-        return
-      }
-      setLiveStatus("transcribing")
-      setInput(cleaned)
-      pendingHandsFreeReplyRef.current = true
-      const { selection: turnSelection, selectedModule: turnModule } =
-        turnContextRef.current
-      const sent = await sendVoiceMessage({
-        content: cleaned,
-        attachments: [],
-        module: turnModule,
-        selection: turnSelection,
-      })
-      if (!sent) {
-        pendingHandsFreeReplyRef.current = false
-        toast.error(t("chat.voice.transcriptKept"))
-        stopHandsFree()
-        return
-      }
-      setInput("")
-      setLiveStatus("waiting")
-      if (handsFreeReplyTimerRef.current !== null)
-        window.clearTimeout(handsFreeReplyTimerRef.current)
-      handsFreeReplyTimerRef.current = window.setTimeout(() => {
-        if (!pendingHandsFreeReplyRef.current) return
-        pendingHandsFreeReplyRef.current = false
-        stopHandsFree()
-        toast.error(t("chat.voice.turnTimedOut"))
-      }, 90_000)
-    } catch (cause) {
-      console.error("Hands-free voice failed:", cause)
-      toast.error(t("chat.voice.handsFreeFailed"))
-      stopHandsFree()
-    }
-  }
-
   const handleToggleLive = () => {
-    if (handsFreeRef.current) {
-      handsFreeRef.current = false
-      handsFreeGenerationRef.current += 1
-      pendingHandsFreeReplyRef.current = false
-      if (handsFreeReplyTimerRef.current !== null) {
-        window.clearTimeout(handsFreeReplyTimerRef.current)
-        handsFreeReplyTimerRef.current = null
-      }
-      cancelRecording()
+    replyExpectedRef.current = false
+    if (isHandsFree) {
+      handsFree.end()
       stopSpeaking()
-      stopHandsFree()
       return
     }
     if (!canInput) {
       toast.error(t("chat.voice.unavailable"))
       return
     }
-    handsFreeRef.current = true
-    handsFreeGenerationRef.current += 1
-    setIsHandsFree(true)
-    void runHandsFreeTurn(handsFreeGenerationRef.current)
+    stopSpeaking()
+    void prepareMeter().catch(playbackFailed)
+    void handsFree.start()
   }
 
   const canAutoSpeak =
     isAutoSpeak &&
     voice.spokenReplies &&
-    activeVoiceMode === "cascade" &&
-    !isHandsFree
+    activeVoiceMode === "push_to_talk" &&
+    !isHandsFree &&
+    !isRecording &&
+    !isVoiceMessageRecording &&
+    !call.active
 
   const playbackFailed = (cause: unknown) => {
     console.error("Failed to play the reply:", cause)
@@ -542,30 +621,9 @@ export function ChatPage() {
   }
 
   // Speaks a reply once it is complete: a streamed reply grows until its turn
-  // ends, so speaking earlier would read only its first chunk. Hands-free
-  // listens again only after the reply has been spoken.
+  // ends. Hands-free has its own sentence stream and persistent microphone.
   const onReplyFinished = useEffectEvent((content: string) => {
     const text = speakableText(content)
-    if (handsFreeRef.current && pendingHandsFreeReplyRef.current) {
-      pendingHandsFreeReplyRef.current = false
-      replyExpectedRef.current = false
-      if (handsFreeReplyTimerRef.current !== null) {
-        window.clearTimeout(handsFreeReplyTimerRef.current)
-        handsFreeReplyTimerRef.current = null
-      }
-      const generation = handsFreeGenerationRef.current
-      setLiveStatus("speaking")
-      void speakText(text)
-        .catch(playbackFailed)
-        .finally(() => {
-          if (
-            handsFreeRef.current &&
-            generation === handsFreeGenerationRef.current
-          )
-            void runHandsFreeTurn(generation)
-        })
-      return
-    }
     if (!replyExpectedRef.current) return
     replyExpectedRef.current = false
     if (canAutoSpeak && text) void speakText(text).catch(playbackFailed)
@@ -583,6 +641,135 @@ export function ChatPage() {
     return () => window.clearTimeout(timer)
   }, [replyId, replyContent])
 
+  useEffect(() => {
+    let disposed = false
+    const load = () =>
+      getComputeState()
+        .then((state) => {
+          if (!disposed) {
+            setCompitas(Array.isArray(state?.compitas) ? state.compitas : [])
+          }
+        })
+        .catch(() => {})
+    void load()
+    const timer = window.setInterval(load, 10000)
+    return () => {
+      disposed = true
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!searchOpen) {
+      setSearchResults([])
+      return
+    }
+    const query = searchQuery.trim().toLowerCase()
+    if (!query) {
+      setSearchResults([])
+      return
+    }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      void Promise.all(
+        sessions.map(async (session) => {
+          try {
+            const detail = await getSessionHistory(session.id)
+            const matched = detail.messages
+              .map((message) => message.content)
+              .join("\n")
+              .toLowerCase()
+            if (
+              matched.includes(query) ||
+              `${session.title} ${session.preview}`
+                .toLowerCase()
+                .includes(query)
+            ) {
+              const hit = detail.messages
+                .map((message) => message.content)
+                .find((content) => content.toLowerCase().includes(query))
+              return { session, matched: hit ?? session.preview }
+            }
+          } catch {
+            // A deleted or unavailable session is not a search result.
+          }
+          return null
+        }),
+      ).then((matches) => {
+        if (!cancelled) {
+          setSearchResults(
+            matches.filter(
+              (match): match is { session: SessionSummary; matched: string } =>
+                match !== null,
+            ),
+          )
+        }
+      })
+    }, 250)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [searchOpen, searchQuery, sessions])
+
+  const mentionMatch = input.match(/(?:^|\s)@([^\s]*)$/)
+  const mentionQuery = (mentionMatch?.[1] ?? "").toLowerCase()
+  const mentionSuggestions = mentionMatch
+    ? compitas
+        .filter((compita) => compita.name.toLowerCase().includes(mentionQuery))
+        .slice(0, 6)
+        .map((compita) => ({
+          id: compita.id,
+          label: compita.name,
+          insert: `@${compita.name} `,
+        }))
+    : []
+
+  const lastUserMessage =
+    [...messages].reverse().find((message) => message.role === "user")
+      ?.content ?? ""
+
+  const handleEditLast = () => {
+    if (lastUserMessage) setInput(lastUserMessage)
+  }
+  const handleRegenerateLast = () => {
+    if (
+      lastUserMessage &&
+      canInput &&
+      sendMessage({
+        content: lastUserMessage,
+        attachments: [],
+        module: selectedModule,
+        selection,
+        temporary: temporaryChat,
+      })
+    ) {
+      setInput("")
+    }
+  }
+  const handleBranchLast = () => {
+    if (!lastUserMessage) return
+    handsFree.end()
+    void newChat()
+    setInput(lastUserMessage)
+  }
+  const handleExportMarkdown = () => {
+    const markdown = messages
+      .map((message) =>
+        message.role === "assistant"
+          ? `## Compa\n\n${message.content}`
+          : `## You\n\n${message.content}`,
+      )
+      .join("\n\n")
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement("a")
+    anchor.href = url
+    anchor.download = "compa-chat.md"
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
   const handleSend = () => {
     if ((!input.trim() && attachments.length === 0) || !canInput) return
     if (
@@ -591,6 +778,7 @@ export function ChatPage() {
         attachments,
         module: selectedModule,
         selection,
+        temporary: temporaryChat,
       })
     ) {
       setInput("")
@@ -607,12 +795,12 @@ export function ChatPage() {
     setAttachments((prev) => prev.filter((_, itemIndex) => itemIndex !== index))
   }
 
-  const appendImageFiles = async (files: readonly File[]) => {
+  const appendFiles = async (files: readonly File[]) => {
     if (!canInput || files.length === 0) {
       return
     }
 
-    const nextAttachments = await buildChatImageAttachments(files, t)
+    const nextAttachments = await buildChatAttachments(files, t)
     if (nextAttachments.length === 0) {
       return
     }
@@ -628,7 +816,7 @@ export function ChatPage() {
       return
     }
 
-    await appendImageFiles(files)
+    await appendFiles(files)
   }
 
   const resetDragState = () => {
@@ -644,7 +832,7 @@ export function ChatPage() {
       return
     }
 
-    await appendImageFiles(files)
+    await appendFiles(files)
   }
 
   const handleComposerDragEnter = (event: DragEvent<HTMLDivElement>) => {
@@ -698,7 +886,7 @@ export function ChatPage() {
       return
     }
 
-    await appendImageFiles(files)
+    await appendFiles(files)
   }
 
   const canSubmit =
@@ -708,7 +896,7 @@ export function ChatPage() {
     <div className="bg-background/95 flex h-full flex-col">
       <PageHeader
         title={t("navigation.chat")}
-        className={`transition-shadow ${
+        className={`h-auto min-h-14 flex-wrap gap-y-2 pb-2 transition-shadow ${
           hasScrolled ? "shadow-xs" : "shadow-none"
         }`}
         titleExtra={
@@ -733,6 +921,19 @@ export function ChatPage() {
           </div>
         }
       >
+        {calls.target && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={t("call.start")}
+            onClick={startCall}
+            disabled={!canInput || call.active || isVoiceMessageRecording}
+          >
+            <IconPhoneCall className="size-4" />
+            <span className="hidden sm:inline">{t("call.start")}</span>
+          </Button>
+        )}
         <DropdownMenu>
           <Tooltip delayDuration={500}>
             <TooltipTrigger asChild>
@@ -768,10 +969,54 @@ export function ChatPage() {
           </DropdownMenuContent>
         </DropdownMenu>
 
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground hover:text-foreground size-9"
+              aria-label={t("m3.hygiene")}
+              title={t("m3.hygiene")}
+            >
+              <IconGitBranch className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuLabel>{t("m3.hygiene")}</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={handleEditLast}>
+              {t("m3.editLast")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!lastUserMessage || !canInput}
+              onSelect={handleRegenerateLast}
+            >
+              <IconRefresh className="mr-2 size-3.5" />
+              {t("m3.regenerateLast")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!lastUserMessage}
+              onSelect={handleBranchLast}
+            >
+              <IconGitBranch className="mr-2 size-3.5" />
+              {t("m3.branchLast")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={messages.length === 0}
+              onSelect={handleExportMarkdown}
+            >
+              <IconDownload className="mr-2 size-3.5" />
+              {t("m3.exportMarkdown")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
         <Button
           variant="secondary"
           size="sm"
-          onClick={newChat}
+          onClick={() => {
+            handsFree.end()
+            newChat()
+          }}
           className="h-9 gap-2"
           aria-label={t("chat.newChat")}
         >
@@ -791,7 +1036,10 @@ export function ChatPage() {
               void loadSessions(true)
             }
           }}
-          onSwitchSession={switchSession}
+          onSwitchSession={(id) => {
+            handsFree.end()
+            return switchSession(id)
+          }}
           onDeleteSession={handleDeleteSession}
         />
       </PageHeader>
@@ -823,7 +1071,7 @@ export function ChatPage() {
                 className="h-6 shrink-0 text-xs text-red-500 hover:text-red-600"
                 onClick={handleToggleLive}
               >
-                {t("chat.voice.endCall")}
+                {t("chat.voice.endHandsFree")}
               </Button>
             </div>
           )}
@@ -833,6 +1081,8 @@ export function ChatPage() {
               modelAvailability={modelAvailability}
               gatewayState={gwState}
               hasModules={moduleCount > 0}
+              onTryFree={() => void handleTryFree()}
+              tryingFree={tryingFree}
             />
           )}
 
@@ -861,15 +1111,66 @@ export function ChatPage() {
             />
           ))}
 
-          {/* While a question waits, the card is the status, not Thinking. */}
-          {isTyping && questions.length === 0 && <TypingIndicator />}
+          {approvals.map((approval) => (
+            <ApprovalCard
+              key={approval.approvalId}
+              approval={approval}
+              onApprove={(approvalId) => answerApproval(approvalId, true)}
+              onDeny={(approvalId) => answerApproval(approvalId, false)}
+            />
+          ))}
+
+          {/* While a question or approval waits, the card is the status, not
+              Thinking. */}
+          {isTyping && questions.length === 0 && approvals.length === 0 && (
+            <TypingIndicator />
+          )}
         </div>
       </div>
+
+      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{t("m3.searchChats")}</DialogTitle>
+          </DialogHeader>
+          <Input
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={t("m3.searchPlaceholder")}
+            aria-label={t("m3.searchChats")}
+            autoFocus
+          />
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {searchQuery.trim() && searchResults.length === 0 && (
+              <p className="text-muted-foreground text-sm">
+                {t("m3.noSearchResults")}
+              </p>
+            )}
+            {searchResults.map(({ session, matched }) => (
+              <button
+                key={session.id}
+                type="button"
+                className="hover:bg-muted/60 flex w-full flex-col items-start gap-1 rounded-lg border px-3 py-2 text-left"
+                onClick={() => {
+                  setSearchOpen(false)
+                  handsFree.end()
+                  void switchSession(session.id)
+                }}
+              >
+                <span className="text-sm font-medium">{session.title}</span>
+                <span className="text-muted-foreground line-clamp-2 text-xs">
+                  {matched}
+                </span>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <input
         ref={fileInputRef}
         type="file"
-        accept={CHAT_IMAGE_ACCEPT}
+        accept={CHAT_FILE_ACCEPT}
         multiple
         className="hidden"
         onChange={handleImageSelection}
@@ -892,8 +1193,40 @@ export function ChatPage() {
         </div>
       )}
 
+      {call.active && (
+        <CallPanel
+          state={call.state}
+          onMute={call.mute}
+          onStopTask={call.stopTask}
+          onEnd={call.end}
+        />
+      )}
+      {!call.active && call.state.ended?.error_code && (
+        <CallNotice
+          state={call.state}
+          onDismiss={call.dismiss}
+          onFallback={
+            !isHandsFree &&
+            shouldOfferHandsFree(
+              activeSessionId,
+              activeSessionId,
+              call.state,
+              canHandsFree,
+              gwState === "running",
+            )
+              ? () => {
+                  void prepareMeter().catch(playbackFailed)
+                  void handsFree.start(false)
+                }
+              : undefined
+          }
+        />
+      )}
       <ChatComposer
         input={input}
+        autoFocus={quickCaptureKey > 0}
+        autoFocusKey={quickCaptureKey}
+        onAutoFocusConsumed={() => setQuickCaptureKey(0)}
         attachments={attachments}
         onInputChange={setInput}
         onAddImages={handleAddImages}
@@ -906,16 +1239,36 @@ export function ChatPage() {
         onSend={handleSend}
         onContextDetail={() => {
           if (
-            sendMessage({ content: "/context", attachments: [], selection })
+            sendMessage({
+              content: "/context",
+              attachments: [],
+              selection,
+              temporary: temporaryChat,
+            })
           ) {
             setInput("")
           }
+        }}
+        temporaryChat={temporaryChat}
+        onTemporaryChatChange={setTemporaryChat}
+        onSearch={() => {
+          setSearchQuery("")
+          setSearchOpen(true)
+        }}
+        mentionSuggestions={mentionSuggestions}
+        onMentionSelect={(mention) => {
+          setInput((current) =>
+            current.replace(
+              /(^|\s)@[^\s]*$/,
+              (_match, lead: string) => `${lead}${mention}`,
+            ),
+          )
         }}
         inputDisabledReason={inputDisabledReason}
         canSend={canSubmit}
         isDragActive={isDragActive}
         contextUsage={contextUsage}
-        canDictate={voice.dictation}
+        canDictate={voice.dictation && !call.active}
         canSpeak={voice.spokenReplies}
         voiceMode={activeVoiceMode}
         onVoiceModeChange={setVoiceMode}
@@ -929,8 +1282,56 @@ export function ChatPage() {
         onCancelRecord={cancelRecording}
         onToggleLive={handleToggleLive}
         isAutoSpeak={isAutoSpeak}
-        onToggleAutoSpeak={() => setIsAutoSpeak((prev) => !prev)}
-        voiceDisabled={activeVoiceMode === "cascade" && !canInput}
+        onToggleAutoSpeak={() => {
+          if (isAutoSpeak) stopSpeaking()
+          setIsAutoSpeak((prev) => !prev)
+        }}
+        voiceDisabled={
+          call.active ||
+          (activeVoiceMode === "push_to_talk" &&
+            (!canInput || isVoiceMessageRecording))
+        }
+        isTurnActive={isTurnActive}
+        onStopTurn={() => void stopChatSession(activeSessionId)}
+        isSpeaking={isPlaying}
+        onStopSpeaking={() => {
+          handsFree.stopSpeaking()
+          stopSpeaking()
+        }}
+        voiceMessageRecorder={
+          voice.dictation && activeVoiceMode === "push_to_talk"
+            ? (panel) => (
+                <VoiceMessageRecorder
+                  key={activeSessionId}
+                  disabled={
+                    !canInput || isRecording || isTranscribing || call.active
+                  }
+                  onStart={stopSpeaking}
+                  onRecordingChange={setIsVoiceMessageRecording}
+                  panel={panel}
+                  onSend={(voice) =>
+                    sendVoiceMessage({
+                      content: "",
+                      voice,
+                      module: selectedModule,
+                      selection,
+                      temporary: temporaryChat,
+                      sessionId: activeSessionId,
+                    })
+                  }
+                />
+              )
+            : activeVoiceMode === "push_to_talk"
+              ? () => (
+                  <Link
+                    to="/config/voice"
+                    className="text-muted-foreground inline-flex min-h-8 items-center text-xs whitespace-nowrap underline underline-offset-4"
+                  >
+                    {t("chat.voice.setupVoice")}
+                  </Link>
+                )
+              : undefined
+        }
       />
     </div>
   )

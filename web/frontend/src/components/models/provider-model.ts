@@ -248,6 +248,30 @@ export function cardShelf(card: ProviderCard): ShelfKey {
   return "other"
 }
 
+/** Providers most people look for first; the rest follow in server order. */
+export const POPULAR_PROVIDER_IDS: readonly string[] = [
+  "openai",
+  "anthropic",
+  "gemini",
+  "openrouter",
+  "groq",
+  "mistral",
+  "deepseek",
+]
+
+/** The cards of one shelf in display order. Never changes its argument. */
+export function orderShelfCards(
+  shelf: ShelfKey,
+  cards: readonly ProviderCard[],
+): ProviderCard[] {
+  if (shelf !== "apikey") return [...cards]
+  const rank = (card: ProviderCard) => {
+    const index = POPULAR_PROVIDER_IDS.indexOf(card.id)
+    return index === -1 ? POPULAR_PROVIDER_IDS.length : index
+  }
+  return [...cards].sort((a, b) => rank(a) - rank(b))
+}
+
 /** Whether the connect dialog asks for an API key for this provider. */
 export function takesAPIKey(entry: ProviderRosterEntry | undefined): boolean {
   if (!entry) return true

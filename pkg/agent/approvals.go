@@ -13,7 +13,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/kayiik/compa/pkg/bus"
+	"github.com/kayiik/compa/pkg/channels"
 	"github.com/kayiik/compa/pkg/commands"
+	"github.com/kayiik/compa/pkg/config"
 	"github.com/kayiik/compa/pkg/constants"
 	"github.com/kayiik/compa/pkg/cron"
 	"github.com/kayiik/compa/pkg/logger"
@@ -106,9 +108,72 @@ func (al *AgentLoop) askOwnerApproval(
 	if n := utf8.RuneCountInString(approvalQuote(toolName, args)); n > approvalQuoteMaxRunes {
 		return false, fmt.Sprintf(approvalTooLongFormat, n)
 	}
-	outcome, err := al.askOwner(ctx, inbound, func(id string) string {
-		return ownerApprovalText(toolName, args, job, id)
+	if al.approvals == nil {
+		return false, approvalNoChatReason
+	}
+	target, ok := al.approvalTarget(ctx, inbound)
+	if !ok {
+		return false, approvalNoChatReason
+	}
+	presenter := al.approvalPresenter(target.channel)
+	if presenter == nil {
+		outcome, err := al.askOwner(ctx, inbound, func(id string) string {
+			return ownerApprovalText(toolName, args, job, id)
+		}, "Approval: "+toolName)
+		return mapApprovalOutcome(outcome, err)
+	}
+	resume := cron.PauseJobTimeout(ctx)
+	defer resume()
+	summary, arguments := approvalCardContent(toolName, args)
+	var postedID string
+	home := config.GetHome()
+	outcome, err := al.approvals.ask(ctx, func(id string) error {
+		prompt := bus.ApprovalPrompt{
+			ID: id, Tool: toolName, Summary: summary, Arguments: arguments,
+			ExpiresAt: time.Now().Add(al.approvals.timeout),
+		}
+		if err := presenter.ShowApproval(ctx, target.chatID, prompt, func(approve bool) error {
+			if !al.approvals.answer(id, approve) {
+				return channels.ErrApprovalNotWaiting
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		postedID = id
+		journalAdd(home, promptJournalEntry{ID: id, Kind: "approval", Channel: target.channel, ChatID: target.chatID, TopicID: target.topicID(), Summary: "Approval: " + toolName})
+		// The card replaces the text request in the chat, but the enabled
+		// webhooks still get their copy: a message with no channel goes to
+		// the webhooks only.
+		notifyCtx, notifyCancel := context.WithTimeout(ctx, 5*time.Second)
+		_ = al.bus.PublishOutbound(notifyCtx, bus.OutboundMessage{
+			Content: ownerApprovalText(toolName, args, job, id), Notify: true,
+		})
+		notifyCancel()
+		return nil
 	})
+	approved, reason = mapApprovalOutcome(outcome, err)
+	resolved := bus.ApprovalEnded
+	switch {
+	case approved:
+		resolved = bus.ApprovalAnswered
+	case outcome == approvalRefused:
+		resolved = bus.ApprovalDenied
+	case outcome == approvalExpired:
+		resolved = bus.ApprovalExpired
+	}
+	if postedID != "" {
+		journalRemove(home, postedID)
+		resolveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		presenter.ApprovalResolved(resolveCtx, target.chatID, postedID, resolved)
+		cancel()
+	}
+	return approved, reason
+}
+
+// mapApprovalOutcome maps the wait outcome to the model's approved flag and
+// reason, as askOwner did.
+func mapApprovalOutcome(outcome approvalOutcome, err error) (bool, string) {
 	switch outcome {
 	case approvalGranted:
 		return true, ""
@@ -122,6 +187,38 @@ func (al *AgentLoop) askOwnerApproval(
 	}
 	logger.WarnCF("agent", "Approval request could not be completed", map[string]any{"error": fmt.Sprint(err)})
 	return false, approvalWithdrawnReason
+}
+
+// approvalCardContent is what the approval card shows: a one-line summary and
+// the call's arguments as JSON. The card shows the whole call the text form
+// would show: both stop at approvalQuoteMaxRunes, and longer calls are
+// refused before asking, so no approved call hides its tail.
+func approvalCardContent(toolName string, args map[string]any) (summary, arguments string) {
+	quote := approvalQuote(toolName, args)
+	summary = quote
+	if n := utf8.RuneCountInString(summary); n > 280 {
+		summary = string([]rune(summary)[:277]) + "..."
+	}
+	arguments = compactJSON(args)
+	if n := utf8.RuneCountInString(arguments); n > approvalQuoteMaxRunes {
+		arguments = string([]rune(arguments)[:approvalQuoteMaxRunes-3]) + "..."
+	}
+	return summary, arguments
+}
+
+// approvalPresenter returns channel when it shows approvals with Approve and
+// Deny.
+func (al *AgentLoop) approvalPresenter(channel string) channels.ApprovalPresenter {
+	cm := al.currentChannelManager()
+	if cm == nil {
+		return nil
+	}
+	ch, ok := cm.GetChannel(channel)
+	if !ok {
+		return nil
+	}
+	presenter, _ := ch.(channels.ApprovalPresenter)
+	return presenter
 }
 
 // approvalQuote is what a request shows of a call: the command of a plain
@@ -223,6 +320,7 @@ func (al *AgentLoop) askOwner(
 	ctx context.Context,
 	inbound *bus.InboundContext,
 	text func(id string) string,
+	summary string,
 ) (approvalOutcome, error) {
 	if al.approvals == nil {
 		return approvalUnavailable, errNoApprovalChat
@@ -233,9 +331,20 @@ func (al *AgentLoop) askOwner(
 	}
 	resume := cron.PauseJobTimeout(ctx)
 	defer resume()
-	return al.approvals.ask(ctx, func(id string) error {
-		return al.postApprovalRequest(ctx, target, text(id))
+	var postedID string
+	home := config.GetHome()
+	outcome, waitErr := al.approvals.ask(ctx, func(id string) error {
+		if err := al.postApprovalRequest(ctx, target, text(id)); err != nil {
+			return err
+		}
+		postedID = id
+		journalAdd(home, promptJournalEntry{ID: id, Kind: "approval", Channel: target.channel, ChatID: target.chatID, TopicID: target.topicID(), Summary: summary})
+		return nil
 	})
+	if postedID != "" {
+		journalRemove(home, postedID)
+	}
+	return outcome, waitErr
 }
 
 // approvalChat is the chat a request is posted in.
@@ -251,7 +360,14 @@ type approvalChat struct {
 // that chat can't receive the request.
 func (al *AgentLoop) approvalTarget(ctx context.Context, inbound *bus.InboundContext) (approvalChat, bool) {
 	var target approvalChat
-	if turnSenderIsOwner(ctx, inbound) {
+	if inboundFromAutomation(inbound) {
+		// A trigger is an owner-originated message, but its synthetic session
+		// cannot answer an approval. Keep the configured policy and ask the
+		// actual owner chat exactly as a background/scheduled turn would.
+		if al.state != nil {
+			target.channel, target.chatID = al.state.GetOwnerChat()
+		}
+	} else if turnSenderIsOwner(ctx, inbound) {
 		target = approvalChat{channel: inbound.Channel, chatID: inbound.ChatID, inbound: inbound}
 	} else if al.state != nil {
 		target.channel, target.chatID = al.state.GetOwnerChat()
@@ -316,9 +432,18 @@ func parseApprovalReply(content string) (id string, approve, ok bool) {
 // returns the reply for msg's chat; handled is false for any other message.
 // Only the owner's answer counts, whatever commands.owner_only says.
 func (al *AgentLoop) approvalReply(ctx context.Context, msg bus.InboundMessage) (reply string, handled bool) {
+	if inboundFromAutomation(&msg.Context) {
+		return "", false
+	}
 	id, approve, ok := parseApprovalReply(msg.Content)
 	if !ok {
 		return "", false
+	}
+	if fromVoiceCall(msg.Context) {
+		if msg.Context.Raw[bus.MetadataKeyCallQuestionID] != "" {
+			return "", false
+		}
+		return "Please approve or deny on screen; spoken approvals do not count.", true
 	}
 	if isScheduledTurn(ctx) || !senderIsOwner(msg) {
 		logger.InfoCF("agent", "Approval answer refused: sender is not the owner",

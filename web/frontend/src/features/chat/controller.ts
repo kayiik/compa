@@ -22,8 +22,10 @@ import i18n from "@/i18n"
 import {
   type ChatAnswer,
   type ChatAttachment,
+  clearSessionApprovals,
   clearSessionQuestions,
   getChatState,
+  patchApproval,
   patchQuestion,
   setChatSelection,
   updateChatStore,
@@ -281,9 +283,12 @@ export async function connectChat() {
       updateChatStore({ connectionState: "connected" })
       isConnecting = false
       reconnectAttempts = 0
-      // The server re-sends question.create for every question still waiting;
-      // a question.resolved missed while away is never replayed.
+      // The server re-sends question.create for every question still
+      // waiting, and approval.create for every approval still waiting; a
+      // question.resolved or approval.resolved missed while away is never
+      // replayed.
       clearSessionQuestions(sessionId)
+      clearSessionApprovals(sessionId)
       startHeartbeat(socket, generation, sessionId)
       if (lastOpenedSessionId === sessionId) {
         void reloadHistoryAfterReconnect(sessionId)
@@ -478,6 +483,11 @@ export async function hydrateActiveSession() {
 interface SendChatMessageInput {
   content: string
   attachments?: ChatAttachment[]
+  voice?: { dataUrl: string; durationMs: number }
+  voiceText?: boolean
+  temporary?: boolean
+  /** Keep asynchronous recording sends in the conversation they began in. */
+  sessionId?: string
   /**
    * The module the user pointed the agent at for this turn -- the connector
    * gesture. Sent as a `module` field on the payload so the host can scope the
@@ -496,15 +506,21 @@ export function buildChatMessagePayload({
   attachments = [],
   module: moduleId,
   selection,
+  voice,
+  voiceText,
+  temporary,
 }: SendChatMessageInput): Record<string, unknown> {
   const payload: Record<string, unknown> = {
     content: content.trim(),
     media: attachments
-      .filter((attachment) => attachment.type === "image" && attachment.url)
+      .filter((attachment) => attachment.url)
       .map((attachment) => attachment.url),
   }
   if (moduleId) payload.module = moduleId
   if (selection?.trim()) payload.selection = selection.trim()
+  if (voice) payload.voice = voice.dataUrl
+  if (voiceText) payload.voice_text = true
+  if (temporary) payload.temporary = true
   return payload
 }
 
@@ -513,7 +529,12 @@ export function sendChatMessage({
   attachments = [],
   module: moduleId,
   selection,
+  voice,
+  voiceText,
+  temporary,
+  sessionId,
 }: SendChatMessageInput) {
+  if (sessionId && sessionId !== activeSessionIdRef) return false
   if (!wsRef || wsRef.readyState !== WebSocket.OPEN) {
     console.warn("WebSocket not connected")
     return false
@@ -521,10 +542,10 @@ export function sendChatMessage({
 
   const normalizedContent = content.trim()
   const normalizedAttachments = attachments
-    .filter((attachment) => attachment.type === "image" && attachment.url)
+    .filter((attachment) => attachment.url)
     .map((attachment) => ({ ...attachment }))
 
-  if (!normalizedContent && normalizedAttachments.length === 0) {
+  if (!normalizedContent && normalizedAttachments.length === 0 && !voice) {
     return false
   }
 
@@ -542,6 +563,17 @@ export function sendChatMessage({
         attachments:
           normalizedAttachments.length > 0 ? normalizedAttachments : undefined,
         timestamp: Date.now(),
+        ...(voice
+          ? { voice: { url: voice.dataUrl, durationMs: voice.durationMs } }
+          : voiceText
+            ? {
+                voice: {
+                  url: "",
+                  durationMs: 0,
+                  transcript: normalizedContent,
+                },
+              }
+            : {}),
       },
     ],
     isTyping: true,
@@ -554,6 +586,9 @@ export function sendChatMessage({
       attachments: normalizedAttachments,
       module: moduleId,
       selection,
+      voice,
+      voiceText,
+      temporary,
     })
 
     socket.send(
@@ -630,14 +665,82 @@ export function sendQuestionCancel(questionId: string) {
   )
 }
 
+function sendApprovalFrame(approvalId: string, approve: boolean) {
+  if (!wsRef || wsRef.readyState !== WebSocket.OPEN) {
+    console.warn("WebSocket not connected")
+    return false
+  }
+  const id = `a-${++msgIdCounter}-${Date.now()}`
+  try {
+    wsRef.send(
+      JSON.stringify({
+        type: "approval.answer",
+        id,
+        payload: { approval_id: approvalId, approve },
+      }),
+    )
+  } catch (error) {
+    console.error("Failed to send approval.answer:", error)
+    return false
+  }
+  // Only a frame that left marks the card as waiting on approval.resolved.
+  patchApproval(activeSessionIdRef, approvalId, {
+    requestId: id,
+    error: undefined,
+  })
+  return true
+}
+
+/** Keeps the card usable and says why when a frame could not be sent. */
+function reportApprovalSend(approvalId: string, sent: boolean) {
+  if (!sent) {
+    patchApproval(activeSessionIdRef, approvalId, {
+      requestId: undefined,
+      error: i18n.t("chat.approval.sendFailed"),
+    })
+  }
+  return sent
+}
+
+export function sendApprovalAnswer(approvalId: string, approve: boolean) {
+  return reportApprovalSend(approvalId, sendApprovalFrame(approvalId, approve))
+}
+
+/** Stops the named conversation without inserting a command into a different
+ * chat if the UI has just switched sessions. */
+export function stopChatSession(sessionId: string): boolean {
+  if (sessionId === activeSessionIdRef)
+    return sendChatMessage({ content: "/stop", sessionId })
+  if (!wsRef || wsRef.readyState !== WebSocket.OPEN) return false
+  try {
+    wsRef.send(
+      JSON.stringify({
+        type: "message.send",
+        id: `stop-${++msgIdCounter}-${Date.now()}`,
+        session_id: sessionId,
+        payload: { content: "/stop" },
+      }),
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function sendChatMessageWhenReady(
   input: SendChatMessageInput,
   timeoutMs = 5000,
+  signal?: AbortSignal,
 ) {
+  if (signal?.aborted) return false
+  const sessionId = input.sessionId ?? activeSessionIdRef
+  input = { ...input, sessionId }
   if (sendChatMessage(input)) return true
   await connectChat()
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
+    if (signal?.aborted) return false
+    if (sessionId !== activeSessionIdRef) return false
     if (getChatState().connectionState === "connected") {
       return sendChatMessage(input)
     }

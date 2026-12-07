@@ -54,6 +54,7 @@ func TestLoadConfigRejectsMalformedSelections(t *testing.T) {
 		{"agent model", `{"agents":{"list":[{"id":"main"},{"id":"helper","model":"Helper Model"}]}}`, "agents.list[1].model"},
 		{"stt target", `{"voice":{"stt_target":"whisper"}}`, "voice.stt_target"},
 		{"tts target", `{"voice":{"tts_target":"Voice/tts-1"}}`, "voice.tts_target"},
+		{"call target", `{"voice":{"call":{"target":"gpt-live-1"}}}`, "voice.call.target"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := LoadConfig(writeTestConfig(t, tc.json))

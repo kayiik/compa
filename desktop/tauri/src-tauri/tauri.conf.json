@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Compa",
+  "version": "0.1.0",
+  "identifier": "com.compa.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm run build:assets",
+    "beforeBuildCommand": "pnpm run build:assets",
+    "devUrl": "http://127.0.0.1:18800",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Compa",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 600,
+        "resizable": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "externalBin": [
+      "binaries/compa",
+      "binaries/compa-kernel"
+    ],
+    "category": "Productivity",
+    "shortDescription": "Compa personal AI desktop",
+    "longDescription": "Native desktop presence for Compa."
+  }
+}

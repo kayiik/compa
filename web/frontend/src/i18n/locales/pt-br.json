@@ -1,6 +1,96 @@
 {
+  "call": {
+    "title": "Chamada de voz",
+    "start": "Ligar",
+    "end": "Encerrar chamada",
+    "mute": "Silenciar",
+    "unmute": "Ativar microfone",
+    "space": "Espaço",
+    "duration": "Duração da chamada {{value}}",
+    "captions": "Legendas da chamada",
+    "waiting": "Fale quando a chamada estiver ouvindo. O trabalho do assistente aparece nesta conversa.",
+    "noCaptions": "Nenhuma legenda foi registrada.",
+    "fullTranscript": "Transcrição completa",
+    "tasks": "Tarefas da chamada",
+    "stopTask": "Parar tarefa",
+    "stopping": "Parando…",
+    "stopConfirmTitle": "Parar a tarefa atual?",
+    "stopConfirmDescription": "O Compa vai parar esta tarefa na conversa. A chamada continuará aberta.",
+    "approvalOnScreen": "Aprove ou negue a ferramenta no cartão da conversa. A aprovação por voz não a autoriza.",
+    "ended": "A chamada terminou. O trabalho em andamento continua na conversa.",
+    "unconfirmed": "O encerramento pelo provedor não foi confirmado.",
+    "fallbackStarted": "Mudando para o modo mãos livres nesta conversa.",
+    "mutedFallback": "O microfone continua silenciado. Inicie mãos livres quando estiver pronto para falar.",
+    "resumeHandsFree": "Ativar microfone e mãos livres",
+    "phase": {
+      "idle": "Pronto",
+      "connecting": "Conectando…",
+      "listening": "Ouvindo",
+      "speaking": "Falando",
+      "working": "Trabalhando",
+      "ending": "Encerrando…",
+      "ended": "Encerrada"
+    },
+    "speaker": { "owner": "Você", "assistant": "Compa" },
+    "task": {
+      "running": "Em andamento",
+      "steered": "Atualizada",
+      "waiting_approval": "Aprove na tela",
+      "waiting_answer": "Aguardando resposta",
+      "done": "Concluída",
+      "failed": "Falhou",
+      "stopped": "Interrompida"
+    },
+    "error": {
+      "microphone": "Não foi possível acessar o microfone. Confira a permissão e use localhost ou HTTPS.",
+      "audio": "O áudio não iniciou. Confira os dispositivos de entrada e saída.",
+      "playback": "A reprodução parou. Confira a conexão e inicie outra chamada.",
+      "network": "A conexão da chamada caiu. As tarefas continuam na conversa.",
+      "protocol": "Não foi possível continuar a chamada. Inicie outra chamada.",
+      "provider": "O provedor da chamada falhou. Confira as configurações de Voz.",
+      "auth": "O provedor não conseguiu autenticar. Confira a credencial em Modelos.",
+      "quota": "O provedor atingiu a cota ou o limite de requisições.",
+      "not_configured": "Escolha o provedor e o modelo de chamadas em Voz.",
+      "busy": "Já existe uma chamada nesta conversa.",
+      "forbidden": "Somente o proprietário conectado pode iniciar uma chamada."
+    },
+    "settings": {
+      "title": "Chamadas",
+      "description": "Converse naturalmente enquanto o Compa trabalha nesta conversa. As chamadas usam um modelo em tempo real de um provedor conectado.",
+      "provider": "Provedor de chamadas",
+      "none": "Chamadas desativadas",
+      "connect": "Conecte um provedor Gemini ou OpenAI em Modelos para configurar chamadas.",
+      "model": "ID do modelo de chamadas",
+      "modelHint": "Use um modelo Live ou de áudio nativo compatível com o provedor.",
+      "voice": "Voz da chamada",
+      "voiceHint": "Vazio usa a voz padrão do provedor.",
+      "language": "Idioma da chamada",
+      "languageHint": "Um código como en ou pt-BR. Vazio acompanha a conversa.",
+      "maximum": "Duração máxima em minutos",
+      "limits": "Limites da chamada e alternativa",
+      "idle": "Tempo ocioso (segundos)",
+      "fallback": "Se a chamada falhar",
+      "handsFree": "Mudar para mãos livres",
+      "noFallback": "Encerrar a chamada",
+      "protocol": "Substituir protocolo",
+      "automatic": "Pelo provedor e modelo",
+      "test": "Testar conexão",
+      "testing": "Testando…",
+      "testHint": "Salva as configurações e abre e fecha uma sessão curta no provedor.",
+      "testPassed": "A conexão da chamada funciona.",
+      "invalid": "Escolha um provedor disponível e um modelo, idioma e limites de tempo válidos.",
+      "testFailed": "O teste de conexão falhou."
+    },
+    "record": {
+      "title": "Chamada · {{duration}}",
+      "transcript": "Transcrição da chamada",
+      "noTranscript": "Nenhuma legenda registrada.",
+      "saveFailed": "Não foi possível salvar a transcrição. As legendas abaixo ainda estão disponíveis nesta página."
+    }
+  },
   "navigation": {
     "chat": "Chat",
+    "superpowers": "Superpoderes",
     "models": "Modelos",
     "channels": "Canais",
     "agent_group": "Agente",
@@ -9,11 +99,13 @@
     "modules": "Módulos",
     "tools": "Ferramentas",
     "services": "Serviços",
-    "config": "Configuração",
+    "config": "Configurações",
     "voice": "Voz",
     "logs": "Logs",
     "label": "Navegação principal",
-    "compitas": "Compitas"
+    "compitas": "Compitas",
+    "advanced": "Avançado",
+    "help": "Ajuda"
   },
   "launcherLogin": {
     "title": "Entrar",
@@ -26,6 +118,13 @@
     "errorNetwork": "Erro de rede. Tente novamente."
   },
   "launcherSetup": {
+    "linkNeeded": {
+      "title": "Abra o link de configuração do Compa",
+      "description": "O Compa abre esta página com um link de uso único quando inicia. Este endereço foi aberto sem esse link, por isso não é possível definir uma senha aqui.",
+      "tray": "No computador, clique no ícone do Compa na bandeja do sistema ou na barra de menus e escolha Open Console.",
+      "terminal": "Em um terminal ou servidor, use o link de configuração que o Compa exibiu ao iniciar.",
+      "signIn": "Já tem uma senha? Entrar"
+    },
     "title": "Defina uma senha para o Compa",
     "description": "Escolha uma senha para proteger o acesso ao Compa. Você a digitará ao entrar.",
     "passwordLabel": "Senha",
@@ -70,6 +169,23 @@
       "invalidSelection": "O modelo selecionado não está mais disponível. Escolha outro modelo."
     },
     "voice": {
+      "dictate": "Ditar na mensagem",
+      "recordMessage": "Gravar mensagem de voz",
+      "reviewRecording": "Parar e revisar",
+      "sendRecording": "Enviar gravação",
+      "messageAudio": "Áudio da mensagem de voz",
+      "microphoneStarting": "Aguardando o microfone…",
+      "messageSendFailed": "Não foi possível enviar. Sua gravação foi mantida aqui; verifique a conexão e tente novamente.",
+      "transcriptionFailed": "Não foi possível transcrever esta gravação. Você ainda pode ouvi-la ou enviar outra mensagem.",
+      "stopSpeaking": "Parar resposta falada",
+      "endHandsFree": "Encerrar modo mãos livres",
+      "sttLanguage": "Idioma falado",
+      "sttLanguageHint": "Código do idioma, como en, pt ou zh. Deixe vazio para o modelo detectar.",
+      "stopFailed": "O áudio parou, mas não foi possível enviar a solicitação para parar a tarefa. Reconecte o Chat e pare a tarefa lá.",
+      "setupVoice": "Configurar voz",
+      "speakRepliesHint": "Lê novas respostas no Chat quando há um modelo de síntese de voz configurado. Você pode parar a reprodução na caixa de mensagem.",
+      "whatsappReplies": "Responder a mensagens de voz do WhatsApp com áudio",
+      "whatsappRepliesHint": "Requer um modelo de síntese de voz que retorne Ogg Opus. Outros formatos ou falhas de síntese usam texto.",
       "unavailable": "Não é possível enviar por voz enquanto o Chat estiver indisponível.",
       "noSpeech": "Nenhuma fala foi reconhecida. Tente de novo um pouco mais perto do microfone.",
       "transcriptKept": "O Chat está indisponível, então suas palavras ficam na caixa de mensagem.",
@@ -119,6 +235,14 @@
       "sendFailed": "Não foi possível enviar. Verifique a conexão e tente de novo.",
       "next": "Próxima"
     },
+    "approval": {
+      "title": "{{tool}} precisa de aprovação",
+      "details": "Detalhes",
+      "approve": "Aprovar",
+      "deny": "Recusar",
+      "sending": "Enviando…",
+      "sendFailed": "Não foi possível enviar. Verifique a conexão e tente de novo."
+    },
     "thinking": {
       "step1": "Pensando..."
     },
@@ -138,6 +262,7 @@
     "copyMessage": "Copiar mensagem",
     "copyCode": "Copiar código",
     "copiedLabel": "Copiado",
+    "automationOrigin": "Automação · {{name}}",
     "enableCodeWrap": "Quebrar linhas",
     "disableCodeWrap": "Desativar quebra",
     "expandCode": "Expandir código",
@@ -152,6 +277,7 @@
     "deleteSessionFailed": "Falha ao excluir este histórico de conversa",
     "messagesCount": "{{count}} mensagens",
     "sendMessage": "Enviar mensagem",
+    "stopTask": "Parar tarefa",
     "composeHint": "Pressione Enter para enviar, Shift + Enter para nova linha",
     "contextTitle": "Contexto",
     "contextDetail": "Ver Detalhes",
@@ -177,7 +303,11 @@
       "notRunningDescription": "O Compa inicia o gateway para você. Se ele foi parado, inicie-o de novo pelo menu de status na barra superior.",
       "noModelTitle": "Nenhum modelo ainda",
       "noModelDescription": "Configure um modelo na página Modelos para começar a conversar: conecte um provedor com uma chave de API, teste os provedores gratuitos ou adicione provedores pela extensão.",
-      "setUpModels": "Configurar modelos"
+      "setUpModels": "Configurar modelos",
+      "tryFree": "Testar modelos gratuitos",
+      "tryingFree": "Testando modelos gratuitos…",
+      "freeNote": "Os modelos gratuitos são operados por outras empresas. O que você envia vai para elas.",
+      "freeNone": "Nenhum dos modelos gratuitos respondeu. Abra Modelos para ver o motivo ou conecte um provedor por lá."
     },
     "module": {
       "label": "Módulo",
@@ -227,6 +357,7 @@
         "restart": "Reiniciar Gateway"
       },
       "restartRequired": "Alterações de configuração requerem reiniciar o gateway para ter efeito.",
+      "restartFailed": "O gateway não reiniciou. Tente de novo pelo menu de status no topo.",
       "state": {
         "running": "Em execução",
         "stopped": "Parado",
@@ -608,7 +739,8 @@
       "connectedModels_one": "{{name}} conectado com {{count}} modelo.",
       "connectedModels_other": "{{name}} conectado com {{count}} modelos.",
       "connectedNoModels": "{{name}} conectado, mas os modelos não carregaram: {{error}}",
-      "saved": "{{name}} salvo."
+      "saved": "{{name}} salvo.",
+      "nextStep": "Em seguida: clique em Adicionar ao Chat em um modelo para poder escolhê-lo no Chat."
     }
   },
   "channels": {
@@ -744,6 +876,20 @@
         "marketplace_empty_results": "Nenhuma skill instalável encontrada para “{{query}}”.",
         "marketplace_idle": "Pesquise por uma capacidade para descobrir skills instaláveis nos registries configurados.",
         "marketplace_unavailable": "Pesquisa de registries indisponível no momento. Verifique a configuração das ferramentas de Skills.",
+        "bundled_title": "Orientação incluída",
+        "bundled_description": "Instale orientações locais que acompanham o Compa. Não é necessário acessar registries nem a rede.",
+        "bundled_loading": "Carregando orientações incluídas...",
+        "bundled_unavailable": "As orientações incluídas estão indisponíveis no momento. Recarregue a página para tentar novamente.",
+        "bundled_local": "Local",
+        "bundled_hardware_title": "Orientação de hardware",
+        "bundled_hardware_description": "Orientação de I2C e SPI para placas Sipeed, incluindo LicheeRV Nano, MaixCAM e NanoKVM.",
+        "bundled_safety": "Instala apenas orientações. I2C, SPI e serial permanecem desativados em Ferramentas; Dispositivos permanece desativado em Configurações.",
+        "bundled_install_action": "Instalar localmente",
+        "bundled_installing": "Instalando...",
+        "bundled_installed": "Instalada",
+        "bundled_view_installed": "Ver Local",
+        "bundled_install_success": "Orientação de hardware instalada localmente.",
+        "bundled_install_error": "Falha ao instalar orientação local de hardware.",
         "sort": {
           "name_asc": "Nome (A-Z)",
           "name_desc": "Nome (Z-A)",
@@ -1054,6 +1200,29 @@
       "remote_images": "Imagens Remotas",
       "remote_images_click": "Ao clicar",
       "remote_images_always": "Sempre",
+      "automation_title": "Gatilhos de automação",
+      "automation_description": "Crie tokens exclusivos para serviços que iniciam conversas com seu agente principal. Cada token só pode ver as próprias execuções.",
+      "automation_name": "Nome do token",
+      "automation_name_placeholder": "por exemplo, relatorio-noturno",
+      "automation_create": "Criar token",
+      "automation_creating": "Criando…",
+      "automation_token_created": "Token criado",
+      "automation_token_created_hint": "Copie agora. Por segurança, o Compa nunca exibirá este token novamente.",
+      "automation_raw_token": "Novo token de automação",
+      "automation_copy": "Copiar",
+      "automation_copied": "Copiado",
+      "automation_copy_error": "Não foi possível copiar o token. Selecione-o e copie manualmente.",
+      "automation_dismiss": "Já salvei",
+      "automation_created": "Criado {{value}}",
+      "automation_last_used": "Usado pela última vez {{value}}",
+      "automation_never": "Nunca",
+      "automation_empty": "Ainda não há tokens de automação. Crie um para permitir que um serviço confiável inicie uma conversa com o agente principal.",
+      "automation_load_error": "Não foi possível carregar os tokens de automação. Atualize e tente novamente.",
+      "automation_create_error": "Não foi possível criar o token de automação.",
+      "automation_revoke": "Revogar",
+      "automation_revoke_title": "Revogar token de automação?",
+      "automation_revoke_description": "{{name}} perderá o acesso imediatamente. Os serviços que o usam devem receber um novo token.",
+      "automation_revoke_error": "Não foi possível revogar o token de automação.",
       "evolution_section_hint": "Permite que o agente aprenda com turnos concluídos e prepare melhorias de skills.",
       "evolution_enabled": "Habilitar Evolução",
       "evolution_enabled_hint": "Registrar dados de aprendizado para turnos concluídos. Os modos Draft e Apply também podem gerar atualizações de skills.",
@@ -1119,7 +1288,7 @@
         "logging": "Logs"
       },
       "open_raw": "Configuração Bruta",
-      "back_to_visual": "Configuração Visual",
+      "back_to_visual": "Voltar às Configurações",
       "raw_json_title": "Configuração JSON Bruta",
       "json_placeholder": "Digite uma configuração JSON válida...",
       "save_success": "Configuração salva com sucesso.",
@@ -1141,7 +1310,7 @@
       "groups": {
         "access": {
           "title": "Acesso e inicialização",
-          "description": "Como você acessa o Compa: endereço, acesso pela rede e senha."
+          "description": "Como você acessa o Compa: senha, inicialização no login, acesso pela rede e endereço."
         },
         "agent": {
           "title": "Agente",
@@ -1153,7 +1322,7 @@
         },
         "advanced": {
           "title": "Avançado",
-          "description": "Aprendizado com trabalhos anteriores, dispositivos de hardware e inicialização no login."
+          "description": "Aprendizado com trabalhos anteriores, dispositivos de hardware e logs."
         }
       },
       "errors": {
@@ -1173,7 +1342,12 @@
         "json": "{{label}} deve ser um JSON válido.",
         "json_object": "{{label}} deve ser um objeto JSON.",
         "json_string": "{{label}}.{{key}} deve ser uma string."
-      }
+      },
+      "reset_section_title": "Redefinir todas as configurações",
+      "reset_section_desc": "Restaura todas as configurações para o padrão. Suas chaves de API e dados de acesso são mantidos, e um backup das configurações atuais é salvo antes.",
+      "allow_lan_without_password_hint": "Desligado é mais seguro. Ligado, o Compa aceita conexões da sua rede mesmo antes de haver uma senha, para a primeira configuração a partir de outro dispositivo.",
+      "show_advanced": "Mostrar configurações avançadas",
+      "show_advanced_hint": "Detalhes de rede, limites do agente, ferramentas, automação e registros. A maioria das pessoas nunca precisa deles."
     },
     "logs": {
       "log_level_error": "Falha ao atualizar nível de log.",
@@ -1189,7 +1363,7 @@
     "skip": "Pular tour",
     "prev": "Anterior",
     "next": "Próximo",
-    "finish": "Concluir",
+    "finish": "Configurar modelos",
     "welcome": {
       "title": "Bem-vindo ao Compa",
       "description": "O Compa é o seu assistente de IA, rodando neste computador. Ele conversa, usa ferramentas e trabalha com seus arquivos. Vamos configurá-lo — leva só um instante."
@@ -1278,6 +1452,9 @@
     "backToChat": "Voltar ao chat"
   },
   "compitas": {
+    "removeConfirmTitle": "Remover {{name}}?",
+    "removeCompitaBody": "O chat e os arquivos continuam no disco, na pasta do Compita. Se houver um objetivo em andamento, pare o objetivo antes: remover aqui não interrompe esse trabalho.",
+    "removeComputeBody": "O Compa deixa de usar esta máquina. Nada nela é apagado. Uma máquina que ainda tem Compitas não pode ser removida.",
     "title": "Compitas",
     "intro": "Compitas são agentes colegas que ficam sempre ativos. Cada um roda em uma máquina que você escolhe, com seu próprio workspace e chat. É opcional e vem desativado por padrão.",
     "enable": "Ativar suporte a Compitas",
@@ -1292,6 +1469,7 @@
     "newToken": "Novo token",
     "remove": "Remover",
     "computeName": "Nome da máquina",
+    "publicUrlPlaceholder": "URL pública do Compa (para conexão de saída)",
     "addCompute": "Adicionar máquina",
     "runThis": "Execute isto na outra máquina em até {{minutes}} minutos. Ela baixa o kernel do Compa a partir daqui, então precisa alcançar este Compa; use HTTPS fora da sua própria rede. O token funciona uma única vez.",
     "runThisManual": "Já tem o compa-kernel lá? Registre-o com:",
@@ -1371,5 +1549,155 @@
     "dockWaiting": "Compitas · {{n}} aguardando você",
     "dockOpen": "Compitas",
     "dockClose": "Fechar o painel de Compitas"
+  },
+  "m3": {
+    "temporaryChat": "Chat temporário",
+    "temporaryChatHint": "Esta execução não lê nem salva histórico de chat ou memória",
+    "search": "Pesquisar",
+    "searchHint": "Pesquisar chats (Ctrl+K)",
+    "searchChats": "Pesquisar chats",
+    "searchPlaceholder": "Pesquisar títulos e texto das mensagens",
+    "noSearchResults": "Nenhum chat correspondente",
+    "mentionSuggestions": "Sugestões de menções",
+    "hygiene": "Higiene do chat",
+    "editLast": "Editar última mensagem",
+    "regenerateLast": "Gerar novamente",
+    "branchLast": "Criar ramificação",
+    "exportMarkdown": "Exportar Markdown",
+    "invalidAttachment": "Anexo não suportado: {{name}}",
+    "attachmentTooLarge": "{{name}} excede {{size}}",
+    "attachmentReadFailed": "Não foi possível ler {{name}}",
+    "roster": {
+      "title": "Espaço de trabalho",
+      "search": "Pesquisar espaço de trabalho",
+      "label": "Lista do espaço",
+      "sections": "Seções do espaço",
+      "compitas": "Compitas",
+      "goals": "Metas",
+      "empty": "Nenhum Compita correspondente",
+      "idle": "Inativo"
+    },
+    "inspector": {
+      "emptyTitle": "Inspetor do computador",
+      "label": "Inspetor do computador",
+      "tabsLabel": "Abas do computador do Compita",
+      "overview": "Visão geral",
+      "computer": "Computador",
+      "tasks": "Tarefas",
+      "memory": "Memória",
+      "setup": "Configuração",
+      "noDescription": "Sem descrição",
+      "isolation": "Isolamento",
+      "approvals": "Aprovações",
+      "browserOff": "O navegador não está habilitado para este Compita.",
+      "files": "Arquivos do workspace",
+      "noFiles": "Nenhum arquivo verificado pelo host",
+      "objective": "Objetivo",
+      "noObjective": "Nenhum objetivo",
+      "noApprovals": "Nenhuma aprovação pendente",
+      "noMemory": "Nenhum fato de memória",
+      "compute": "Computação",
+      "model": "Modelo",
+      "defaultModel": "Padrão",
+      "selectCompita": "Selecione um Compita"
+    },
+    "compitaTabs": {
+      "label": "Espaço do Compita",
+      "chat": "Chat",
+      "computer": "Computador",
+      "tasks": "Tarefas",
+      "memory": "Memória",
+      "setup": "Configuração"
+    },
+    "compitaComputer": {
+      "browserOff": "O navegador não está habilitado para este Compita."
+    },
+    "compitaMemory": {
+      "notice": "A memória e a proveniência do Compita são gerenciadas pela visão de Memória respaldada pelo ledger."
+    }
+  },
+  "m4": {
+    "title": "Superpoderes",
+    "tabsLabel": "Superpoderes M4",
+    "tabs": {
+      "rooms": "Salas",
+      "templates": "Modelos",
+      "playbooks": "Playbooks",
+      "connectors": "Conectores",
+      "onboarding": "Introdução"
+    },
+    "rooms": {
+      "name": "Nome da sala",
+      "lead": "Compita líder",
+      "members": "Membros (separados por vírgula)",
+      "create": "Criar sala",
+      "empty": "Nenhuma sala de objetivo compartilhado",
+      "leadLabel": "Líder",
+      "archive": "Arquivar",
+      "restore": "Restaurar"
+    },
+    "templates": {
+      "install": "Instalar modelo",
+      "saveChat": "Salvar chat como skill",
+      "name": "Nome da skill",
+      "chat": "Transcrição do chat",
+      "routine": "Criar rotina desativada",
+      "save": "Salvar skill",
+      "disable": "Desativar",
+      "enable": "Ativar"
+    },
+    "playbooks": {
+      "name": "Nome do playbook",
+      "worker": "Compita executor",
+      "reviewer": "Compita revisor",
+      "create": "Criar playbook",
+      "empty": "Nenhum playbook",
+      "run": "Executar",
+      "steps": "{{count}} etapas"
+    },
+    "connectors": {
+      "configured": "Configurado",
+      "configure": "Configurar",
+      "comingSoon": "Em breve",
+      "compita": "ID do Compita",
+      "token": "Token de acesso (guardado localmente, nunca exibido novamente)",
+      "readOnlyNote": "Os conectores são somente leitura. Use um token limitado a leitura."
+    },
+    "onboarding": {
+      "free": "Provedores gratuitos",
+      "local": "Provedores locais",
+      "none": "Nenhum provedor local detectado",
+      "target": "Destino (ollama:modelo)",
+      "verify": "Verificar",
+      "verified": "Primeira resposta pronta",
+      "notVerified": "Não verificado"
+    }
+  },
+  "m5": {
+    "desktop": {
+      "title": "Desktop maintenance",
+      "description": "Back up or restore this computer's Compa data, preview redacted diagnostics, update, or delete owned data.",
+      "backup": "Create backup",
+      "creating": "Creating...",
+      "backupSuccess": "Compa backup created.",
+      "restore": "Restore",
+      "restorePlaceholder": "Full path to a Compa backup ZIP",
+      "restoreRequired": "Choose a backup archive path.",
+      "restoreSuccess": "Compa data restored.",
+      "preview": "Preview diagnostics",
+      "export": "Export diagnostics",
+      "exportSuccess": "Redacted diagnostics exported",
+      "update": "Check and update",
+      "updating": "Updating...",
+      "updateSuccess": "Compa update completed.",
+      "updateIdle": "No update pending.",
+      "restartRequired": "Restart required for {{version}}.",
+      "delete": "Delete owned data",
+      "deleteConfirmTitle": "Delete all owned Compa data?",
+      "deleteConfirmDescription": "This removes the Compa home and all files owned there. Files outside it are not removed.",
+      "deleteSuccess": "Owned Compa data deleted.",
+      "cancel": "Cancel",
+      "error": "The maintenance operation failed."
+    }
   }
 }

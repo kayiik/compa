@@ -281,6 +281,7 @@ func (cb *ContextBuilder) BuildSystemPromptParts() []PromptPart {
 
 type systemPromptBuildOptions struct {
 	IncludeSkillCatalog bool
+	Temporary           bool
 	// ModuleSummaries are one-line capability summaries for each enabled
 	// detached module, composed so the agent knows what its modules offer
 	// without loading their full documentation.
@@ -373,7 +374,7 @@ func (cb *ContextBuilder) buildSystemPromptParts(opts systemPromptBuildOptions) 
 
 	// Memory context, unless AGENT.md turns memory off
 	memoryContext := ""
-	if identity.memory {
+	if identity.memory && !temporaryChatRequested() && !opts.Temporary {
 		memoryContext = cb.memory.GetMemoryContext()
 	}
 	if memoryContext != "" {
@@ -463,6 +464,7 @@ func (cb *ContextBuilder) buildSystemPromptForRequest(
 
 	useDefaultCache := !req.SuppressSkillContext &&
 		!req.SuppressToolUseRule &&
+		!req.Temporary &&
 		len(req.AllowedSkills) == 0 &&
 		len(req.AllowedTools) == 0
 	if useDefaultCache {
@@ -493,6 +495,7 @@ func (cb *ContextBuilder) buildSystemPromptForRequest(
 	parts := cb.buildSystemPromptParts(systemPromptBuildOptions{
 		IncludeSkillCatalog: !req.SuppressSkillContext,
 		IncludeToolUseRule:  !req.SuppressToolUseRule,
+		Temporary:           req.Temporary,
 		AllowedSkills:       req.AllowedSkills,
 		AllowedTools:        req.AllowedTools,
 		ModuleSummaries:     req.ModuleSummaries,
@@ -940,6 +943,9 @@ func (cb *ContextBuilder) BuildMessagesFromPrompt(req PromptBuildRequest) []prov
 	}
 
 	promptParts := append([]PromptPart(nil), req.Overlays...)
+	if req.VoiceCall != nil {
+		promptParts = append(promptParts, voiceCallPromptPart(req.VoiceCall))
+	}
 	if !req.SuppressDefaultSystemPrompt && !req.SuppressSkillContext {
 		activeSkills := append([]string(nil), req.ActiveSkills...)
 		if len(req.AllowedSkills) > 0 {

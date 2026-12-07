@@ -24,8 +24,10 @@ import (
 	"github.com/kayiik/compa/pkg/config"
 	"github.com/kayiik/compa/pkg/identity"
 	"github.com/kayiik/compa/pkg/logger"
+	"github.com/kayiik/compa/pkg/media"
 	"github.com/kayiik/compa/pkg/session/history"
 	"github.com/kayiik/compa/pkg/utils"
+	"github.com/kayiik/compa/pkg/voicecall"
 )
 
 // webConn represents a single WebSocket connection.
@@ -38,12 +40,25 @@ type webConn struct {
 	cancel    context.CancelFunc // cancels per-connection goroutines (e.g. pingLoop)
 }
 
-var allowedInlineImageMIMETypes = map[string]struct{}{
-	"image/jpeg": {},
-	"image/png":  {},
-	"image/gif":  {},
-	"image/webp": {},
-	"image/bmp":  {},
+var allowedInlineMediaMIMETypes = map[string]struct{}{
+	"image/jpeg":         {},
+	"image/png":          {},
+	"image/gif":          {},
+	"image/webp":         {},
+	"image/bmp":          {},
+	"audio/mpeg":         {},
+	"audio/ogg":          {},
+	"audio/wav":          {},
+	"video/mp4":          {},
+	"application/pdf":    {},
+	"text/csv":           {},
+	"text/plain":         {},
+	"text/markdown":      {},
+	"application/json":   {},
+	"application/msword": {},
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
+	"application/vnd.ms-excel": {},
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
 }
 
 func outboundMessageIsThought(msg bus.OutboundMessage) bool {
@@ -117,9 +132,20 @@ type WebChannel struct {
 	// question id), resent to a socket that joins.
 	questionsMu sync.Mutex
 	questions   map[string]map[string]webQuestion
+	// approvals are the agent's approvals waiting in each chat (chatID ->
+	// approval id), resent to a socket that joins.
+	approvalsMu sync.Mutex
+	approvals   map[string]map[string]webApproval
+	// restartNotices are texts for chats whose prompts died with the previous
+	// run (chatID -> texts), sent when the session next connects.
+	restartNoticesMu sync.Mutex
+	restartNotices   map[string][]string
 	// allowSenderFn lets tests refuse a sender. nil → IsAllowedSender, which
 	// admits everyone holding the token: the web chat's owner.
 	allowSenderFn func(bus.SenderInfo) bool
+	callService   atomic.Pointer[voicecall.Service]
+	callMu        sync.Mutex
+	calls         map[string]context.CancelFunc
 }
 
 // NewWebChannel creates a new web chat channel.
@@ -275,6 +301,11 @@ func (c *WebChannel) Start(ctx context.Context) error {
 func (c *WebChannel) Stop(ctx context.Context) error {
 	logger.InfoC("web", "Stopping web chat channel")
 	c.SetRunning(false)
+	c.callMu.Lock()
+	for _, cancel := range c.calls {
+		cancel()
+	}
+	c.callMu.Unlock()
 
 	// Close all connections
 	for _, pc := range c.takeAllConnections() {
@@ -302,6 +333,10 @@ func (c *WebChannel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch path {
 	case "/ws", "/ws/":
 		c.handleWebSocket(w, r)
+	case "/call", "/call/":
+		c.handleCall(w, r)
+	case "/call/test":
+		c.handleCallTest(w, r)
 	case "/sessions", "/sessions/":
 		c.handleSessionHistory(w, r, "", false)
 	default:
@@ -989,12 +1024,23 @@ func (c *WebChannel) handleMediaDownload(w http.ResponseWriter, r *http.Request)
 	}
 
 	store := c.GetMediaStore()
-	if store == nil {
+	if store == nil && !strings.HasPrefix(refID, "voice-") {
 		http.Error(w, "media store unavailable", http.StatusServiceUnavailable)
 		return
 	}
 
-	localPath, meta, err := store.ResolveWithMeta("media://" + refID)
+	var localPath string
+	var meta media.MediaMeta
+	var err error
+	if strings.HasPrefix(refID, "voice-") {
+		var archive media.VoiceStore
+		archive, err = c.voiceStore()
+		if err == nil {
+			localPath, meta, err = archive.Resolve(refID)
+		}
+	} else {
+		localPath, meta, err = store.ResolveWithMeta("media://" + refID)
+	}
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -1118,6 +1164,9 @@ func (c *WebChannel) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	// Leave room for an existing 20 MiB image (about 28 MiB in base64) and
+	// for an 8 MiB recording. Bound the complete JSON frame before reading it.
+	conn.SetReadLimit(32 << 20)
 
 	// Determine session ID from query param or generate one
 	sessionID := r.URL.Query().Get("session_id")
@@ -1142,6 +1191,8 @@ func (c *WebChannel) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	})
 
 	c.resendQuestions(pc)
+	c.resendApprovals(pc)
+	c.sendRestartNotices(pc)
 	go c.readLoop(pc)
 }
 
@@ -1299,6 +1350,9 @@ func (c *WebChannel) handleMessage(pc *webConn, msg WebMessage) {
 	case TypeQuestionCancel:
 		c.handleQuestionAnswer(pc, msg, true)
 
+	case TypeApprovalAnswer:
+		c.handleApprovalAnswer(pc, msg)
+
 	default:
 		errMsg := newError("unknown_type", fmt.Sprintf("unknown message type: %s", msg.Type))
 		pc.writeJSON(errMsg)
@@ -1308,6 +1362,13 @@ func (c *WebChannel) handleMessage(pc *webConn, msg WebMessage) {
 // handleMessageSend processes an inbound message.send from a client.
 func (c *WebChannel) handleMessageSend(pc *webConn, msg WebMessage) {
 	content, _ := msg.Payload["content"].(string)
+	transcript := strings.TrimSpace(content)
+	voiceText, _ := msg.Payload["voice_text"].(bool)
+	if voiceText && transcript != "" {
+		// A hands-free transcript is speech, never a slash command or an
+		// approval answer echoed from the assistant's own audio.
+		content = "[voice: " + transcript + "]"
+	}
 
 	// The connector gesture: when the user has pointed the agent at a module,
 	// that selection arrives on the payload and is stated to the agent as an
@@ -1340,7 +1401,8 @@ func (c *WebChannel) handleMessageSend(pc *webConn, msg WebMessage) {
 		return
 	}
 
-	if strings.TrimSpace(content) == "" && len(media) == 0 {
+	_, hasVoice := msg.Payload["voice"]
+	if strings.TrimSpace(content) == "" && len(media) == 0 && !hasVoice {
 		errMsg := newErrorWithPayload("empty_content", "message content is empty", map[string]any{
 			"request_id": msg.ID,
 		})
@@ -1361,8 +1423,15 @@ func (c *WebChannel) handleMessageSend(pc *webConn, msg WebMessage) {
 		"session_id": sessionID,
 		"conn_id":    pc.id,
 	}
+	if voiceText {
+		metadata[bus.MetadataKeyVoiceText] = "true"
+		metadata[bus.MetadataKeyVoiceTranscript] = transcript
+	}
 	if selectedModule != "" {
 		metadata[bus.MetadataKeySelectedModule] = selectedModule
+	}
+	if temporary, _ := msg.Payload["temporary"].(bool); temporary {
+		metadata[bus.MetadataKeyTemporaryChat] = "true"
 	}
 	if selection, ok := msg.Payload[PayloadKeySelection].(string); ok && strings.TrimSpace(selection) != "" {
 		metadata[bus.MetadataKeyModelSelection] = strings.TrimSpace(selection)
@@ -1382,6 +1451,19 @@ func (c *WebChannel) handleMessageSend(pc *webConn, msg WebMessage) {
 
 	if !c.IsAllowedSender(sender) {
 		return
+	}
+	if hasVoice {
+		recording, ref, err := c.receiveVoice(sessionID, msg.ID, msg.Payload["voice"])
+		if err != nil {
+			_ = pc.writeJSON(newErrorWithPayload("invalid_voice", err.Error(), map[string]any{PayloadKeyRequestID: msg.ID}))
+			return
+		}
+		media = append(media, ref)
+		content = strings.TrimSpace(content + "\n[voice]")
+		metadata[bus.MetadataKeyVoiceID] = recording.ID
+		metadata[bus.MetadataKeyVoiceURL] = recording.URL()
+		metadata[bus.MetadataKeyVoiceMediaRef] = ref
+		metadata[bus.MetadataKeyVoiceDuration] = fmt.Sprint(recording.DurationMS)
 	}
 
 	inboundCtx := bus.InboundContext{
@@ -1482,13 +1564,9 @@ func parseInlineImageAttachments(raw any) ([]string, error) {
 
 		attachmentType, _ := attachment["type"].(string)
 		attachmentType = strings.ToLower(strings.TrimSpace(attachmentType))
-		if attachmentType != "" && attachmentType != "image" {
-			continue
-		}
-
 		value, err := inlineImageValue(attachment)
 		if err != nil {
-			if attachmentType == "image" {
+			if attachmentType != "" {
 				return nil, fmt.Errorf("attachments[%d]: %w", i, err)
 			}
 			continue
@@ -1526,30 +1604,30 @@ func inlineImageValue(item any) (string, error) {
 
 func validateInlineImageDataURL(mediaURL string) error {
 	if mediaURL == "" {
-		return fmt.Errorf("image payload is empty")
+		return fmt.Errorf("media payload is empty")
 	}
-	if !strings.HasPrefix(mediaURL, "data:image/") {
-		return fmt.Errorf("only inline image data URLs are supported")
+	if !strings.HasPrefix(mediaURL, "data:") {
+		return fmt.Errorf("only inline media data URLs are supported")
 	}
 
 	header, data, found := strings.Cut(mediaURL, ",")
 	if !found || strings.TrimSpace(data) == "" {
-		return fmt.Errorf("image data URL is malformed")
+		return fmt.Errorf("media data URL is malformed")
 	}
 	if !strings.Contains(header, ";base64") {
-		return fmt.Errorf("image data URL must be base64 encoded")
+		return fmt.Errorf("media data URL must be base64 encoded")
 	}
 	mimeType, _, _ := strings.Cut(strings.TrimPrefix(header, "data:"), ";")
-	if _, ok := allowedInlineImageMIMETypes[mimeType]; !ok {
-		return fmt.Errorf("unsupported image format: %s", mimeType)
+	if _, ok := allowedInlineMediaMIMETypes[mimeType]; !ok {
+		return fmt.Errorf("unsupported media format: %s", mimeType)
 	}
 
 	data = strings.TrimSpace(data)
 	if base64.StdEncoding.DecodedLen(len(data)) > config.DefaultMaxMediaSize {
-		return fmt.Errorf("image exceeds %d byte limit", config.DefaultMaxMediaSize)
+		return fmt.Errorf("media exceeds %d byte limit", config.DefaultMaxMediaSize)
 	}
 	if _, err := base64.StdEncoding.DecodeString(data); err != nil {
-		return fmt.Errorf("invalid base64 image data")
+		return fmt.Errorf("invalid base64 media data")
 	}
 
 	return nil

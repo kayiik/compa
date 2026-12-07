@@ -120,7 +120,7 @@ func (al *AgentLoop) prepareInboundMessageForAgent(
 
 	// For audio messages the placeholder was deferred by the channel.
 	// Now that transcription (and optional feedback) is done, send it.
-	if hadAudio && al.currentChannelManager() != nil {
+	if hadAudio && !failedRecordedVoice(msg) && al.currentChannelManager() != nil {
 		al.currentChannelManager().SendPlaceholder(ctx, msg.Channel, msg.ChatID)
 	}
 
@@ -129,6 +129,12 @@ func (al *AgentLoop) prepareInboundMessageForAgent(
 
 func (al *AgentLoop) processMessage(ctx context.Context, msg bus.InboundMessage) (string, error) {
 	msg = al.prepareInboundMessageForAgent(ctx, msg)
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if failedRecordedVoice(msg) {
+		return "", nil
+	}
 
 	// Messages hold what people write: INFO records only their size, and a
 	// short preview goes to DEBUG.

@@ -159,3 +159,44 @@ func TestPrepareWritesTheConfigOnceAndPerTurnPreset(t *testing.T) {
 		t.Fatalf("the open preset must drop the exec rule: %s", raw)
 	}
 }
+
+func TestPrepareSeedsAndPreservesAGENTMDAndModelRoute(t *testing.T) {
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, "config.json"), []byte(hostConfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := Runner{Home: home, Kernel: "/k/compa-kernel"}
+	dir, err := r.prepare(Turn{
+		CompitaID: "ana", Isolation: IsolationShared, ModelRoute: "backup/test-model",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	agentPath := filepath.Join(dir, "AGENT.md")
+	if _, err := os.Stat(agentPath); err != nil {
+		t.Fatalf("seed AGENT.md missing: %v", err)
+	}
+	custom := []byte("# Ana\n\nKeep this hand-edited identity.\n")
+	if err := os.WriteFile(agentPath, custom, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.prepare(Turn{
+		CompitaID: "ana", Isolation: IsolationShared, ModelRoute: "backup/test-model",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(agentPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(custom) {
+		t.Fatalf("AGENT.md overwritten: %q", got)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"model_name":"backup/test-model"`) && !strings.Contains(string(raw), `"model_name": "backup/test-model"`) {
+		t.Fatalf("model route missing from Compita config: %s", raw)
+	}
+}

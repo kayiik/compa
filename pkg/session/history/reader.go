@@ -6,10 +6,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"time"
 
 	"github.com/kayiik/compa/pkg/config"
+	"github.com/kayiik/compa/pkg/media"
+	"github.com/kayiik/compa/pkg/session/callrecord"
 )
 
 // ErrNotFound reports that no web chat session has the asked id, or that it
@@ -65,19 +68,31 @@ type Detail struct {
 // Get returns the transcript of the session id, including the model's
 // thoughts, or ErrNotFound.
 func (r Reader) Get(id string) (Detail, error) {
+	calls, callErr := (callrecord.Store{Dir: r.Dir}).Load(id)
+	if callErr != nil && !os.IsNotExist(callErr) {
+		return Detail{}, callErr
+	}
 	ref, err := findWebChatJSONLSession(r.Dir, id)
 	var sess sessionFile
 	if err == nil {
 		sess, err = readJSONLSession(r.Dir, ref.Key)
 	}
-	if err == nil && isEmptySession(sess) {
+	if err == nil && isEmptySession(sess) && len(calls) == 0 {
 		err = os.ErrNotExist
 	}
-	if err != nil {
+	if err != nil && len(calls) == 0 {
 		if errors.Is(err, os.ErrNotExist) {
 			return Detail{}, ErrNotFound
 		}
 		return Detail{}, err
+	}
+	for _, record := range calls {
+		if sess.Created.IsZero() || record.StartedAt.Before(sess.Created) {
+			sess.Created = record.StartedAt
+		}
+		if record.EndedAt.After(sess.Updated) {
+			sess.Updated = record.EndedAt
+		}
 	}
 
 	for i := range sess.Messages {
@@ -85,9 +100,21 @@ func (r Reader) Get(id string) (Detail, error) {
 			sess.Messages[i].CreatedAt = &sess.Updated
 		}
 	}
+	messages := detailSessionMessages(sess.Messages, r.maxArgsLength())
+	for _, record := range calls {
+		copy := record
+		created := record.EndedAt
+		messages = append(messages, Message{Role: "assistant", Kind: "call", CreatedAt: &created, Call: &copy})
+	}
+	sort.SliceStable(messages, func(i, j int) bool {
+		if messages[i].CreatedAt == nil || messages[j].CreatedAt == nil {
+			return false
+		}
+		return messages[i].CreatedAt.Before(*messages[j].CreatedAt)
+	})
 	return Detail{
 		ID:       id,
-		Messages: detailSessionMessages(sess.Messages, r.maxArgsLength()),
+		Messages: messages,
 		Summary:  sess.Summary,
 		Created:  sess.Created.Format(time.RFC3339),
 		Updated:  sess.Updated.Format(time.RFC3339),
@@ -97,11 +124,21 @@ func (r Reader) Get(id string) (Detail, error) {
 // Delete removes the files of the session id. It returns ErrNotFound when
 // there were none.
 func (r Reader) Delete(id string) error {
+	calls := callrecord.Store{Dir: r.Dir}
 	ref, err := findWebChatJSONLSession(r.Dir, id)
-	if err != nil {
+	if err != nil && !calls.HasSession(id) {
 		return ErrNotFound
 	}
+	if err := calls.DeleteSession(id); err != nil {
+		return err
+	}
+	if err := (media.VoiceStore{Dir: filepath.Join(r.Dir, "voice")}).DeleteSession(id); err != nil {
+		return err
+	}
 	removed := false
+	if ref.Key == "" {
+		return nil
+	}
 	base := filepath.Join(r.Dir, sanitizeSessionKey(ref.Key))
 	for _, path := range []string{base + ".jsonl", base + ".meta.json"} {
 		if err := os.Remove(path); err != nil {

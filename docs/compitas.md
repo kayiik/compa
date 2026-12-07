@@ -8,7 +8,7 @@ you turn them on.
 
 ## Turn them on
 
-1. Open **Compitas**, under **Agent**, and tick **Enable Compitas support**.
+1. Open **Compitas**, under **Advanced**, and tick **Enable Compitas support**.
    **This computer** appears as a compute.
 2. Press **Create Compita**. Choose a name, a compute, an
    [isolation level](#isolation) and whether it asks you before risky actions;
@@ -29,10 +29,10 @@ keeps about a Compita on the Compa host (its chat, objective and triggers) is in
 A compute is a machine that Compitas run on. **This computer** is always there;
 add others under **Add compute**.
 
-| Mode | Who connects | Use it when |
-|---|---|---|
+| Mode     | Who connects                   | Use it when                                           |
+| -------- | ------------------------------ | ----------------------------------------------------- |
 | Dial out | The machine connects to Compa. | The machine is behind a firewall or NAT. The default. |
-| Dial in | Compa connects to the machine. | The machine has an address Compa can reach. |
+| Dial in  | Compa connects to the machine. | The machine has an address Compa can reach.           |
 
 **Dial out.** Compa shows a command like this:
 
@@ -74,15 +74,25 @@ install line does that for you with the free ones.
 You choose how a Compita is kept apart from the others on its compute when you
 create it.
 
-| Level | What it means |
-|---|---|
-| Whole machine | The Compita has the compute to itself. Not offered for this computer, which Compa shares. |
-| Docker container | Each turn runs in its own container, with only the Compita's folder mounted. Needs Docker on the compute. |
+| Level                                | What it means                                                                                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Whole machine                        | The Compita has the compute to itself. Not offered for this computer, which Compa shares.                                                                                                   |
+| Docker container                     | Each turn runs in its own container, with only the Compita's folder mounted. Needs Docker on the compute.                                                                                   |
 | Separate profile, Shared with others | Turns run on the machine, as your user, in the Compita's own folder (and its own browser profile). Nothing stops one Compita from reaching the machine's files or another Compita's folder. |
 
 Container turns run as your user, with limits on memory (2 GB; 3 GB with a
 browser), processors (2) and processes, all Linux capabilities dropped and
-`no-new-privileges`. Build the images once from a checkout of this repository:
+`no-new-privileges`. On Windows, where there is no Unix user ID to pass into
+Docker, they use the image's non-root user (UID 10001).
+
+A release uses its own version of `ghcr.io/kayiik/compa-compita`, or
+`ghcr.io/kayiik/compa-compita-browser` for a Compita with a browser. Both images
+support Linux amd64 and arm64. The compute fetches a missing image automatically
+before the turn starts, showing download progress in the Compita's panel. A
+failed or canceled pull does not start the turn; its error appears in the chat.
+Pulls have a ten-minute limit. No registry sign-in is needed.
+
+**Development builds** use local images. Build them from a source checkout:
 
 ```sh
 make compita-images
@@ -90,6 +100,8 @@ make compita-images
 
 That builds `compa-compita:local` and, for Compitas with a browser,
 `compa-compita-browser:local`, from `docker/`.
+An embedded `compute.Runner` can override `Image` and `BrowserImage` separately;
+`compa-kernel compute serve --image <image>` overrides the non-browser image.
 
 A compute runs the turns of different Compitas side by side, and one turn at a
 time for each Compita. Compitas on one compute share its processor, memory and
@@ -100,12 +112,12 @@ provider keys: a container keeps their files apart, not their trust.
 An objective is a goal a Compita works on over as many turns as it takes. It
 ends in one of these states:
 
-| State | What happened |
-|---|---|
-| Done | The Compita says it reached the goal, and a separate check turn confirms it against real files and command output. If the check fails, it goes back to work with what is missing. |
-| Blocked | It says exactly what it needs and waits for you. **Resume** continues it. |
-| Out of budget | 50 turns or 120 minutes, whichever comes first. **Resume** adds the same again. |
-| Paused, Stopped | You did that. |
+| State           | What happened                                                                                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Done            | The Compita says it reached the goal, and a separate check turn confirms it against real files and command output. If the check fails, it goes back to work with what is missing. |
+| Blocked         | It says exactly what it needs and waits for you. **Resume** continues it.                                                                                                         |
+| Out of budget   | 50 turns or 120 minutes, whichever comes first. **Resume** adds the same again.                                                                                                   |
+| Paused, Stopped | You did that.                                                                                                                                                                     |
 
 It also stops as blocked when it gives the same reply four times in a row or
 fails eight turns in a row. A compute that is offline is waited for, not
@@ -128,6 +140,10 @@ Work can start while nobody is chatting.
   told they are untrusted data, not instructions.
 
 A Compita that is blocked or paused gets no new work until you resume it.
+
+These webhook tokens are for an individual Compita. To start a turn with
+Compa's main agent instead, use [Automation triggers](use.md#automation-triggers);
+the APIs and tokens are separate.
 
 ## Approvals
 
@@ -168,10 +184,12 @@ folder, so logins last between turns.
 
   ```sh
   docker run -d --name compa-compute --shm-size=1g -v compa-data:/data \
-    compa-compita-browser:local compute serve
+    ghcr.io/kayiik/compa-compita-browser:<version> compute serve
   ```
 
-  Enroll it first with `compute enroll`, in the same volume. Outside the
+  Replace `<version>` with this Compa's version. Enroll it first with
+  `compute enroll`, in the same volume. Development builds use
+  `compa-compita-browser:local` instead. Outside the
   image, Chromium keeps its sandbox unless the machine sets
   `COMPA_BROWSER_NO_SANDBOX=1`, and it needs a display (`DISPLAY`).
 

@@ -179,6 +179,32 @@ func TestOwnerApprovalDeny(t *testing.T) {
 	}
 }
 
+func TestAutomationCannotAnswerApproval(t *testing.T) {
+	al, msgBus := newApprovalTestLoop(t)
+	owner := ownerTelegram("chat-1")
+	done := askOwnerInBackground(al, context.Background(), owner, "exec", runCommand("ls"))
+	_, id := nextApprovalRequest(t, msgBus)
+
+	automation := *owner
+	automation.Raw = map[string]string{bus.MetadataKeyAutomation: bus.AutomationMarkerTrue}
+	msg := bus.NormalizeInboundMessage(bus.InboundMessage{Context: automation, Content: "/approve " + id})
+	if _, handled := al.approvalReply(context.Background(), msg); handled {
+		t.Fatal("automation input answered an approval")
+	}
+	select {
+	case answer := <-done:
+		t.Fatalf("automation resolved approval: %+v", answer)
+	default:
+	}
+
+	if got := reply(al, owner, "/approve "+id); got != "Approved." {
+		t.Fatalf("owner approval reply = %q", got)
+	}
+	if answer := waitOwnerAnswer(t, done); !answer.approved {
+		t.Fatalf("answer = %+v, want approved", answer)
+	}
+}
+
 func TestOwnerApprovalExpires(t *testing.T) {
 	al, msgBus := newApprovalTestLoop(t)
 	al.approvals.timeout = 50 * time.Millisecond
@@ -469,7 +495,13 @@ func TestCheckDecidesByThePolicy(t *testing.T) {
 		call   approval.Call
 		want   string // "" lets the call run
 	}{
-		{"default allow", approval.Policy{}, scheduledCommand("df -h"), ""},
+		{"allow once", approval.Policy{Default: approval.AllowOnce}, scheduledCommand("df -h"), ""},
+		{
+			"standing allow",
+			approval.Policy{Default: approval.Allow},
+			scheduledCommand("df -h"),
+			approvalNoChatReason,
+		},
 		{
 			"denied",
 			approval.Policy{Rules: []approval.Rule{{Tool: "exec", Origin: []approval.Origin{approval.OriginCron}, Action: approval.Deny}}},
@@ -478,7 +510,7 @@ func TestCheckDecidesByThePolicy(t *testing.T) {
 		},
 		{
 			"another origin's rule",
-			approval.Policy{Rules: []approval.Rule{{Tool: "exec", Origin: []approval.Origin{approval.OriginChat}, Action: approval.Deny}}},
+			approval.Policy{Default: approval.AllowOnce, Rules: []approval.Rule{{Tool: "exec", Origin: []approval.Origin{approval.OriginChat}, Action: approval.Deny}}},
 			scheduledCommand("df -h"),
 			"",
 		},

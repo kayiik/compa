@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
 
@@ -14,6 +14,46 @@ vi.mock("@tanstack/react-router", () => ({
 }))
 
 describe("ChatEmptyState", () => {
+  it("offers the free models right in the empty chat", () => {
+    const onTryFree = vi.fn()
+    render(
+      <ChatEmptyState
+        modelAvailability="unavailable"
+        gatewayState="running"
+        onTryFree={onTryFree}
+      />,
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Try free models" }))
+    expect(onTryFree).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(/run by other companies/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Set up models" })).toHaveAttribute(
+      "href",
+      "/models",
+    )
+  })
+
+  it("shows the free models button as busy while they are tried", () => {
+    render(
+      <ChatEmptyState
+        modelAvailability="unavailable"
+        gatewayState="running"
+        onTryFree={vi.fn()}
+        tryingFree
+      />,
+    )
+    expect(
+      screen.getByRole("button", { name: "Trying free models…" }),
+    ).toBeDisabled()
+  })
+
+  it("has no free models button when the page gives no handler", () => {
+    render(
+      <ChatEmptyState modelAvailability="unavailable" gatewayState="running" />,
+    )
+    expect(screen.queryByRole("button", { name: "Try free models" })).toBeNull()
+    expect(screen.queryByText(/run by other companies/)).toBeNull()
+  })
+
   it("points to Models, naming every way to get a model", () => {
     render(
       <ChatEmptyState modelAvailability="unavailable" gatewayState="running" />,

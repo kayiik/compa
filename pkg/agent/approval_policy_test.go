@@ -117,6 +117,26 @@ func (a *recordingApprover) last() *ToolApprovalRequest {
 	return a.requests[len(a.requests)-1]
 }
 
+func TestToolAllowedByOrigin(t *testing.T) {
+	for _, c := range []struct {
+		origin approval.Origin
+		action approval.Action
+		want   bool
+	}{
+		{approval.OriginChat, approval.Allow, true},
+		{approval.OriginChat, approval.AllowOnce, true},
+		{approval.OriginChat, approval.Ask, false},
+		{approval.OriginCron, approval.Allow, false},
+		{approval.OriginCron, approval.AllowOnce, true},
+	} {
+		al, agent, _, _ := newPolicyTestLoop(t, approval.Policy{Default: c.action}, "probe", map[string]any{}, &policyProbe{name: "probe"})
+		ts := &turnState{agent: agent, origin: c.origin}
+		if got := al.toolAllowed(ts, "probe"); got != c.want {
+			t.Errorf("toolAllowed(%s, %s) = %v, want %v", c.origin, c.action, got, c.want)
+		}
+	}
+}
+
 func rules(rs ...approval.Rule) approval.Policy {
 	return approval.Policy{Default: approval.Allow, Rules: rs}
 }
@@ -257,6 +277,9 @@ func TestApprovalPolicyOrigins(t *testing.T) {
 				{others, "ran probe"},
 			} {
 				policy := rules(approval.Rule{Tool: "probe", Origin: c.origins, Action: approval.Deny})
+				if tt.scheduled {
+					policy.Default = approval.AllowOnce
+				}
 				al, agent, _, _ := newPolicyTestLoop(t, policy, "probe", map[string]any{}, &policyProbe{name: "probe"})
 				if got := runPolicyTurn(t, ctx, al, agent, tt.inbound); got != c.want {
 					t.Fatalf("rule for %v: answer = %q, want %q", c.origins, got, c.want)

@@ -81,6 +81,7 @@ import {
   isExtensionManaged,
   isKnownSurface,
   loadFreeTest,
+  orderShelfCards,
   saveFreeTest,
   surfacesText,
 } from "./provider-model"
@@ -308,6 +309,7 @@ export function ProvidersPanel({
                 name,
                 count: synced.total ?? synced.models?.length ?? 0,
               }),
+              { description: t("models.connect.nextStep") },
             )
           } catch (cause) {
             toast.warning(
@@ -318,7 +320,9 @@ export function ProvidersPanel({
             )
           }
         } else {
-          toast.success(t("models.connect.connected", { name }))
+          toast.success(t("models.connect.connected", { name }), {
+            description: t("models.connect.nextStep"),
+          })
         }
       }
       await reloadAll()
@@ -369,7 +373,10 @@ export function ProvidersPanel({
   })
   const shelves = SHELF_ORDER.map((key) => ({
     key,
-    cards: filteredCards.filter((card) => cardShelf(card) === key),
+    cards: orderShelfCards(
+      key,
+      filteredCards.filter((card) => cardShelf(card) === key),
+    ),
   })).filter((shelf) => shelf.cards.length > 0)
   const connectedCount = cards.filter(isCardConnected).length
 
@@ -628,7 +635,7 @@ function ModelsInChat({
         </div>
         <Button
           size="sm"
-          variant="outline"
+          variant={activeModels.length === 0 ? "default" : "outline"}
           className="self-start sm:self-auto"
           disabled={autoConnecting}
           onClick={onTryFree}

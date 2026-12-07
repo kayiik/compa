@@ -145,6 +145,75 @@ func TestHandleListSkills(t *testing.T) {
 	}
 }
 
+func TestHandleBundledHardwareSkillInstall(t *testing.T) {
+	configPath, cleanup := setupCredentialTestEnv(t)
+	defer cleanup()
+
+	cfg, err := config.LoadConfig(configPath)
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v", err)
+	}
+	workspace := filepath.Join(t.TempDir(), "workspace")
+	cfg.Agents.Defaults.Workspace = workspace
+	if err := config.SaveConfig(configPath, cfg); err != nil {
+		t.Fatalf("SaveConfig() error = %v", err)
+	}
+
+	h := NewHandler(configPath)
+	mux := http.NewServeMux()
+	h.RegisterRoutes(mux)
+
+	listRec := httptest.NewRecorder()
+	mux.ServeHTTP(listRec, httptest.NewRequest(http.MethodGet, "/api/skills/bundled", nil))
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("bundled list status = %d, body=%s", listRec.Code, listRec.Body.String())
+	}
+	var list bundledSkillSupportResponse
+	if err := json.Unmarshal(listRec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("Unmarshal(bundled list) error = %v", err)
+	}
+	if len(list.Skills) != 1 || list.Skills[0].Name != bundledHardwareSkillName || list.Skills[0].Installed {
+		t.Fatalf("unexpected bundled skills: %#v", list.Skills)
+	}
+
+	installRec := httptest.NewRecorder()
+	mux.ServeHTTP(installRec, httptest.NewRequest(http.MethodPost, "/api/skills/bundled/hardware/install", nil))
+	if installRec.Code != http.StatusOK {
+		t.Fatalf("bundled install status = %d, body=%s", installRec.Code, installRec.Body.String())
+	}
+	var installed installBundledSkillResponse
+	if err := json.Unmarshal(installRec.Body.Bytes(), &installed); err != nil {
+		t.Fatalf("Unmarshal(bundled install) error = %v", err)
+	}
+	if installed.InstalledSkill == nil || installed.InstalledSkill.Name != bundledHardwareSkillName || installed.InstalledSkill.OriginKind != "builtin" {
+		t.Fatalf("unexpected bundled install response: %#v", installed)
+	}
+	for _, name := range []string{"SKILL.md", filepath.Join("references", "common-devices.md"), filepath.Join("references", "board-pinout.md")} {
+		if _, err := os.Stat(filepath.Join(workspace, "skills", bundledHardwareSkillName, name)); err != nil {
+			t.Fatalf("bundled hardware file %s missing: %v", name, err)
+		}
+	}
+
+	updatedCfg, err := config.LoadConfig(configPath)
+	if err != nil {
+		t.Fatalf("LoadConfig(after install) error = %v", err)
+	}
+	for _, tool := range []string{"i2c", "spi", "serial"} {
+		if updatedCfg.Tools.IsToolEnabled(tool) {
+			t.Fatalf("%s should remain disabled after bundled skill install", tool)
+		}
+	}
+	if updatedCfg.Devices.Enabled {
+		t.Fatal("devices should remain disabled after bundled skill install")
+	}
+
+	duplicateRec := httptest.NewRecorder()
+	mux.ServeHTTP(duplicateRec, httptest.NewRequest(http.MethodPost, "/api/skills/bundled/hardware/install", nil))
+	if duplicateRec.Code != http.StatusConflict {
+		t.Fatalf("duplicate bundled install status = %d, want %d, body=%s", duplicateRec.Code, http.StatusConflict, duplicateRec.Body.String())
+	}
+}
+
 func TestHandleGetSkill(t *testing.T) {
 	configPath, cleanup := setupCredentialTestEnv(t)
 	defer cleanup()

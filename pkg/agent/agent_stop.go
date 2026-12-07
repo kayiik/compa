@@ -28,10 +28,18 @@ func (al *AgentLoop) tryHandleStopCommand(
 	// worker will bail when it checks before running.
 	if err == nil && !result.Stopped {
 		if ts := al.getActiveTurnState(sessionKey); ts != nil {
-			snap := ts.snapshot()
-			if strings.HasPrefix(snap.TurnID, pendingTurnPrefix) {
-				al.markPendingStop(sessionKey)
+			ts.mu.Lock()
+			pending := strings.HasPrefix(ts.turnID, pendingTurnPrefix)
+			cancel := ts.turnCancel
+			if pending {
+				if cancel == nil {
+					al.markPendingStop(sessionKey)
+				}
 				result.Stopped = true
+			}
+			ts.mu.Unlock()
+			if pending && cancel != nil {
+				cancel()
 			}
 		}
 	}
@@ -60,6 +68,7 @@ func (al *AgentLoop) stopActiveTurnForSession(sessionKey string) (commands.StopR
 	result := commands.StopResult{}
 	cleared := al.clearSteeringMessagesForScope(sessionKey)
 	cleared += al.clearDeferredTurns(sessionKey)
+	cleared += al.intake.stop(sessionKey)
 	al.clearPendingSkills(sessionKey)
 	// The session's sub-agents stop too, including the background ones of
 	// turns that already ended.
@@ -75,9 +84,17 @@ func (al *AgentLoop) stopActiveTurnForSession(sessionKey string) (commands.StopR
 	result.TaskName = snap.UserMessage
 
 	if strings.HasPrefix(snap.TurnID, pendingTurnPrefix) {
+		ts.mu.RLock()
+		cancel := ts.turnCancel
+		ts.mu.RUnlock()
+		if cancel != nil {
+			cancel()
+			result.Stopped = true
+		}
 		// A pending placeholder means this session is either idle (our own
 		// placeholder from the /stop command) or another message is queued but
-		// hasn't started yet. In both cases, we don't arm a pending stop here;
+		// hasn't started yet. Cancel its worker when registered above; otherwise
+		// we don't arm a pending stop here;
 		// the caller (tryHandleStopCommand) handles the "another message queued"
 		// case explicitly, since it knows loaded=true.
 		return result, nil

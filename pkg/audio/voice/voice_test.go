@@ -110,6 +110,28 @@ func TestOpenAICompatibleTranscribesAndSpeaksThroughCore(t *testing.T) {
 	}
 }
 
+func TestTranscriptionForwardsOnlyAConfiguredLanguage(t *testing.T) {
+	for _, language := range []string{"", "pt", "zh-Hant"} {
+		t.Run(language, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				fields, _, _ := multipartFields(t, r)
+				if fields["language"] != language {
+					t.Errorf("language=%q, want %q", fields["language"], language)
+				}
+				if _, present := fields["language"]; language == "" && present {
+					t.Error("unset language should be omitted")
+				}
+				_, _ = w.Write([]byte(`{"text":"hello"}`))
+			}))
+			defer server.Close()
+			cfg := &config.Config{Voice: config.VoiceConfig{STTLanguage: language}, ProviderInstances: []*config.ProviderInstanceConfig{instance("oa", "openai", config.ProviderAdapterOpenAICompatible, server.URL)}}
+			if _, err := newClient(t, cfg, "oa/whisper-1", SpeechToText, false).Transcribe(context.Background(), []byte("RIFF"), "recording.wav"); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestSynthesizeTrustsTheReturnedContentTypeElseTheRequestedFormat(t *testing.T) {
 	contentType := "audio/ogg"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -14,10 +14,6 @@ import (
 	"time"
 )
 
-// DefaultImage is the container image used for container isolation. Build it
-// with docker/Dockerfile.compita.
-const DefaultImage = "compa-compita:local"
-
 // containerHome is where a Compita's directory is mounted in its container.
 const containerHome = "/data"
 
@@ -30,10 +26,12 @@ type Peer struct {
 
 // Turn is one message to a Compita.
 type Turn struct {
-	CompitaID string
-	Isolation Isolation
-	Session   string
-	Message   string
+	CompitaID  string
+	Isolation  Isolation
+	Session    string
+	Message    string
+	ModelRoute string
+	Temporary  bool
 	// Depth counts hops of Compita-to-Compita messages, to stop loops.
 	Depth int
 	// Peer* let a dial-in compute's Compitas reach back to the Compa host.
@@ -62,6 +60,9 @@ type Runner struct {
 	BrowserImage string
 	// Peer lets the Compita message its peers. Optional.
 	Peer *Peer
+
+	// dockerCommand is a subprocess seam for tests. A nil value uses Docker.
+	dockerCommand func(context.Context, ...string) *exec.Cmd
 }
 
 // seedFiles are copied from the machine home into each Compita home.
@@ -89,6 +90,17 @@ func (r Runner) prepare(t Turn) (string, error) {
 		return "", err
 	}
 	defer root.Close()
+	if fi, err := root.Lstat("AGENT.md"); err != nil {
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+		seed := "# " + t.CompitaID + "\n\nA named Compita workspace. Edit AGENT.md to preserve your own identity and instructions.\n"
+		if err := root.WriteFile("AGENT.md", []byte(seed), 0o600); err != nil {
+			return "", err
+		}
+	} else if fi.Mode().IsRegular() {
+		// A hand-edited AGENT.md is left intact.
+	}
 	if t.Browser {
 		prepareBrowserProfile(root)
 	}
@@ -173,7 +185,7 @@ func (r Runner) compitaConfig(src, dir string, t Turn) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	patch := configPatch{Approvals: t.Approvals, Container: t.Isolation == IsolationContainer, Browser: t.Browser, Connections: t.Connections}
+	patch := configPatch{Approvals: t.Approvals, ModelRoute: t.ModelRoute, Container: t.Isolation == IsolationContainer, Browser: t.Browser, Connections: t.Connections}
 	patch.Home = dir
 	patch.Workspace = filepath.Join(patch.Home, "workspace")
 	if patch.Container {
@@ -214,31 +226,25 @@ func (r Runner) command(ctx context.Context, t Turn) (*exec.Cmd, error) {
 		args = append(args, "--events")
 	}
 	var env []string
+	if t.Temporary {
+		env = append(env, "COMPA_TEMP_CHAT=1")
+	}
 	if r.Peer != nil {
 		url := r.Peer.URL
 		if iso == IsolationContainer {
 			// Inside a container, the host's loopback is host.docker.internal.
 			url = strings.NewReplacer("//127.0.0.1", "//host.docker.internal", "//localhost", "//host.docker.internal").Replace(url)
 		}
-		env = []string{
-			"COMPA_PEER_URL=" + url, "COMPA_PEER_COMPUTE=" + r.Peer.ComputeID,
-			"COMPA_PEER_TOKEN=" + r.Peer.Credential, "COMPA_PEER_SELF=" + id,
-			"COMPA_PEER_DEPTH=" + strconv.Itoa(t.Depth),
-		}
+		env = append(env,
+			"COMPA_PEER_URL="+url, "COMPA_PEER_COMPUTE="+r.Peer.ComputeID,
+			"COMPA_PEER_TOKEN="+r.Peer.Credential, "COMPA_PEER_SELF="+id,
+			"COMPA_PEER_DEPTH="+strconv.Itoa(t.Depth),
+		)
 	}
 	if iso == IsolationContainer {
-		image := r.Image
-		if image == "" {
-			image = DefaultImage
-		}
-		if t.Browser {
-			image = r.BrowserImage
-			if image == "" {
-				image = DefaultBrowserImage
-			}
-		}
+		image := r.image(t.Browser)
 		name := fmt.Sprintf("compa-compita-%s-%d", id, time.Now().UnixNano())
-		dargs := []string{"run", "--rm", "--name", name, "--label", compitaLabel + "=" + id,
+		dargs := []string{"run", "--rm", "--pull=never", "--name", name, "--label", compitaLabel + "=" + id,
 			"--add-host", "host.docker.internal:host-gateway"}
 		if uid := os.Getuid(); uid >= 0 {
 			// What the container writes in the Compita's directory belongs to
@@ -258,10 +264,12 @@ func (r Runner) command(ctx context.Context, t Turn) (*exec.Cmd, error) {
 		for _, e := range env {
 			dargs = append(dargs, "-e", e)
 		}
-		cmd := exec.CommandContext(ctx, "docker", append(append(dargs, image), args...)...)
+		cmd := r.docker(ctx, append(append(dargs, image), args...)...)
 		// Killing the docker client alone would leave the container running.
 		cmd.Cancel = func() error {
-			_ = exec.Command("docker", "rm", "-f", name).Run()
+			cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			_ = r.docker(cleanup, "rm", "-f", name).Run()
 			return cmd.Process.Kill()
 		}
 		cmd.WaitDelay = 10 * time.Second
@@ -295,15 +303,15 @@ func memory(browser bool) string {
 // removeContainers removes any container left from an earlier turn of this
 // Compita, such as after the launcher was killed. The host runs one turn at a
 // time per Compita, so none of them is live.
-func removeContainers(id string) {
+func (r Runner) removeContainers(id string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "docker", "ps", "-aq", "--filter", "label="+compitaLabel+"="+id).Output()
+	out, err := r.docker(ctx, "ps", "-aq", "--filter", "label="+compitaLabel+"="+id).Output()
 	if err != nil {
 		return
 	}
 	if ids := strings.Fields(string(out)); len(ids) > 0 {
-		_ = exec.CommandContext(ctx, "docker", append([]string{"rm", "-f"}, ids...)...).Run()
+		_ = r.docker(ctx, append([]string{"rm", "-f"}, ids...)...).Run()
 	}
 }
 

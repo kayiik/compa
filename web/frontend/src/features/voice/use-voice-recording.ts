@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react"
 
-import { createVoiceActivityDetector } from "./voice-activity"
+import {
+  type WavRecorderController,
+  startWavRecording,
+} from "./audio-io/recording"
 import { transcribeAudioBlob } from "./voice-client"
-import { type WavRecorderController, startWavRecording } from "./wav-recorder"
 
 export function useVoiceRecording() {
   const [isRecording, setIsRecording] = useState(false)
@@ -134,31 +136,6 @@ export function useVoiceRecording() {
     setRecordingSeconds(0)
   }
 
-  const captureUtterance = async (): Promise<string> => {
-    await startRecording()
-    const controller = controllerRef.current
-    if (!controller) return ""
-    const detect = createVoiceActivityDetector()
-    const startedAt = performance.now()
-    let previousAt = startedAt
-    while (controllerRef.current === controller) {
-      await new Promise((resolve) => window.setTimeout(resolve, 50))
-      const now = performance.now()
-      const state = detect(
-        controller.getAudioLevel(),
-        now - startedAt,
-        now - previousAt,
-      )
-      previousAt = now
-      if (state === "complete") return stopRecording()
-      if (state === "timeout") {
-        cancelRecording()
-        return ""
-      }
-    }
-    return ""
-  }
-
   useEffect(() => {
     return () => {
       recordingGenerationRef.current += 1
@@ -180,6 +157,5 @@ export function useVoiceRecording() {
     startRecording,
     stopRecording,
     cancelRecording,
-    captureUtterance,
   }
 }

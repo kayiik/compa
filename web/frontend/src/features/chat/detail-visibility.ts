@@ -4,7 +4,7 @@ export type AssistantDetailVisibility =
   "none" | "thought" | "tool_calls" | "all"
 
 export type AssistantDetailMessageKind =
-  "normal" | "thought" | "tool_calls" | undefined
+  "normal" | "thought" | "tool_calls" | "call" | undefined
 
 export const ASSISTANT_DETAIL_VISIBILITY_STORAGE_KEY =
   "compa:chat-assistant-detail-visibility"

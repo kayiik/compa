@@ -1,6 +1,96 @@
 {
+  "call": {
+    "title": "Voice call",
+    "start": "Call",
+    "end": "End call",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "space": "Space",
+    "duration": "Call duration {{value}}",
+    "captions": "Live call captions",
+    "waiting": "Speak when the call is listening. Your assistant's work appears in this chat.",
+    "noCaptions": "No captions were recorded.",
+    "fullTranscript": "Full call transcript",
+    "tasks": "Call tasks",
+    "stopTask": "Stop task",
+    "stopping": "Stopping…",
+    "stopConfirmTitle": "Stop the current task?",
+    "stopConfirmDescription": "Compa will stop this task in the chat. The voice call stays open.",
+    "approvalOnScreen": "Approve or deny the tool on its card in the chat. Spoken approval does not authorize it.",
+    "ended": "The call ended. Any running work continues in the chat.",
+    "unconfirmed": "Provider close was not confirmed.",
+    "fallbackStarted": "Switching to hands-free in this chat.",
+    "mutedFallback": "Your microphone remains muted. Start hands-free explicitly when you are ready to speak.",
+    "resumeHandsFree": "Unmute and start hands-free",
+    "phase": {
+      "idle": "Ready",
+      "connecting": "Connecting…",
+      "listening": "Listening",
+      "speaking": "Speaking",
+      "working": "Working",
+      "ending": "Ending…",
+      "ended": "Ended"
+    },
+    "speaker": { "owner": "You", "assistant": "Compa" },
+    "task": {
+      "running": "Running",
+      "steered": "Updated",
+      "waiting_approval": "Approve on screen",
+      "waiting_answer": "Waiting for answer",
+      "done": "Done",
+      "failed": "Failed",
+      "stopped": "Stopped"
+    },
+    "error": {
+      "microphone": "Microphone access failed. Check permission and use localhost or HTTPS.",
+      "audio": "Audio could not start. Check your input and output devices.",
+      "playback": "Audio playback stopped. Check the connection and start a new call.",
+      "network": "The call connection was lost. Your tasks continue in the chat.",
+      "protocol": "The call could not continue. Start a new call.",
+      "provider": "The call provider failed. Check Voice settings and try again.",
+      "auth": "The call provider could not authenticate. Check its credential in Models.",
+      "quota": "The call provider reached its quota or rate limit.",
+      "not_configured": "Choose a call provider and model in Voice settings.",
+      "busy": "A call is already running in this chat.",
+      "forbidden": "Only the signed-in owner can start a call."
+    },
+    "settings": {
+      "title": "Calls",
+      "description": "Talk naturally while Compa works in this chat. Calls use a realtime model from a connected provider.",
+      "provider": "Call provider",
+      "none": "Calls off",
+      "connect": "Connect a Gemini or OpenAI provider in Models to configure calls.",
+      "model": "Call model ID",
+      "modelHint": "Use a Live or native-audio model supported by this provider.",
+      "voice": "Call voice",
+      "voiceHint": "Empty uses the provider's default.",
+      "language": "Call language",
+      "languageHint": "A language code such as en or pt-BR. Empty follows the conversation.",
+      "maximum": "Maximum minutes",
+      "limits": "Call limits and fallback",
+      "idle": "Idle timeout (seconds)",
+      "fallback": "On call failure",
+      "handsFree": "Switch to hands-free",
+      "noFallback": "End the call",
+      "protocol": "Protocol override",
+      "automatic": "From provider and model",
+      "test": "Test connection",
+      "testing": "Testing…",
+      "testHint": "Saves the settings, then opens and closes a short provider session.",
+      "testPassed": "Call connection works.",
+      "invalid": "Choose an available provider and a valid model, language and positive time limits.",
+      "testFailed": "Call connection test failed."
+    },
+    "record": {
+      "title": "Call · {{duration}}",
+      "transcript": "Call transcript",
+      "noTranscript": "No captions recorded.",
+      "saveFailed": "The call transcript could not be saved. The captions below are still available in this page."
+    }
+  },
   "navigation": {
     "chat": "Chat",
+    "superpowers": "Superpowers",
     "models": "Models",
     "channels": "Channels",
     "agent_group": "Agent",
@@ -9,11 +99,13 @@
     "modules": "Modules",
     "tools": "Tools",
     "services": "Services",
-    "config": "Config",
+    "config": "Settings",
     "voice": "Voice",
     "logs": "Logs",
     "label": "Main navigation",
-    "compitas": "Compitas"
+    "compitas": "Compitas",
+    "advanced": "Advanced",
+    "help": "Help"
   },
   "launcherLogin": {
     "title": "Sign in",
@@ -26,6 +118,13 @@
     "errorNetwork": "Network error. Please try again."
   },
   "launcherSetup": {
+    "linkNeeded": {
+      "title": "Open Compa's setup link",
+      "description": "Compa opens this page with a one-time link when it starts. This address was opened without that link, so a password can't be set here.",
+      "tray": "On a desktop, click Compa's icon in the system tray or menu bar and choose Open Console.",
+      "terminal": "In a terminal or on a server, use the setup link Compa printed when it started.",
+      "signIn": "Already have a password? Sign in"
+    },
     "title": "Set a password for Compa",
     "description": "Choose a password to protect access to Compa. You'll enter it when you sign in.",
     "passwordLabel": "Password",
@@ -70,6 +169,23 @@
       "invalidSelection": "The selected model is no longer available. Choose another model."
     },
     "voice": {
+      "dictate": "Dictate into message",
+      "recordMessage": "Record voice message",
+      "reviewRecording": "Stop and review",
+      "sendRecording": "Send recording",
+      "messageAudio": "Voice message audio",
+      "microphoneStarting": "Waiting for microphone…",
+      "messageSendFailed": "Couldn't send. Your recording is kept here; check the connection and try again.",
+      "transcriptionFailed": "Couldn't transcribe this recording. You can still play it or send another message.",
+      "stopSpeaking": "Stop spoken reply",
+      "endHandsFree": "End hands-free",
+      "sttLanguage": "Spoken language",
+      "sttLanguageHint": "Language code, such as en, pt or zh. Leave blank to let the model detect it.",
+      "stopFailed": "Audio stopped, but the task's Stop request couldn't be sent. Reconnect Chat and stop the task there.",
+      "setupVoice": "Set up voice",
+      "speakRepliesHint": "Read new replies aloud in Chat when a text-to-speech model is set. You can stop playback in the composer.",
+      "whatsappReplies": "Reply to WhatsApp voice notes with audio",
+      "whatsappRepliesHint": "Requires a text-to-speech model that returns Ogg Opus. Other formats or synthesis failures fall back to text.",
       "unavailable": "Voice input cannot send while Chat is unavailable.",
       "noSpeech": "No speech was recognized. Try again a little closer to the microphone.",
       "transcriptKept": "Chat is unavailable, so your words stay in the message box.",
@@ -119,6 +235,14 @@
       "sendFailed": "Couldn't send. Check the connection and try again.",
       "next": "Next"
     },
+    "approval": {
+      "title": "{{tool}} needs approval",
+      "details": "Details",
+      "approve": "Approve",
+      "deny": "Deny",
+      "sending": "Sending…",
+      "sendFailed": "Couldn't send. Check the connection and try again."
+    },
     "thinking": {
       "step1": "Thinking..."
     },
@@ -138,6 +262,7 @@
     "copyMessage": "Copy message",
     "copyCode": "Copy code",
     "copiedLabel": "Copied",
+    "automationOrigin": "Automation · {{name}}",
     "enableCodeWrap": "Wrap lines",
     "disableCodeWrap": "Disable wrap",
     "expandCode": "Expand code",
@@ -152,6 +277,7 @@
     "deleteSessionFailed": "Failed to delete this chat history",
     "messagesCount": "{{count}} messages",
     "sendMessage": "Send message",
+    "stopTask": "Stop task",
     "composeHint": "Press Enter to send, Shift + Enter for a new line",
     "contextTitle": "Context",
     "contextDetail": "View Details",
@@ -177,7 +303,11 @@
       "notRunningDescription": "Compa starts the gateway for you. If it was stopped, start it again from the status menu in the top bar.",
       "noModelTitle": "No models yet",
       "noModelDescription": "Set up a model on the Models page to start chatting: connect a provider with an API key, try the free providers, or add providers through the extension.",
-      "setUpModels": "Set up models"
+      "setUpModels": "Set up models",
+      "tryFree": "Try free models",
+      "tryingFree": "Trying free models…",
+      "freeNote": "Free models are run by other companies. What you send goes to them.",
+      "freeNone": "None of the free models answered. Open Models to see why, or connect a provider there."
     },
     "module": {
       "label": "Module",
@@ -227,6 +357,7 @@
         "restart": "Restart gateway"
       },
       "restartRequired": "Configuration changes require a gateway restart to take effect.",
+      "restartFailed": "The gateway did not restart. Try again from the status menu at the top.",
       "state": {
         "running": "Running",
         "stopped": "Stopped",
@@ -608,7 +739,8 @@
       "connectedModels_one": "Connected {{name}} with {{count}} model.",
       "connectedModels_other": "Connected {{name}} with {{count}} models.",
       "connectedNoModels": "Connected {{name}}, but its models didn't load: {{error}}",
-      "saved": "Saved {{name}}."
+      "saved": "Saved {{name}}.",
+      "nextStep": "Next: press Add to Chat on a model so you can pick it in Chat."
     }
   },
   "channels": {
@@ -744,6 +876,20 @@
         "marketplace_empty_results": "No installable skills matched “{{query}}”.",
         "marketplace_idle": "Search for a capability to discover installable skills from configured registries.",
         "marketplace_unavailable": "Registry search is currently unavailable. Check the Skills tools configuration.",
+        "bundled_title": "Included guidance",
+        "bundled_description": "Install local guidance that ships with Compa. No registry or network access is needed.",
+        "bundled_loading": "Loading included guidance...",
+        "bundled_unavailable": "Included guidance is unavailable right now. Reload the page to try again.",
+        "bundled_local": "Local",
+        "bundled_hardware_title": "Hardware guidance",
+        "bundled_hardware_description": "I2C and SPI guidance for Sipeed boards, including LicheeRV Nano, MaixCAM, and NanoKVM.",
+        "bundled_safety": "Installs guidance only. I2C, SPI, and serial remain off in Tools; Devices remains off in Settings.",
+        "bundled_install_action": "Install locally",
+        "bundled_installing": "Installing...",
+        "bundled_installed": "Installed",
+        "bundled_view_installed": "View Local",
+        "bundled_install_success": "Hardware guidance installed locally.",
+        "bundled_install_error": "Failed to install local hardware guidance.",
         "sort": {
           "name_asc": "Name (A-Z)",
           "name_desc": "Name (Z-A)",
@@ -1054,6 +1200,29 @@
       "remote_images": "Remote Images",
       "remote_images_click": "On click",
       "remote_images_always": "Always",
+      "automation_title": "Automation triggers",
+      "automation_description": "Create dedicated tokens for services that start turns with your main agent. Each token can view only its own turns.",
+      "automation_name": "Token name",
+      "automation_name_placeholder": "e.g. nightly-report",
+      "automation_create": "Create token",
+      "automation_creating": "Creating…",
+      "automation_token_created": "Token created",
+      "automation_token_created_hint": "Copy it now. For security, Compa will never show this token again.",
+      "automation_raw_token": "New automation token",
+      "automation_copy": "Copy",
+      "automation_copied": "Copied",
+      "automation_copy_error": "Couldn't copy the token. Select it and copy it manually.",
+      "automation_dismiss": "I've saved it",
+      "automation_created": "Created {{value}}",
+      "automation_last_used": "Last used {{value}}",
+      "automation_never": "Never",
+      "automation_empty": "No automation tokens yet. Create one to let a trusted service start a main-agent turn.",
+      "automation_load_error": "Couldn't load automation tokens. Refresh and try again.",
+      "automation_create_error": "Couldn't create the automation token.",
+      "automation_revoke": "Revoke",
+      "automation_revoke_title": "Revoke automation token?",
+      "automation_revoke_description": "{{name}} will immediately lose access. Services using it must be updated with a new token.",
+      "automation_revoke_error": "Couldn't revoke the automation token.",
       "evolution_section_hint": "Let the agent learn from completed turns and prepare skill improvements.",
       "evolution_enabled": "Enable Evolution",
       "evolution_enabled_hint": "Record learning data for completed turns. Draft and apply modes can also generate skill updates.",
@@ -1119,7 +1288,7 @@
         "logging": "Logging"
       },
       "open_raw": "Raw Config",
-      "back_to_visual": "Visual Config",
+      "back_to_visual": "Back to Settings",
       "raw_json_title": "Raw JSON Configuration",
       "json_placeholder": "Enter valid JSON configuration...",
       "save_success": "Configuration saved successfully.",
@@ -1141,7 +1310,7 @@
       "groups": {
         "access": {
           "title": "Access & startup",
-          "description": "How you reach Compa: its address, network access and password."
+          "description": "How you reach Compa: its password, launch at login, network access and address."
         },
         "agent": {
           "title": "Agent",
@@ -1153,7 +1322,7 @@
         },
         "advanced": {
           "title": "Advanced",
-          "description": "Learning from past work, hardware devices and launch at login."
+          "description": "Learning from past work, hardware devices and logging."
         }
       },
       "errors": {
@@ -1173,7 +1342,12 @@
         "json": "{{label}} must be valid JSON.",
         "json_object": "{{label}} must be a JSON object.",
         "json_string": "{{label}}.{{key}} must be a string."
-      }
+      },
+      "reset_section_title": "Reset all settings",
+      "reset_section_desc": "Puts every setting back to its default. Your API keys and sign-in details are kept, and a backup of the current settings is saved first.",
+      "allow_lan_without_password_hint": "Off is safer. On lets Compa accept connections from your network even before a password is set, for first-time setup from another device.",
+      "show_advanced": "Show advanced settings",
+      "show_advanced_hint": "Network details, agent limits, tools, automation and logging. Most people never need them."
     },
     "logs": {
       "log_level_error": "Failed to update log level.",
@@ -1189,7 +1363,7 @@
     "skip": "Skip tour",
     "prev": "Previous",
     "next": "Next",
-    "finish": "Finish",
+    "finish": "Set up models",
     "welcome": {
       "title": "Welcome to Compa",
       "description": "Compa is your own AI assistant, running on this computer. It chats, uses tools and works with your files. Let's get you set up — it only takes a moment."
@@ -1278,6 +1452,9 @@
     "backToChat": "Back to Chat"
   },
   "compitas": {
+    "removeConfirmTitle": "Remove {{name}}?",
+    "removeCompitaBody": "Its chat and files stay on disk in its folder. If it is working on an objective, stop the objective first: removing it here does not stop that work.",
+    "removeComputeBody": "Compa stops using this computer. Nothing on it is deleted. A computer that still has Compitas can't be removed.",
     "title": "Compitas",
     "intro": "Compitas are always-on peer agents. Each one runs on a compute you choose, with its own workspace and chat. This is opt-in and off by default.",
     "enable": "Enable Compitas support",
@@ -1292,6 +1469,7 @@
     "newToken": "New token",
     "remove": "Remove",
     "computeName": "Compute name",
+    "publicUrlPlaceholder": "Public Compa URL (for dial-out)",
     "addCompute": "Add compute",
     "runThis": "Run this on the other machine within {{minutes}} minutes. It fetches the Compa kernel from here, so it must reach this Compa; use HTTPS beyond your own network. The token works once.",
     "runThisManual": "Already have compa-kernel there? Enroll it with:",
@@ -1371,5 +1549,155 @@
     "dockWaiting": "Compitas · {{n}} waiting for you",
     "dockOpen": "Compitas",
     "dockClose": "Close Compitas panel"
+  },
+  "m3": {
+    "temporaryChat": "Temporary Chat",
+    "temporaryChatHint": "This turn will not read or save chat history or memory",
+    "search": "Search",
+    "searchHint": "Search chats (Ctrl+K)",
+    "searchChats": "Search chats",
+    "searchPlaceholder": "Search titles and message text",
+    "noSearchResults": "No matching chats",
+    "mentionSuggestions": "Mention suggestions",
+    "hygiene": "Chat hygiene",
+    "editLast": "Edit last message",
+    "regenerateLast": "Regenerate",
+    "branchLast": "Branch chat",
+    "exportMarkdown": "Export Markdown",
+    "invalidAttachment": "Unsupported attachment: {{name}}",
+    "attachmentTooLarge": "{{name}} exceeds {{size}}",
+    "attachmentReadFailed": "Could not read {{name}}",
+    "roster": {
+      "title": "Workspace",
+      "search": "Search workspace",
+      "label": "Workspace roster",
+      "sections": "Workspace sections",
+      "compitas": "Compitas",
+      "goals": "Goals",
+      "empty": "No Compitas match",
+      "idle": "Idle"
+    },
+    "inspector": {
+      "emptyTitle": "Computer inspector",
+      "label": "Computer inspector",
+      "tabsLabel": "Compita computer tabs",
+      "overview": "Overview",
+      "computer": "Computer",
+      "tasks": "Tasks",
+      "memory": "Memory",
+      "setup": "Setup",
+      "noDescription": "No description",
+      "isolation": "Isolation",
+      "approvals": "Approvals",
+      "browserOff": "Browser is not enabled for this Compita.",
+      "files": "Workspace files",
+      "noFiles": "No host-verified files",
+      "objective": "Objective",
+      "noObjective": "No objective",
+      "noApprovals": "No approvals waiting",
+      "noMemory": "No memory facts",
+      "compute": "Compute",
+      "model": "Model",
+      "defaultModel": "Default",
+      "selectCompita": "Select a Compita"
+    },
+    "compitaTabs": {
+      "label": "Compita workspace",
+      "chat": "Chat",
+      "computer": "Computer",
+      "tasks": "Tasks",
+      "memory": "Memory",
+      "setup": "Setup"
+    },
+    "compitaComputer": {
+      "browserOff": "Browser is not enabled for this Compita."
+    },
+    "compitaMemory": {
+      "notice": "Compita memory and provenance are managed from the ledger-backed Memory view."
+    }
+  },
+  "m5": {
+    "desktop": {
+      "title": "Desktop maintenance",
+      "description": "Back up or restore this computer's Compa data, preview redacted diagnostics, update, or delete owned data.",
+      "backup": "Create backup",
+      "creating": "Creating...",
+      "backupSuccess": "Compa backup created.",
+      "restore": "Restore",
+      "restorePlaceholder": "Full path to a Compa backup ZIP",
+      "restoreRequired": "Choose a backup archive path.",
+      "restoreSuccess": "Compa data restored.",
+      "preview": "Preview diagnostics",
+      "export": "Export diagnostics",
+      "exportSuccess": "Redacted diagnostics exported",
+      "update": "Check and update",
+      "updating": "Updating...",
+      "updateSuccess": "Compa update completed.",
+      "updateIdle": "No update pending.",
+      "restartRequired": "Restart required for {{version}}.",
+      "delete": "Delete owned data",
+      "deleteConfirmTitle": "Delete all owned Compa data?",
+      "deleteConfirmDescription": "This removes the Compa home and all files owned there. Files outside it are not removed.",
+      "deleteSuccess": "Owned Compa data deleted.",
+      "cancel": "Cancel",
+      "error": "The maintenance operation failed."
+    }
+  },
+  "m4": {
+    "title": "Superpowers",
+    "tabsLabel": "M4 superpowers",
+    "tabs": {
+      "rooms": "Rooms",
+      "templates": "Templates",
+      "playbooks": "Playbooks",
+      "connectors": "Connectors",
+      "onboarding": "Onboarding"
+    },
+    "rooms": {
+      "name": "Room name",
+      "lead": "Lead Compita",
+      "members": "Members (comma separated)",
+      "create": "Create room",
+      "empty": "No shared goal rooms",
+      "leadLabel": "Lead",
+      "archive": "Archive",
+      "restore": "Restore"
+    },
+    "templates": {
+      "install": "Install template",
+      "saveChat": "Save Chat as Skill",
+      "name": "Skill name",
+      "chat": "Chat transcript",
+      "routine": "Create disabled routine",
+      "save": "Save skill",
+      "disable": "Disable",
+      "enable": "Enable"
+    },
+    "playbooks": {
+      "name": "Playbook name",
+      "worker": "Worker Compita",
+      "reviewer": "Reviewer Compita",
+      "create": "Create playbook",
+      "empty": "No playbooks",
+      "run": "Run",
+      "steps": "{{count}} steps"
+    },
+    "connectors": {
+      "configured": "Configured",
+      "configure": "Configure",
+      "comingSoon": "Coming soon",
+      "compita": "Compita ID",
+      "token": "Access token (stored locally, never shown again)",
+      "readOnlyNote": "Connectors are read-only. Use a token limited to read access."
+    },
+    "onboarding": {
+      "free": "Free providers",
+      "local": "Local providers",
+      "none": "No local provider detected",
+      "target": "Target (ollama:model or provider/model)",
+      "verify": "Verify",
+      "verified": "First reply ready",
+      "notVerified": "Not verified"
+    }
   }
 }

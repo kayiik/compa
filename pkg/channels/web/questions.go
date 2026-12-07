@@ -26,9 +26,9 @@ type webQuestion struct {
 
 var _ channels.QuestionPresenter = (*WebChannel)(nil)
 
-// ShowQuestion implements channels.QuestionPresenter. Like an approval
-// request, it fails when no socket of the chat is open to show it: nobody
-// would see it, and the turn would wait unseen.
+// ShowQuestion implements channels.QuestionPresenter. A disconnected owner
+// still has to be able to answer after reconnecting, so a pending question
+// stays queued when there is no socket to receive it yet.
 //
 // A question's frames are written under questionsMu, as resendQuestions
 // writes its own, so a socket never gets a question.create after that
@@ -54,7 +54,7 @@ func (c *WebChannel) ShowQuestion(
 	}
 	byID[prompt.ID] = webQuestion{prompt: prompt, respond: respond}
 
-	if err := c.broadcastToSession(chatID, questionCreateFrame(prompt)); err != nil {
+	if err := c.broadcastToSession(chatID, questionCreateFrame(prompt)); err != nil && !errors.Is(err, channels.ErrSendFailed) {
 		c.dropQuestionLocked(chatID, prompt.ID)
 		return err
 	}

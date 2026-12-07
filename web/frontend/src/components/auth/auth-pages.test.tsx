@@ -21,6 +21,8 @@ let setupStatus = 200
 beforeEach(() => {
   calls = []
   setupStatus = 200
+  // Only the one-time link can set the first password.
+  window.history.replaceState({}, "", "/launcher-setup?token=tok-123")
   vi.mocked(navigateTo).mockClear()
   vi.stubGlobal(
     "fetch",
@@ -97,8 +99,19 @@ describe("setting the password", () => {
     expect(posts("/api/auth/setup")).toHaveLength(0)
   })
 
+  it("explains where the setup link comes from when it is missing", () => {
+    window.history.replaceState({}, "", "/launcher-setup")
+    render(<SetupPage />)
+    expect(
+      screen.getByRole("heading", { name: "Open Compa's setup link" }),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText("Password")).toBeNull()
+    expect(
+      screen.getByRole("link", { name: "Already have a password? Sign in" }),
+    ).toHaveAttribute("href", "/launcher-login")
+  })
+
   it("signs in with the new password and opens the app", async () => {
-    window.history.replaceState({}, "", "/launcher-setup?token=tok-123")
     render(<SetupPage />)
     submitSetup("correct horse")
 
@@ -126,7 +139,9 @@ describe("setting the password", () => {
     submitSetup("correct horse")
 
     expect(await screen.findByRole("alert")).toHaveTextContent(message)
-    expect(posts("/api/auth/setup")[0].body).not.toHaveProperty("setup_token")
+    expect(posts("/api/auth/setup")[0].body).toMatchObject({
+      setup_token: "tok-123",
+    })
     expect(posts("/api/auth/login")).toHaveLength(0)
     expect(navigateTo).not.toHaveBeenCalled()
   })

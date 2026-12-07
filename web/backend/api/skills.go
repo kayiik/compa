@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kayiik/compa"
 	"github.com/kayiik/compa/pkg/config"
 	"github.com/kayiik/compa/pkg/fileutil"
 	"github.com/kayiik/compa/pkg/skills"
@@ -23,6 +24,8 @@ import (
 )
 
 const defaultInstallSkillRegistry = "github"
+
+const bundledHardwareSkillName = "hardware"
 
 type skillSupportResponse struct {
 	Skills []skillSupportItem `json:"skills"`
@@ -63,6 +66,22 @@ type skillSearchResponse struct {
 	Offset     int                     `json:"offset"`
 	NextOffset int                     `json:"next_offset,omitempty"`
 	HasMore    bool                    `json:"has_more"`
+}
+
+type bundledSkillSupportResponse struct {
+	Skills []bundledSkillSupportItem `json:"skills"`
+}
+
+type bundledSkillSupportItem struct {
+	Name           string            `json:"name"`
+	Description    string            `json:"description"`
+	Installed      bool              `json:"installed"`
+	InstalledSkill *skillSupportItem `json:"installed_skill,omitempty"`
+}
+
+type installBundledSkillResponse struct {
+	Status         string            `json:"status"`
+	InstalledSkill *skillSupportItem `json:"skill,omitempty"`
 }
 
 type installSkillRequest struct {
@@ -112,9 +131,11 @@ const (
 
 func (h *Handler) registerSkillRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/skills", h.handleListSkills)
+	mux.HandleFunc("GET /api/skills/bundled", h.handleListBundledSkills)
 	mux.HandleFunc("GET /api/skills/{name}", h.handleGetSkill)
 	mux.HandleFunc("GET /api/skills/search", h.handleSearchSkills)
 	mux.HandleFunc("POST /api/skills/install", h.handleInstallSkill)
+	mux.HandleFunc("POST /api/skills/bundled/{name}/install", h.handleInstallBundledSkill)
 	mux.HandleFunc("POST /api/skills/import", h.handleImportSkill)
 	mux.HandleFunc("DELETE /api/skills/{name}", h.handleDeleteSkill)
 }
@@ -283,6 +304,92 @@ func (h *Handler) handleSearchSkills(w http.ResponseWriter, r *http.Request) {
 		Offset:     offset,
 		NextOffset: nextOffset,
 		HasMore:    hasMore,
+	})
+}
+
+func (h *Handler) handleListBundledSkills(w http.ResponseWriter, r *http.Request) {
+	cfg, err := config.LoadConfig(h.configPath)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to load config: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	items, err := buildBundledSkillSupportItems(cfg)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to load bundled skills: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(bundledSkillSupportResponse{Skills: items})
+}
+
+func (h *Handler) handleInstallBundledSkill(w http.ResponseWriter, r *http.Request) {
+	cfg, err := config.LoadConfig(h.configPath)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to load config: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	name := r.PathValue("name")
+	source, err := bundledSkillSource(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		http.Error(w, "Bundled skill not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to load bundled skill: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	workspace := cfg.WorkspacePath()
+	skillsRoot := filepath.Join(workspace, "skills")
+	targetDir := filepath.Join(skillsRoot, name)
+	workspaceSkillWriteMu.Lock()
+	defer workspaceSkillWriteMu.Unlock()
+
+	if _, statErr := os.Stat(targetDir); statErr == nil {
+		http.Error(w, fmt.Sprintf("skill %q is already installed", name), http.StatusConflict)
+		return
+	} else if !os.IsNotExist(statErr) {
+		http.Error(w, fmt.Sprintf("Failed to inspect install target: %v", statErr), http.StatusInternalServerError)
+		return
+	}
+	if err := os.MkdirAll(skillsRoot, 0o755); err != nil {
+		http.Error(w, fmt.Sprintf("Failed to create skills directory: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	stagedWorkspaceRoot, stagedTargetDir, err := createStagedSkillInstall(skillsRoot, name)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to prepare staged install: %v", err), http.StatusInternalServerError)
+		return
+	}
+	defer os.RemoveAll(stagedWorkspaceRoot)
+
+	if err := copyBundledSkillTree(source, stagedTargetDir); err != nil {
+		http.Error(w, fmt.Sprintf("Failed to copy bundled skill: %v", err), http.StatusInternalServerError)
+		return
+	}
+	if findWorkspaceSkillInfoByDirectory(stagedWorkspaceRoot, name) == nil {
+		http.Error(w, fmt.Sprintf("Bundled skill %q is invalid", name), http.StatusInternalServerError)
+		return
+	}
+	if err := commitStagedSkillInstall(stagedWorkspaceRoot, stagedTargetDir, targetDir, false); err != nil {
+		http.Error(w, fmt.Sprintf("Failed to activate bundled skill: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	installedSkill := findWorkspaceSkillByDirectory(cfg, name)
+	if installedSkill == nil {
+		http.Error(w, fmt.Sprintf("Bundled skill %q was not activated", name), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(installBundledSkillResponse{
+		Status:         "ok",
+		InstalledSkill: installedSkill,
 	})
 }
 
@@ -553,6 +660,73 @@ func buildSkillSupportItems(cfg *config.Config) ([]skillSupportItem, error) {
 		items = append(items, item)
 	}
 	return items, nil
+}
+
+func buildBundledSkillSupportItems(cfg *config.Config) ([]bundledSkillSupportItem, error) {
+	items := make([]bundledSkillSupportItem, 0, 1)
+	for _, name := range []string{bundledHardwareSkillName} {
+		source, err := bundledSkillSource(name)
+		if err != nil {
+			return nil, err
+		}
+		content, err := fs.ReadFile(source, "SKILL.md")
+		if err != nil {
+			return nil, err
+		}
+		metadata, _ := extractImportedSkillMetadata(string(content))
+		item := bundledSkillSupportItem{
+			Name:        name,
+			Description: strings.TrimSpace(metadata["description"]),
+		}
+		if installedSkill := findWorkspaceSkillByDirectory(cfg, name); installedSkill != nil {
+			item.Installed = true
+			item.InstalledSkill = installedSkill
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+func bundledSkillSource(name string) (fs.FS, error) {
+	if name != bundledHardwareSkillName {
+		return nil, fs.ErrNotExist
+	}
+	return fs.Sub(compa.OnboardWorkspace, "workspace/skills/"+name)
+}
+
+func copyBundledSkillTree(source fs.FS, targetDir string) error {
+	return fs.WalkDir(source, ".", func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if path == "." {
+			return os.MkdirAll(targetDir, 0o755)
+		}
+
+		targetPath := filepath.Join(targetDir, filepath.FromSlash(path))
+		if entry.IsDir() {
+			return os.MkdirAll(targetPath, 0o755)
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("bundled skill contains unsupported file %q", path)
+		}
+		content, err := fs.ReadFile(source, path)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
+			return err
+		}
+		mode := os.FileMode(0o644)
+		if bytes.HasPrefix(content, []byte("#!")) {
+			mode = 0o755
+		}
+		return fileutil.WriteFileAtomic(targetPath, content, mode)
+	})
 }
 
 func buildWorkspaceSkillItemsByDirectory(cfg *config.Config) (map[string]skillSupportItem, error) {

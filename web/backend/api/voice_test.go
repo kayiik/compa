@@ -98,7 +98,7 @@ func TestVoiceConfigReadsAndWritesTheInstanceTargets(t *testing.T) {
 	}
 	want := voiceSettings{
 		Enabled: true, Mode: voiceModeLive, STTTarget: "voice/whisper-1", TTSTarget: "voice/tts-1",
-		TTSVoice: "nova", EchoTranscription: true,
+		TTSVoice: "nova", EchoTranscription: true, SpeakReplies: true,
 	}
 	if settings := decodeVoiceSettings(t, put); settings != want {
 		t.Fatalf("PUT response config = %#v, want %#v", settings, want)
@@ -106,7 +106,7 @@ func TestVoiceConfigReadsAndWritesTheInstanceTargets(t *testing.T) {
 	saved := loadVoiceConfig(t, configPath)
 	if saved != (config.VoiceConfig{
 		Enabled: true, Mode: voiceModeLive, STTTarget: "voice/whisper-1", TTSTarget: "voice/tts-1",
-		TTSVoice: "nova", EchoTranscription: true,
+		TTSVoice: "nova", EchoTranscription: true, SpeakReplies: true,
 	}) {
 		t.Fatalf("saved voice config = %#v", saved)
 	}
@@ -119,7 +119,7 @@ func TestVoiceConfigReadsAndWritesTheInstanceTargets(t *testing.T) {
 	if put.Code != http.StatusOK {
 		t.Fatalf("PUT disabled status = %d, body = %s", put.Code, put.Body.String())
 	}
-	if saved := loadVoiceConfig(t, configPath); saved != (config.VoiceConfig{Mode: voiceModeCascade}) {
+	if saved := loadVoiceConfig(t, configPath); saved != (config.VoiceConfig{Mode: voiceModeCascade, SpeakReplies: true}) {
 		t.Fatalf("saved voice config = %#v, want voice off without targets", saved)
 	}
 }
@@ -138,7 +138,7 @@ func TestVoiceConfigRejectsInvalidSettings(t *testing.T) {
 		"removed endpoint field": {`{"stt_endpoint":"https://voice.example.test/v1/audio/transcriptions"}`, "unknown field"},
 		"removed live key":       {`{"live_key":"secret"}`, "unknown field"},
 		"removed tts model":      {`{"tts_model_name":"tts-1"}`, "unknown field"},
-		"unknown mode":           {`{"mode":"duplex"}`, "cascade or live"},
+		"unknown mode":           {`{"mode":"duplex"}`, "push_to_talk or hands_free"},
 		"enabled without target": {`{"enabled":true}`, "speech-to-text target, a text-to-speech target, or both"},
 		"malformed target":       {`{"stt_target":"whisper-1"}`, "instance-id/model-id"},
 		"missing instance":       {`{"stt_target":"gone/whisper-1"}`, "unavailable"},
@@ -158,6 +158,55 @@ func TestVoiceConfigRejectsInvalidSettings(t *testing.T) {
 	}
 	if saved := loadVoiceConfig(t, configPath); saved != original {
 		t.Fatalf("rejected updates changed the voice config: %#v", saved)
+	}
+}
+
+func TestVoiceConfigPersistsExplicitReplyPreferences(t *testing.T) {
+	_, mux, configPath := voiceTestHandler(t, config.VoiceConfig{})
+	put := voiceRequest(mux, http.MethodPut, "/api/voice/config", "application/json", strings.NewReader(
+		`{"speak_replies":false,"reply_to_voice_notes":true}`))
+	if put.Code != http.StatusOK {
+		t.Fatalf("PUT preferences: %d %s", put.Code, put.Body.String())
+	}
+	got := decodeVoiceSettings(t, put)
+	saved := loadVoiceConfig(t, configPath)
+	if got.SpeakReplies || saved.SpeakReplies || !got.ReplyToVoiceNotes || !saved.ReplyToVoiceNotes {
+		t.Fatalf("reply preferences not preserved: response=%+v config=%+v", got, saved)
+	}
+}
+
+func TestVoiceConfigLegacyUpdatesPreserveCallSettings(t *testing.T) {
+	want := config.VoiceCallConfig{Target: "voice/gpt-live-1", Voice: "sage", Language: "pt-BR", MaxMinutes: 5, IdleSeconds: 20, Fallback: config.VoiceCallFallbackNone}
+	_, mux, configPath := voiceTestHandler(t, config.VoiceConfig{Call: want}, voiceTestInstance("voice", "openai", "https://voice.example.test/v1"))
+	put := voiceRequest(mux, http.MethodPut, "/api/voice/config", "application/json", strings.NewReader(`{"speak_replies":false,"reply_to_voice_notes":true}`))
+	if put.Code != http.StatusOK {
+		t.Fatalf("legacy voice update: %d %s", put.Code, put.Body.String())
+	}
+	if saved := loadVoiceConfig(t, configPath); saved.Call != want || saved.SpeakReplies || !saved.ReplyToVoiceNotes {
+		t.Fatalf("dictation/playback update overwrote call settings: %+v", saved)
+	}
+}
+
+func TestVoiceConfigReadsAndSavesExplicitCallSettingsWithoutReadingCredentials(t *testing.T) {
+	h, mux, path := voiceTestHandler(t, config.VoiceConfig{}, voiceTestInstance("google", "google", "https://generativelanguage.googleapis.com"))
+	h.providerCredentialResolver = func(string) (string, error) { t.Fatal("saving call settings read a credential"); return "", nil }
+	body := `{"call":{"target":"google/gemini-2.5-flash-native-audio-latest","voice":"Puck","language":"en","max_minutes":5,"idle_seconds":30,"fallback":"hands_free","protocol":""}}`
+	response := voiceRequest(mux, http.MethodPut, "/api/voice/config", "application/json", strings.NewReader(body))
+	if response.Code != http.StatusOK {
+		t.Fatalf("save calls: %d %s", response.Code, response.Body.String())
+	}
+	if saved := loadVoiceConfig(t, path); saved.Call.Target != "google/gemini-2.5-flash-native-audio-latest" || saved.Call.Voice != "Puck" {
+		t.Fatal("call settings lost")
+	}
+	settings := decodeVoiceSettings(t, voiceRequest(mux, http.MethodGet, "/api/voice/config", "", nil))
+	if settings.Call == nil || settings.Call.MaxMinutes != 5 || settings.Call.IdleSeconds != 30 {
+		t.Fatal("call settings omitted from GET")
+	}
+	for _, invalid := range []string{`{"call":{"target":"missing/gemini-live"}}`, `{"call":{"target":"google/ordinary-chat"}}`, `{"call":{"target":"google/gemini-live","protocol":"responses"}}`, `{"call":{"max_minutes":-1}}`} {
+		response := voiceRequest(mux, http.MethodPut, "/api/voice/config", "application/json", strings.NewReader(invalid))
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("invalid call config accepted: %s %s", invalid, response.Body.String())
+		}
 	}
 }
 
@@ -403,7 +452,7 @@ func TestVoiceRunsWithOnlyOneTarget(t *testing.T) {
 	if put.Code != http.StatusOK {
 		t.Fatalf("PUT text-to-speech only status = %d, body = %s", put.Code, put.Body.String())
 	}
-	want := voiceSettings{Enabled: true, Mode: voiceModeCascade, TTSTarget: "voice/tts-1"}
+	want := voiceSettings{Enabled: true, Mode: voiceModeCascade, TTSTarget: "voice/tts-1", SpeakReplies: true}
 	if got := decodeVoiceSettings(t, voiceRequest(mux, http.MethodGet, "/api/voice/config", "", nil)); got != want {
 		t.Fatalf("GET after text-to-speech only = %#v, want %#v", got, want)
 	}
@@ -419,7 +468,7 @@ func TestVoiceRunsWithOnlyOneTarget(t *testing.T) {
 	if put.Code != http.StatusOK {
 		t.Fatalf("PUT speech-to-text only status = %d, body = %s", put.Code, put.Body.String())
 	}
-	if saved := loadVoiceConfig(t, configPath); saved != (config.VoiceConfig{Enabled: true, Mode: voiceModeLive, STTTarget: "voice/whisper-1"}) {
+	if saved := loadVoiceConfig(t, configPath); saved != (config.VoiceConfig{Enabled: true, Mode: voiceModeLive, STTTarget: "voice/whisper-1", SpeakReplies: true}) {
 		t.Fatalf("saved speech-to-text only config = %#v", saved)
 	}
 	if transcribe := voiceRequest(mux, http.MethodPost, "/api/voice/transcribe", "audio/wav", strings.NewReader("RIFF")); transcribe.Code != http.StatusOK {
@@ -475,7 +524,7 @@ func TestVoiceConfigAcceptsChatTranscriptionOnlyWithAudioInput(t *testing.T) {
 	if accepted.Code != http.StatusOK {
 		t.Fatalf("PUT an audio chat model status = %d, body = %s", accepted.Code, accepted.Body.String())
 	}
-	if saved := loadVoiceConfig(t, configPath); saved != (config.VoiceConfig{Enabled: true, Mode: voiceModeCascade, STTTarget: "voice/gpt-audio", STTViaChat: true}) {
+	if saved := loadVoiceConfig(t, configPath); saved != (config.VoiceConfig{Enabled: true, Mode: voiceModeCascade, STTTarget: "voice/gpt-audio", STTViaChat: true, SpeakReplies: true}) {
 		t.Fatalf("saved = %#v", saved)
 	}
 }

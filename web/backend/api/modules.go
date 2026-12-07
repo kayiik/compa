@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -304,13 +305,28 @@ func (h *Handler) handleModuleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id, err := module.Install(r.Context(), config.GetHome(), req.Path)
+	var warnings []string
 	if err != nil {
-		// Refusal reasons are shown verbatim: "this binary does not speak the
-		// protocol" is the answer a person needs, not a generic failure.
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
+		var partial *module.PartialInstall
+		if errors.As(err, &partial) {
+			id = partial.Module
+			warnings = partial.Warnings
+		} else {
+			// Refusal reasons are shown verbatim: "this binary does not speak the
+			// protocol" is the answer a person needs, not a generic failure.
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"module": id})
+	refreshErr := h.restartGatewayAfterModuleChange()
+	response := map[string]any{"module": id}
+	if len(warnings) > 0 {
+		response["warnings"] = warnings
+	}
+	if refreshErr != nil {
+		response["gateway_refresh_error"] = refreshErr.Error()
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
 func (h *Handler) handleModuleRemove(w http.ResponseWriter, r *http.Request) {
@@ -322,7 +338,12 @@ func (h *Handler) handleModuleRemove(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"removed": id})
+	refreshErr := h.restartGatewayAfterModuleChange()
+	response := map[string]any{"removed": id}
+	if refreshErr != nil {
+		response["gateway_refresh_error"] = refreshErr.Error()
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
 // handleModuleSetEnabled turns an installed module off or on WITHOUT removing
@@ -368,7 +389,12 @@ func (h *Handler) handleModuleSetEnabled(w http.ResponseWriter, r *http.Request)
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"module": id, "enabled": body.Enabled})
+		refreshErr := h.restartGatewayAfterModuleChange()
+		response := map[string]any{"module": id, "enabled": body.Enabled}
+		if refreshErr != nil {
+			response["gateway_refresh_error"] = refreshErr.Error()
+		}
+		writeJSON(w, http.StatusOK, response)
 		return
 	}
 	writeJSON(w, http.StatusNotFound, map[string]string{

@@ -580,3 +580,50 @@ func TestLauncherAuthLogoutRejectsTrailingJSON(t *testing.T) {
 		t.Fatalf("want 400 got %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestLauncherDesktopSessionRequiresLoopbackToken(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterLauncherAuthRoutes(mux, LauncherAuthRouteOpts{
+		SessionCookie: "desktop-session-cookie",
+		DesktopAuth:   "desktop-private-token",
+		PasswordStore: &fakePasswordStore{initialized: false},
+		SetupToken:    "setup-private-token",
+	})
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/desktop-session", strings.NewReader(`{}`))
+	req.RemoteAddr = "127.0.0.1:54321"
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(middleware.LauncherDesktopAuthHeader, "desktop-private-token")
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("loopback desktop session = %d %s", rec.Code, rec.Body.String())
+	}
+	var response map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response["setup_required"] != true || response["setup_token"] != "setup-private-token" {
+		t.Fatalf("first-run desktop session response = %#v", response)
+	}
+	cookieFound := false
+	for _, cookie := range rec.Result().Cookies() {
+		if cookie.Name == middleware.LauncherDashboardCookieName &&
+			cookie.Value == "desktop-session-cookie" {
+			cookieFound = true
+		}
+	}
+	if !cookieFound {
+		t.Fatal("loopback desktop session did not set the dashboard cookie")
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/auth/desktop-session", strings.NewReader(`{}`))
+	req.RemoteAddr = "192.0.2.10:54321"
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(middleware.LauncherDesktopAuthHeader, "desktop-private-token")
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("non-loopback desktop session = %d %s", rec.Code, rec.Body.String())
+	}
+}

@@ -445,6 +445,11 @@ func (al *AgentLoop) runAgentLoop(
 	if err != nil {
 		return "", err
 	}
+	if temporaryChatRequested() || temporaryChatForOptions(opts) {
+		opts.NoHistory = true
+		opts.EnableSummary = false
+		opts.SkipInitialSteeringPoll = true
+	}
 
 	// Record last channel for heartbeat notifications (skip internal channels and cli)
 	if opts.Dispatch.Channel() != "" &&
@@ -461,7 +466,9 @@ func (al *AgentLoop) runAgentLoop(
 	}
 	al.recordOwnerChat(ctx, opts.Dispatch.InboundContext)
 
-	ensureSessionMetadata(agent.Sessions, opts.Dispatch.SessionKey, opts.Dispatch.SessionScope)
+	if !temporaryChatRequested() && !temporaryChatForOptions(opts) {
+		ensureSessionMetadata(agent.Sessions, opts.Dispatch.SessionKey, opts.Dispatch.SessionScope)
+	}
 
 	// The turn runs on the agent's model as it is now; a /switch model takes
 	// effect on the next turn.

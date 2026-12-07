@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import type { ComponentProps } from "react"
 import { describe, expect, it, vi } from "vitest"
 
@@ -31,11 +31,33 @@ const renderComposer = (props: Partial<ComponentProps<typeof ChatComposer>>) =>
     />,
   )
 
+describe("ChatComposer stop control", () => {
+  it("has no Stop button while nothing is running", () => {
+    renderComposer({ isTurnActive: false, onStopTurn: vi.fn() })
+    expect(screen.queryByRole("button", { name: "Stop task" })).toBeNull()
+  })
+
+  it("stops the task and keeps Send while a reply is in progress", () => {
+    const onStopTurn = vi.fn()
+    renderComposer({ isTurnActive: true, onStopTurn })
+    fireEvent.click(screen.getByRole("button", { name: "Stop task" }))
+    expect(onStopTurn).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByRole("button", { name: "Send message" }),
+    ).toBeInTheDocument()
+  })
+
+  it("has no Stop button when the page gives no handler", () => {
+    renderComposer({ isTurnActive: true })
+    expect(screen.queryByRole("button", { name: "Stop task" })).toBeNull()
+  })
+})
+
 describe("ChatComposer voice controls", () => {
   it("shows no voice control when voice is not set up", () => {
     renderComposer({})
     expect(
-      screen.queryByRole("button", { name: "Speak to agent" }),
+      screen.queryByRole("button", { name: "Dictate into message" }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: "Spoken replies" }),
@@ -51,7 +73,7 @@ describe("ChatComposer voice controls", () => {
       screen.getByRole("button", { name: "Spoken replies" }),
     ).toHaveAttribute("aria-pressed", "false")
     expect(
-      screen.queryByRole("button", { name: "Speak to agent" }),
+      screen.queryByRole("button", { name: "Dictate into message" }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: "Push-to-talk" }),
@@ -61,7 +83,7 @@ describe("ChatComposer voice controls", () => {
   it("shows only the microphone for dictation alone", () => {
     renderComposer({ canDictate: true })
     expect(
-      screen.getByRole("button", { name: "Speak to agent" }),
+      screen.getByRole("button", { name: "Dictate into message" }),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: "Spoken replies" }),
@@ -76,7 +98,7 @@ describe("ChatComposer voice controls", () => {
     const chip = screen.getByRole("button", { name: "Push-to-talk" })
     expect(chip).not.toHaveClass("font-mono")
     expect(
-      screen.getByRole("button", { name: "Speak to agent" }),
+      screen.getByRole("button", { name: "Dictate into message" }),
     ).toBeInTheDocument()
   })
 
@@ -172,5 +194,44 @@ describe("ChatComposer voice controls", () => {
         name: "Context used: 7% (1.2k of 16.0k tokens)",
       }),
     ).toBeInTheDocument()
+  })
+})
+
+describe("M3 composer hygiene", () => {
+  it("toggles Temporary Chat without sending from the composer", () => {
+    const onTemporaryChatChange = vi.fn()
+    renderComposer({
+      temporaryChat: false,
+      onTemporaryChatChange,
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Temporary Chat" }))
+    expect(onTemporaryChatChange).toHaveBeenCalledWith(true)
+  })
+
+  it("opens full-text search with Ctrl+K", () => {
+    const onSearch = vi.fn()
+    renderComposer({ onSearch })
+
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), {
+      key: "k",
+      ctrlKey: true,
+    })
+    expect(onSearch).toHaveBeenCalledTimes(1)
+  })
+
+  it("offers @Compita mentions and inserts the selected mention", () => {
+    const onMentionSelect = vi.fn()
+    renderComposer({
+      input: "@Res",
+      mentionSuggestions: [
+        { id: "res", label: "Researcher", insert: "@Researcher" },
+      ],
+      onInputChange: vi.fn(),
+      onMentionSelect,
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Researcher" }))
+    expect(onMentionSelect).toHaveBeenCalledWith("@Researcher")
   })
 })

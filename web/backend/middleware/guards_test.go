@@ -75,6 +75,8 @@ func TestHostAllowlistLetsMachinesAndWebhooksUseTheirOwnName(t *testing.T) {
 		{http.MethodPost, "/api/compute/peer", http.StatusOK},
 		{http.MethodPost, "/api/compute/approval", http.StatusOK},
 		{http.MethodPost, "/api/compitas/ana/trigger", http.StatusOK},
+		{http.MethodPost, "/api/agent/turns", http.StatusOK},
+		{http.MethodGet, "/api/agent/turns/turn_123", http.StatusOK},
 		// Everything a browser session can reach stays guarded.
 		{http.MethodGet, "/api/compute/poll", http.StatusMisdirectedRequest},
 		{http.MethodPost, "/api/compitas/ana/objective", http.StatusMisdirectedRequest},
@@ -148,6 +150,8 @@ func TestSameOriginGuard(t *testing.T) {
 		{"live view from a foreign site, by metadata", http.MethodGet, "/api/compitas/ana/live/ws", "", "cross-site", http.StatusForbidden},
 		{"live view from the dashboard", http.MethodGet, "/api/compitas/ana/live/ws", "http://127.0.0.1:18800", "", http.StatusOK},
 		{"other Compita reads pass", http.MethodGet, "/api/compitas/ana/stream", "http://evil.example", "cross-site", http.StatusOK},
+		{"automation trigger from an external service", http.MethodPost, "/api/agent/turns", "http://evil.example", "cross-site", http.StatusOK},
+		{"automation token management stays origin checked", http.MethodPost, "/api/agent/automation/tokens", "http://evil.example", "cross-site", http.StatusForbidden},
 		{"pages are not checked", http.MethodPost, "/launcher-login", "http://evil.example", "", http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

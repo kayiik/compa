@@ -30,6 +30,7 @@ import (
 	"github.com/kayiik/compa/pkg/media"
 	"github.com/kayiik/compa/pkg/session/history"
 	"github.com/kayiik/compa/pkg/utils"
+	"github.com/kayiik/compa/pkg/voicecall"
 )
 
 const (
@@ -114,6 +115,7 @@ type Manager struct {
 	// sessionHistory tells a channel that serves session history where to
 	// read it; see SetSessionHistory.
 	sessionHistory            func() history.Reader
+	callService               voicecall.Service
 	dispatchTask              *asyncTask
 	mux                       *dynamicServeMux
 	httpServer                *http.Server
@@ -136,6 +138,8 @@ type mediaStoreSetter interface {
 type sessionHistorySetter interface {
 	SetSessionHistory(source func() history.Reader)
 }
+
+type callServiceSetter interface{ SetCallService(voicecall.Service) }
 
 // ManagerOption configures a channel Manager.
 type ManagerOption func(*Manager)
@@ -689,6 +693,17 @@ func (m *Manager) SetSessionHistory(source func() history.Reader) {
 	}
 }
 
+func (m *Manager) SetCallService(service voicecall.Service) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.callService = service
+	for _, ch := range m.channels {
+		if setter, ok := ch.(callServiceSetter); ok {
+			setter.SetCallService(service)
+		}
+	}
+}
+
 // GetStreamer implements bus.StreamDelegate.
 // It checks if the named channel supports streaming and returns a Streamer.
 func (m *Manager) GetStreamer(ctx context.Context, channelName, chatID, sessionKey string) (bus.Streamer, bool) {
@@ -1097,6 +1112,11 @@ func (m *Manager) initChannel(typeName, channelName string) {
 				setter.SetSessionHistory(m.sessionHistory)
 			}
 		}
+		if m.callService != nil {
+			if setter, ok := ch.(callServiceSetter); ok {
+				setter.SetCallService(m.callService)
+			}
+		}
 		// Inject PlaceholderRecorder if channel supports it
 		if setter, ok := ch.(interface{ SetPlaceholderRecorder(r PlaceholderRecorder) }); ok {
 			setter.SetPlaceholderRecorder(m)
@@ -1225,6 +1245,22 @@ func (m *Manager) SetupHTTPServerListeners(listeners []net.Listener, addr string
 		WriteTimeout: 30 * time.Second,
 	}
 	m.httpListeners = append([]net.Listener(nil), listeners...)
+}
+
+// RegisterHTTPHandler mounts a gateway service handler on the shared HTTP
+// server. Gateway-owned services register before StartAll and stay mounted
+// across channel reloads, unlike channel webhooks that are reconfigured.
+func (m *Manager) RegisterHTTPHandler(pattern string, handler http.Handler) error {
+	if strings.TrimSpace(pattern) == "" || handler == nil {
+		return errors.New("channel HTTP handler requires a pattern and handler")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.mux == nil {
+		return errors.New("shared HTTP server is not configured")
+	}
+	m.mux.Handle(pattern, handler)
+	return nil
 }
 
 // registerHTTPHandlersLocked registers webhook and health-check handlers for

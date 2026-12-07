@@ -438,7 +438,7 @@ func launcherAllowlistBypassLogPolicy(
 }
 
 func main() {
-	port := flag.String("port", "18800", "Port to listen on")
+	port := flag.String("port", "18800", "Port to listen on (0 selects an available port)")
 	host := flag.String("host", "", "Host to listen on (overrides -public when set)")
 	public := flag.Bool("public", false, "Listen on all interfaces (dual-stack) instead of localhost only")
 	noBrowser = flag.Bool("no-browser", false, "Do not auto-open browser on startup")
@@ -476,6 +476,12 @@ func main() {
 		fmt.Fprintf(os.Stderr, "      Run in the terminal with debug logs enabled\n")
 	}
 	flag.Parse()
+	desktopAuth := strings.TrimSpace(os.Getenv(config.EnvDesktopAuth))
+	if desktopAuth != "" {
+		// The native shell credential is consumed once by the launcher. It must
+		// not be inherited by the kernel, agent tools or hooks.
+		_ = os.Unsetenv(config.EnvDesktopAuth)
+	}
 	// A Windows build has no console of its own; one started from a
 	// terminal writes there.
 	consoleAttached := false
@@ -622,18 +628,21 @@ func main() {
 	}
 
 	portNum, err := strconv.Atoi(effectivePort)
-	if err != nil || portNum < 1 || portNum > 65535 {
+	if err != nil || portNum < 0 || portNum > 65535 {
 		if err == nil {
-			err = errors.New("must be in range 1-65535")
+			err = errors.New("must be in range 0-65535")
 		}
 		logger.Fatalf("Invalid port %q: %v", effectivePort, err)
 	}
+	effectivePort = strconv.Itoa(portNum)
 
 	// Open the bcrypt password store (creates the DB file on first run).
 	passwordStore, closeStore, sqliteErr, authStoreErr := openPasswordStore(homeDir, launcherPath, launcherCfg)
 	if closeStore != nil {
 		defer closeStore()
 	}
+	passwordStoreProxy := api.NewSwappablePasswordStore(passwordStore)
+	defer func() { _ = passwordStoreProxy.Close() }()
 	switch {
 	case authStoreErr != nil:
 		logger.ErrorC("web", fmt.Sprintf("Warning: could not open auth store: %v", authStoreErr))
@@ -682,6 +691,10 @@ func main() {
 		logger.Fatalf("Failed to open launcher listener(s): %v", err)
 	}
 	listeners := openResult.Listeners
+	// netbind holds the OS-selected port; all URLs/runtime options must report
+	// that address rather than the requested port 0.
+	effectivePort = openResult.Port
+	portNum, _ = strconv.Atoi(effectivePort)
 
 	dashboardSession, dashErr := middleware.NewLauncherDashboardSession()
 	if dashErr != nil {
@@ -707,13 +720,38 @@ func main() {
 
 	api.RegisterLauncherAuthRoutes(mux, api.LauncherAuthRouteOpts{
 		Session:           dashboardSession,
-		PasswordStore:     passwordStore,
+		PasswordStore:     passwordStoreProxy,
 		StoreError:        authStoreErr,
 		SetupToken:        setupToken,
 		TrustedProxyCIDRs: launcherCfg.TrustedProxyCIDRs,
+		DesktopAuth:       desktopAuth,
 	})
 
 	apiHandler = api.NewHandler(absPath)
+	apiHandler.SetGatewayRestartAfterModuleChange(apiHandler.RestartGatewayForModuleChange)
+	apiHandler.SetMaintenancePasswordStore(passwordStoreProxy)
+	apiHandler.SetMaintenanceSetupToken(setupToken)
+	apiHandler.SetMaintenanceClose(func() {
+		_ = passwordStoreProxy.Close()
+	})
+	apiHandler.SetMaintenanceReopen(func() error {
+		reopened, _, _, reopenErr := openPasswordStore(homeDir, launcherPath, launcherCfg)
+		if reopenErr != nil {
+			return reopenErr
+		}
+		passwordStoreProxy.SetStore(reopened)
+		applyLauncherLoggingSettings(absPath)
+		logger.ConfigureFromEnv()
+		if fileLoggingEnabled {
+			if err := logger.EnableFileLogging(filepath.Join(homeDir, logPath, logFile)); err != nil {
+				return err
+			}
+		}
+		if _, panicErr := logger.InitPanic(filepath.Join(homeDir, logPath, panicFile)); panicErr != nil {
+			return panicErr
+		}
+		return nil
+	})
 	apiHandler.SetDebug(debug)
 	if _, err = apiHandler.EnsureWebChatChannel(); err != nil {
 		logger.ErrorC("web", fmt.Sprintf("Warning: failed to ensure web channel on startup: %v", err))
@@ -736,6 +774,7 @@ func main() {
 	dashAuth := middleware.LauncherDashboardAuth(middleware.LauncherDashboardAuthConfig{
 		Session:        dashboardSession,
 		LocalAutoLogin: localAutoLogin,
+		DesktopAuth:    desktopAuth,
 	}, apiHandler.ApplyLiveChanges(mux))
 
 	// The network policy runs before the auth check, so the login and setup

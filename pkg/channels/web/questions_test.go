@@ -158,21 +158,29 @@ func TestQuestionIsResentToAJoiningSocket(t *testing.T) {
 	assertNoWebMessage(t, received)
 }
 
-// With no socket open in the chat, the question can't be shown: ShowQuestion
-// fails, as an approval request does, and keeps nothing.
-func TestQuestionWithoutASocketFails(t *testing.T) {
+// With no socket open, the question remains queued and is delivered when the
+// owner reconnects instead of abandoning a turn that is awaiting input.
+func TestQuestionWithoutASocketIsQueuedForReconnect(t *testing.T) {
 	ch := newTestWebChannel(t)
 	if err := ch.Start(context.Background()); err != nil {
 		t.Fatalf("Start() error = %v", err)
 	}
 	defer ch.Stop(context.Background())
-	err := ch.ShowQuestion(context.Background(), "web:sess-1", testPrompt(),
-		func([]bus.QuestionAnswer, bool) error { return nil })
-	if !errors.Is(err, channels.ErrSendFailed) {
-		t.Fatalf("ShowQuestion() with no socket = %v, want ErrSendFailed", err)
+	if err := ch.ShowQuestion(context.Background(), "web:sess-1", testPrompt(),
+		func([]bus.QuestionAnswer, bool) error { return nil }); err != nil {
+		t.Fatalf("ShowQuestion() with no socket = %v", err)
 	}
-	if _, ok := ch.waitingQuestion("web:sess-1", "q7k2mp"); ok {
-		t.Fatal("a question nobody was shown is kept")
+	if _, ok := ch.waitingQuestion("web:sess-1", "q7k2mp"); !ok {
+		t.Fatal("queued question is missing")
+	}
+	clientConn, received, cleanup := newTestWebSocket(t)
+	defer cleanup()
+	pc := &webConn{id: "conn-1", conn: clientConn, sessionID: "sess-1"}
+	ch.addConnForTest(pc)
+	ch.resendQuestions(pc)
+	if create := mustReceiveWebMessage(t, received); create.Type != TypeQuestionCreate ||
+		create.Payload[PayloadKeyQuestionID] != "q7k2mp" {
+		t.Fatalf("reconnected question = %+v", create)
 	}
 }
 

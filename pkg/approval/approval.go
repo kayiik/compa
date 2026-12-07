@@ -17,6 +17,9 @@ type Action string
 const (
 	// Allow runs the call.
 	Allow Action = "allow"
+	// AllowOnce runs the call once. It is the only positive cap for scheduled
+	// or routine-initiated turns; it must never become a standing approval.
+	AllowOnce Action = "allow_once"
 	// Ask runs the call once it is approved: by a registered approver, or
 	// else by the owner in chat. No answer denies it.
 	Ask Action = "ask"
@@ -50,7 +53,7 @@ const (
 )
 
 var (
-	actions = []Action{Allow, Ask, Deny, Hide}
+	actions = []Action{Allow, AllowOnce, Ask, Deny, Hide}
 	origins = []Origin{OriginWeb, OriginCLI, OriginChat, OriginCron}
 	hints   = []string{
 		HintReadOnly, HintDestructive, HintIdempotent, HintOpenWorld,
@@ -189,11 +192,11 @@ func (r *Rule) matches(tool Tool, origin Origin) bool {
 // Validate returns an error naming the first setting of p that is not valid.
 func (p Policy) Validate() error {
 	if p.Default != "" && !slices.Contains(actions, p.Default) {
-		return fmt.Errorf("tools.approval.default %q must be allow, ask, deny or hide", p.Default)
+		return fmt.Errorf("tools.approval.default %q must be allow, allow_once, ask, deny or hide", p.Default)
 	}
 	for i, r := range p.Rules {
 		if !slices.Contains(actions, r.Action) {
-			return fmt.Errorf("tools.approval.rules[%d].action %q must be allow, ask, deny or hide", i, r.Action)
+			return fmt.Errorf("tools.approval.rules[%d].action %q must be allow, allow_once, ask, deny or hide", i, r.Action)
 		}
 		for _, o := range r.Origin {
 			if !slices.Contains(origins, o) {
