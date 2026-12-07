@@ -29,67 +29,170 @@ function slugify(value) {
 }
 
 function stripInlineMarkdown(value) {
-  return value
+  const codeTokens = [];
+  let text = protectCodeSpans(value, codeTokens).text;
+  codeTokens.forEach((code, index) => {
+    text = text.replaceAll(`%%CODE${index}%%`, () => code.text);
+  });
+  return text
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/[`*_~]/g, "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/~~(.*?)~~/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/(^|[^A-Za-z0-9])_([^_\n]+)_($|[^A-Za-z0-9])/g, "$1$2$3")
     .trim();
+}
+
+function protectCodeSpans(value, codeTokens) {
+  let text = "";
+  let i = 0;
+  while (i < value.length) {
+    if (value[i] !== "`") {
+      text += value[i];
+      i++;
+      continue;
+    }
+
+    const openingStart = i;
+    while (i < value.length && value[i] === "`") i++;
+    const openingLength = i - openingStart;
+    let closingStart = -1;
+    let search = i;
+    while (search < value.length) {
+      if (value[search] !== "`") {
+        search++;
+        continue;
+      }
+      const runStart = search;
+      while (search < value.length && value[search] === "`") search++;
+      if (search - runStart === openingLength) {
+        closingStart = runStart;
+        break;
+      }
+    }
+
+    if (closingStart < 0) {
+      text += "`".repeat(openingLength);
+      continue;
+    }
+
+    let code = value.slice(i, closingStart).replace(/\r\n?/g, "\n").replace(/\n/g, " ");
+    if (code.startsWith(" ") && code.endsWith(" ") && code.trim()) code = code.slice(1, -1);
+    const token = `%%CODE${codeTokens.length}%%`;
+    codeTokens.push({
+      html: `<code>${escapeHtml(code)}</code>`,
+      text: code,
+    });
+    text += token;
+    i = closingStart + openingLength;
+  }
+  return { text };
 }
 
 function rewriteHref(href, currentSlug, slugs) {
   const trimmed = href.trim();
   if (/^(https?:|mailto:|#)/i.test(trimmed)) return trimmed;
-  const [rawPath, anchor] = trimmed.split("#");
-  if (rawPath.startsWith("../")) {
-    const rootFile = rawPath.slice(3);
-    if (rootFile === "SECURITY.md") {
-      return "https://github.com/kayiik/compa/blob/main/SECURITY.md" + (anchor ? "#" + anchor : "");
-    }
-    if (rootFile === "CONTRIBUTING.md") {
-      return "https://github.com/kayiik/compa/blob/main/CONTRIBUTING.md" + (anchor ? "#" + anchor : "");
-    }
-    if (rootFile === "CHANGELOG.md") {
-      return "https://github.com/kayiik/compa/blob/main/CHANGELOG.md" + (anchor ? "#" + anchor : "");
+  const hashIndex = trimmed.indexOf("#");
+  const rawPath = (hashIndex >= 0 ? trimmed.slice(0, hashIndex) : trimmed).replace(/\\/g, "/");
+  const anchor = hashIndex >= 0 ? trimmed.slice(hashIndex + 1) : "";
+  if (!rawPath) return anchor ? "#" + anchor : "#";
+
+  let normalized = rawPath;
+  while (normalized.startsWith("./")) normalized = normalized.slice(2);
+  const parentRelative = /^(\.\.\/)+/.test(normalized);
+  const withoutParents = normalized.replace(/^(\.\.\/)+/, "");
+
+  if (!parentRelative) {
+    const docsMatch = withoutParents.match(/^docs\/([^/]+)\.md$/i)
+      || withoutParents.match(/^([^/]+)\.md$/i);
+    if (docsMatch) {
+      const target = docsMatch[1].toLowerCase();
+      if (slugs.has(target)) {
+        return target === currentSlug
+          ? (anchor ? "#" + anchor : "#")
+          : `../${target}/` + (anchor ? "#" + anchor : "");
+      }
     }
   }
-  const match = rawPath.match(/^([^/]+)\.md$/);
-  if (!match) return trimmed;
-  const target = match[1].toLowerCase();
-  if (slugs.has(target)) {
-    if (target === currentSlug) return anchor ? "#" + anchor : "#";
-    return `../${target}/` + (anchor ? "#" + anchor : "");
+
+  if (parentRelative) {
+    const rootFile = withoutParents;
+    if (/\.md$/i.test(rootFile) && slugs.has(rootFile.replace(/\.md$/i, "").toLowerCase()) && !rootFile.includes("/")) {
+      const target = rootFile.replace(/\.md$/i, "").toLowerCase();
+      return target === currentSlug
+        ? (anchor ? "#" + anchor : "#")
+        : `../${target}/` + (anchor ? "#" + anchor : "");
+    }
+    if (rootFile) {
+      return "https://github.com/kayiik/compa/blob/main/" + rootFile.replace(/^\/+/, "") + (anchor ? "#" + anchor : "");
+    }
+  }
+
+  const match = normalized.match(/^([^/]+)\.md$/i);
+  if (match) {
+    const target = match[1].toLowerCase();
+    if (slugs.has(target)) {
+      return target === currentSlug
+        ? (anchor ? "#" + anchor : "#")
+        : `../${target}/` + (anchor ? "#" + anchor : "");
+    }
+  }
+  if (/\.md$/i.test(normalized)) {
+    return "https://github.com/kayiik/compa/blob/main/" + normalized.replace(/^\/+/, "") + (anchor ? "#" + anchor : "");
   }
   return trimmed;
 }
 
+function applyInlineEmphasis(value) {
+  let text = value
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/~~([^~]+)~~/g, "<del>$1</del>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+    .replace(/(^|[^A-Za-z0-9])_([^_\n]+)_($|[^A-Za-z0-9])/g, "$1<em>$2</em>$3")
+    .replace(/(^|[^A-Za-z0-9])__([^_\n]+)__($|[^A-Za-z0-9])/g, "$1<strong>$2</strong>$3");
+  return text;
+}
+
 function inlineMarkdown(value, currentSlug, slugs) {
-  let text = escapeHtml(value);
   const codeTokens = [];
-  text = text.replace(/`([^`]+)`/g, (_, code) => {
-    const token = `%%CODE${codeTokens.length}%%`;
-    codeTokens.push(`<code>${code}</code>`);
-    return token;
-  });
+  const linkTokens = [];
+  let text = value.replace(/\r\n/g, "\n").replace(/\n/g, " ");
+  text = protectCodeSpans(text, codeTokens).text;
 
   text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_, alt, rawHref) => {
     const href = rewriteHref(rawHref, currentSlug, slugs);
-    return `<img src="${escapeHtml(href)}" alt="${escapeHtml(stripInlineMarkdown(alt))}">`;
+    const token = `%%LINK${linkTokens.length}%%`;
+    let renderedAlt = stripInlineMarkdown(alt);
+    codeTokens.forEach((code, index) => {
+      renderedAlt = renderedAlt.replaceAll(`%%CODE${index}%%`, () => code.text);
+    });
+    linkTokens.push(`<img src="${escapeHtml(href)}" alt="${escapeHtml(renderedAlt)}">`);
+    return token;
   });
 
   text = text.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_, label, rawHref) => {
     const href = rewriteHref(rawHref, currentSlug, slugs);
     const external = /^https?:/i.test(href);
-    return `<a href="${escapeHtml(href)}"${external ? ' rel="noopener"' : ""}>${escapeHtml(stripInlineMarkdown(label))}</a>`;
+    const token = `%%LINK${linkTokens.length}%%`;
+    let renderedLabel = escapeHtml(label);
+    renderedLabel = applyInlineEmphasis(renderedLabel);
+    codeTokens.forEach((code, index) => {
+      renderedLabel = renderedLabel.replaceAll(`%%CODE${index}%%`, () => code.html);
+    });
+    linkTokens.push(`<a href="${escapeHtml(href)}"${external ? ' rel="noopener"' : ""}>${renderedLabel}</a>`);
+    return token;
   });
 
-  text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  text = text.replace(/__([^_]+)__/g, "<strong>$1</strong>");
-  text = text.replace(/~~([^~]+)~~/g, "<del>$1</del>");
-  text = text.replace(/\*([^*]+)\*/g, "<em>$1</em>");
-  text = text.replace(/_([^_]+)_/g, "<em>$1</em>");
+  text = escapeHtml(text);
+  text = applyInlineEmphasis(text);
 
   codeTokens.forEach((code, index) => {
-    text = text.replace(`%%CODE${index}%%`, code);
+    text = text.replaceAll(`%%CODE${index}%%`, () => code.html);
+  });
+  linkTokens.forEach((link, index) => {
+    text = text.replaceAll(`%%LINK${index}%%`, () => link);
   });
   return text;
 }
@@ -98,7 +201,33 @@ function splitTableRow(line) {
   const trimmed = line.trim();
   const core = trimmed.startsWith("|") ? trimmed.slice(1) : trimmed;
   const noTail = core.endsWith("|") ? core.slice(0, -1) : core;
-  return noTail.split("|").map((cell) => cell.trim());
+  const cells = [];
+  let cell = "";
+  let escaped = false;
+  let inCode = false;
+  for (let i = 0; i < noTail.length; i++) {
+    const char = noTail[i];
+    if (escaped) {
+      if (char === "|") cell += "|";
+      else cell += "\\" + char;
+      escaped = false;
+      continue;
+    }
+    if (char === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (char === "`") inCode = !inCode;
+    if (char === "|" && !inCode) {
+      cells.push(cell.trim());
+      cell = "";
+      continue;
+    }
+    cell += char;
+  }
+  if (escaped) cell += "\\";
+  cells.push(cell.trim());
+  return cells;
 }
 
 function isTableSeparator(line) {
@@ -114,7 +243,11 @@ function extractTitle(markdown) {
 function extractDescription(markdown) {
   const withoutTitle = markdown.replace(/^#\s+.+\n+/, "").trim();
   const paragraphs = withoutTitle.split(/\n{2,}/);
-  const first = paragraphs.find((block) => block && !/^(?:#|[-*+]\s|\d+\.\s|```|\|)/.test(block));
+  const first = paragraphs.find((block) => {
+    if (!block) return false;
+    if (/^(?:#|[-*+]\s|\d+\.\s|```|\|)/.test(block)) return false;
+    return !block.trim().endsWith(":");
+  });
   return first ? stripInlineMarkdown(first).replace(/\s+/g, " ").slice(0, 180) : "Compa product documentation.";
 }
 
@@ -135,7 +268,109 @@ function extractHeadings(markdown) {
   return headings;
 }
 
-function renderMarkdown(markdown, currentSlug, slugs) {
+function listMarker(line) {
+  const match = line.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+  if (!match) return null;
+  return {
+    indent: match[1].length,
+    contentIndent: match[1].length + match[2].length + 1,
+    ordered: /^\d+\.$/.test(match[2]),
+    text: match[3],
+  };
+}
+
+function stripListIndent(lines, indent) {
+  return lines.map((line) => {
+    if (!line.trim()) return "";
+    let remaining = indent;
+    let index = 0;
+    while (index < line.length && line[index] === " " && remaining > 0) {
+      index++;
+      remaining--;
+    }
+    return line.slice(index);
+  });
+}
+
+function renderListBlock(lines, index, currentSlug, slugs) {
+  const first = listMarker(lines[index]);
+  if (!first) return { html: "", next: index };
+
+  const ordered = first.ordered;
+  const baseIndent = first.indent;
+  const items = [];
+
+  let i = index;
+  while (i < lines.length) {
+    const marker = listMarker(lines[i]);
+    if (!marker || marker.ordered !== ordered || marker.indent !== baseIndent) break;
+
+    i++;
+    const itemParts = [marker.text];
+    while (i < lines.length) {
+      if (!lines[i].trim()) {
+        i++;
+        if (i >= lines.length) break;
+        const followingMarker = listMarker(lines[i]);
+        const followingIndent = lines[i].match(/^(\s*)/)?.[1].length || 0;
+        if (followingMarker && followingMarker.indent <= baseIndent) break;
+        if (followingIndent <= baseIndent) break;
+        continue;
+      }
+      const nextMarker = listMarker(lines[i]);
+      if (nextMarker && nextMarker.indent <= baseIndent) break;
+      if (!nextMarker) {
+        const lineIndent = lines[i].match(/^(\s*)/)?.[1].length || 0;
+        if (lineIndent <= baseIndent) {
+          if (
+            /^#{1,6}\s/.test(lines[i])
+            || /^```/.test(lines[i].trim())
+            || /^>\s?/.test(lines[i])
+            || /^(-{3,}|\*{3,})$/.test(lines[i].trim())
+            || (i + 1 < lines.length && lines[i].includes("|") && isTableSeparator(lines[i + 1]))
+            || lineIndent === baseIndent
+          ) {
+            break;
+          }
+        }
+      }
+      itemParts.push(lines[i]);
+      i++;
+    }
+
+    const itemFirst = itemParts[0] || "";
+    const itemRest = stripListIndent(itemParts.slice(1), first.contentIndent);
+    const splitIndex = itemRest.findIndex((line, lineIndex) => {
+      if (!line.trim()) return true;
+      if (/^#{1,6}\s/.test(line.trim()) || /^```/.test(line.trim()) || /^>\s?/.test(line) || /^(-{3,}|\*{3,})$/.test(line.trim())) return true;
+      if (listMarker(line) !== null) return true;
+      if (line.includes("|") && itemRest[lineIndex + 1] && isTableSeparator(itemRest[lineIndex + 1])) return true;
+      return false;
+    });
+    const hasNestedBlock = splitIndex >= 0;
+    const leadingLines = hasNestedBlock ? itemRest.slice(0, splitIndex) : itemRest;
+    const leadingText = [itemFirst, ...leadingLines].join(" ");
+    const inlineBody = inlineMarkdown(leadingText, currentSlug, slugs);
+
+    if (!hasNestedBlock) {
+      items.push(`<li>${inlineBody}</li>`);
+      continue;
+    }
+
+    const blockLines = itemRest.slice(splitIndex).filter((line) => line.trim());
+    const blockBody = blockLines.length
+      ? renderMarkdown(blockLines.join("\n"), currentSlug, slugs)
+      : "";
+    items.push(`<li>${inlineBody}${blockBody}</li>`);
+  }
+
+  return {
+    html: ordered ? `<ol>${items.join("")}</ol>` : `<ul>${items.join("")}</ul>`,
+    next: i,
+  };
+}
+
+export function renderMarkdown(markdown, currentSlug, slugs) {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const headingCounts = new Map();
   let html = [];
@@ -221,27 +456,10 @@ function renderMarkdown(markdown, currentSlug, slugs) {
       continue;
     }
 
-    if (/^[-*+]\s+/.test(line)) {
-      const items = [];
-      while (i < lines.length && /^[-*+]\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^[-*+]\s+/, ""));
-        i++;
-      }
-      html.push("<ul>");
-      items.forEach((item) => html.push(`<li>${inlineMarkdown(item, currentSlug, slugs)}</li>`));
-      html.push("</ul>");
-      continue;
-    }
-
-    if (/^\d+\.\s+/.test(line)) {
-      const items = [];
-      while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^\d+\.\s+/, ""));
-        i++;
-      }
-      html.push("<ol>");
-      items.forEach((item) => html.push(`<li>${inlineMarkdown(item, currentSlug, slugs)}</li>`));
-      html.push("</ol>");
+    if (/^(?:[-*+]|\d+\.)\s+/.test(line)) {
+      const list = renderListBlock(lines, i, currentSlug, slugs);
+      html.push(list.html);
+      i = list.next;
       continue;
     }
 
@@ -359,7 +577,7 @@ function docsIndexTemplate(slugs, titles) {
   <a class="skip" href="#doc-main">Skip to content</a>
   <header class="doc-header">
     <div class="wrap doc-nav-shell">
-      <a class="brand" href="./" aria-label="Compa home"><img src="./compa-logo.svg" alt="Compa" width="340" height="100"></a>
+      <a class="brand" href="../" aria-label="Compa home"><img src="./compa-logo.svg" alt="Compa" width="340" height="100"></a>
       <nav class="doc-nav" aria-label="Primary">
         <a href="../#how">How it works</a>
         <a href="../#compitas">Compitas</a>

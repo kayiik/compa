@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Troubleshooting - Compa documentation</title>
-  <meta name="description" content="On Windows, /.compa below means %USERPROFILE%\.compa.">
+  <meta name="description" content="On Windows, ~/.compa below means %USERPROFILE%\.compa.">
   <meta name="theme-color" content="#F7F5EF">
   <link rel="icon" type="image/svg+xml" href="./compa-mark.svg">
   <link rel="stylesheet" href="../../landing.css">
@@ -37,24 +37,9 @@
 <p>On Windows, <code>~/.compa</code> below means <code>%USERPROFILE%\.compa</code>.</p>
 <h2 id="the-gateway-isn-t-running">The gateway isn't running</h2>
 <p>The gateway is the <code>compa-kernel</code> process that runs chats, tools, channels and scheduled jobs. Compa starts it for you. When it isn't running, Chat says so and the status menu at the top of the page shows <strong>Gateway: Stopped</strong> or <strong>Gateway: Error</strong>.</p>
-<ol>
-<li>Open the status menu and choose <strong>Start gateway</strong>. The tray icon's</li>
-</ol>
-<p><strong>Restart Service</strong> does the same.</p>
-<ol>
-<li>If it stops again, open <strong>Logs</strong>, or read <code>~/.compa/logs/gateway.log</code> and</li>
-</ol>
-<p><code>~/.compa/logs/launcher.log</code>. Common causes: - <code>compa-kernel</code> is missing. Compa runs the <code>compa-kernel</code> in its own folder, and otherwise looks on your <code>PATH</code>; <code>launcher.log</code> then warns that it found no <code>compa-kernel</code> in Compa's folder. Install again, or keep both programs in one folder. - <code>config.json</code> doesn't load, for example after a hand edit. The Settings page then says <strong>Failed to load configuration</strong>, and the error names the line or the unknown key. Fix the file, or use <strong>Factory Reset</strong> (see <a href="#start-over">Start over</a>). - Port 18790 is taken; see the next section.</p>
+<ol><li>Open the status menu and choose <strong>Start gateway</strong>. The tray icon's <strong>Restart Service</strong> does the same.</li><li>If it stops again, open <strong>Logs</strong>, or read <code>~/.compa/logs/gateway.log</code> and <code>~/.compa/logs/launcher.log</code>. Common causes:<ul><li><code>compa-kernel</code> is missing. Compa runs the <code>compa-kernel</code> in its own folder, and otherwise looks on your <code>PATH</code>; <code>launcher.log</code> then warns that it found no <code>compa-kernel</code> in Compa's folder. Install again, or keep both programs in one folder.</li><li><code>config.json</code> doesn't load, for example after a hand edit. The Settings page then says <strong>Failed to load configuration</strong>, and the error names the line or the unknown key. Fix the file, or use <strong>Factory Reset</strong> (see <a href="#start-over">Start over</a>).</li><li>Port 18790 is taken; see the next section.</li></ul></li></ol>
 <h2 id="port-already-in-use">Port already in use</h2>
-<ul>
-<li><strong>18800, the web UI.</strong> Compa exits right after it starts, and</li>
-</ul>
-<p><code>launcher.log</code> says <code>Failed to open launcher listener(s)</code>. Often Compa is already running: look for its tray icon and choose <strong>Open Console</strong>. Otherwise start Compa on another port, <code>compa -port 18801</code>; to keep that port, set <strong>Service Port</strong> under <strong>Settings</strong> → <strong>Compa app</strong>.</p>
-<ul>
-<li><strong>18790, the gateway.</strong> The gateway stops soon after it starts, and <strong>Logs</strong></li>
-</ul>
-<p>or <code>gateway.log</code> shows the port error. Close the program using the port, or give the gateway another one in <code>~/.compa/config.json</code> (or <strong>Settings</strong> → <strong>Raw Config</strong>), then restart the gateway:</p>
-<pre><code class="language-json">  &quot;gateway&quot;: { &quot;host&quot;: &quot;localhost&quot;, &quot;port&quot;: 18795 }</code></pre>
+<ul><li><strong>18800, the web UI.</strong> Compa exits right after it starts, and <code>launcher.log</code> says <code>Failed to open launcher listener(s)</code>. Often Compa is already running: look for its tray icon and choose <strong>Open Console</strong>. Otherwise start Compa on another port, <code>compa -port 18801</code>; to keep that port, set <strong>Service Port</strong> under <strong>Settings</strong> → <strong>Compa app</strong>.</li><li><strong>18790, the gateway.</strong> The gateway stops soon after it starts, and <strong>Logs</strong> or <code>gateway.log</code> shows the port error. Close the program using the port, or give the gateway another one in <code>~/.compa/config.json</code> (or <strong>Settings</strong> → <strong>Raw Config</strong>), then restart the gateway:<pre><code class="language-json">&quot;gateway&quot;: { &quot;host&quot;: &quot;localhost&quot;, &quot;port&quot;: 18795 }</code></pre></li></ul>
 <h2 id="forgot-the-password">Forgot the password</h2>
 <p>Quit Compa (tray icon → <strong>Quit</strong>), delete <code>~/.compa/launcher-auth.db</code> and start Compa again: it opens the setup page, where you set a new password.</p>
 <p>On macOS and Linux, <code>compa -password -</code> instead asks for the new password, sets it and exits (<code>~/.local/bin/compa</code> if <code>compa</code> isn't on your <code>PATH</code>).</p>
@@ -85,153 +70,25 @@
 <p>The <strong>Logs</strong> page shows the gateway's recent output and has a level menu. For more detail everywhere, start Compa with <code>compa -d</code>.</p>
 <p><code>launcher.log</code> and <code>gateway.log</code> start over in a new file at 10 MB, and Compa keeps up to 5 of each (<strong>Settings</strong> → <strong>Logging</strong>). With <strong>Redact Secrets</strong>, on by default, Compa masks the keys and tokens it knows before it writes a log line.</p>
 <h2 id="a-model-doesn-t-answer">A model doesn't answer</h2>
-<ul>
-<li><strong>&quot;No model selected&quot;</strong>: set a default model on the Models page, or pick a</li>
-</ul>
-<p>model in the chat's model menu.</p>
-<ul>
-<li><strong>&quot;Model … is not available&quot;</strong>: its provider was removed or turned off, or</li>
-</ul>
-<p>the model left the provider's list. Open the provider's card and press <strong>Refresh models</strong>, or pick another model.</p>
-<ul>
-<li><strong>The provider returns errors</strong>: open its card and press **Test</li>
-</ul>
-<p>connection<strong>. Replace a wrong or expired key with </strong>Edit**. For Ollama or LocalAI, check that the server is running at the address on the card.</p>
-<ul>
-<li><strong>Free providers</strong> can be busy (rate limited) or stop answering. Press **Try</li>
-</ul>
-<p>free providers** again, or connect another provider.</p>
-<ul>
-<li>A <strong>route</strong> falls back to its next model when one fails, so a route with two</li>
-</ul>
-<p>providers keeps answering when one is down.</p>
-<ul>
-<li>The <strong>Logs</strong> page shows the error the provider returned.</li>
-</ul>
+<ul><li><strong>&quot;No model selected&quot;</strong>: set a default model on the Models page, or pick a model in the chat's model menu.</li><li><strong>&quot;Model … is not available&quot;</strong>: its provider was removed or turned off, or the model left the provider's list. Open the provider's card and press <strong>Refresh models</strong>, or pick another model.</li><li><strong>The provider returns errors</strong>: open its card and press <strong>Test connection</strong>. Replace a wrong or expired key with <strong>Edit</strong>. For Ollama or LocalAI, check that the server is running at the address on the card.</li><li><strong>Free providers</strong> can be busy (rate limited) or stop answering. Press <strong>Try free providers</strong> again, or connect another provider.</li><li>A <strong>route</strong> falls back to its next model when one fails, so a route with two providers keeps answering when one is down.</li><li>The <strong>Logs</strong> page shows the error the provider returned.</li></ul>
 <h2 id="an-approval-doesn-t-arrive">An approval doesn't arrive</h2>
 <p>When <a href="../use/#approvals"><code>tools.approval</code></a> asks about a call:</p>
-<ul>
-<li>If a process hook has <code>intercept: [&quot;approve_tool&quot;]</code>, it decides instead of</li>
-</ul>
-<p>you, and no request is posted.</p>
-<ul>
-<li>A request that comes from a scheduled job or the heartbeat goes to the</li>
-</ul>
-<p>conversation you last wrote to Compa from, in the web chat, WhatsApp or Slack. Until you have written to Compa there, such requests are refused: send Compa a message once.</p>
-<ul>
-<li><code>compa-kernel agent -m</code> can't ask, so it refuses such calls; interactive</li>
-</ul>
-<p><code>compa-kernel agent</code> asks in the terminal.</p>
-<ul>
-<li><strong>&quot;No request … is waiting for an answer&quot;</strong>: the ID is wrong, the request was</li>
-</ul>
-<p>already answered, or 10 minutes passed, which refuses it. Ask again.</p>
-<ul>
-<li>Answer in your chat. A Slack or Teams webhook gets a copy of the request,</li>
-</ul>
-<p>but can't take the answer.</p>
-<ul>
-<li>A call refused without any request was denied or hidden by the policy, or</li>
-</ul>
-<p>was too long (over 3000 characters) to show you. The Modules page and <code>module-invoke</code> don't post requests either: there, <strong>Approve and run</strong> or <code>--approve</code> is the approval.</p>
+<ul><li>If a process hook has <code>intercept: [&quot;approve_tool&quot;]</code>, it decides instead of you, and no request is posted.</li><li>A request that comes from a scheduled job or the heartbeat goes to the conversation you last wrote to Compa from, in the web chat, WhatsApp or Slack. Until you have written to Compa there, such requests are refused: send Compa a message once.</li><li><code>compa-kernel agent -m</code> can't ask, so it refuses such calls; interactive <code>compa-kernel agent</code> asks in the terminal.</li><li><strong>&quot;No request … is waiting for an answer&quot;</strong>: the ID is wrong, the request was already answered, or 10 minutes passed, which refuses it. Ask again.</li><li>Answer in your chat. A Slack or Teams webhook gets a copy of the request, but can't take the answer.</li><li>A call refused without any request was denied or hidden by the policy, or was too long (over 3000 characters) to show you. The Modules page and <code>module-invoke</code> don't post requests either: there, <strong>Approve and run</strong> or <code>--approve</code> is the approval.</li></ul>
 <h2 id="a-question-doesn-t-arrive-or-your-answer-isn-t-taken">A question doesn't arrive, or your answer isn't taken</h2>
 <p>When the agent <a href="../use/#questions">asks you questions</a>:</p>
-<ul>
-<li>A process hook with <code>intercept: [&quot;answer_question&quot;]</code> may answer first, and</li>
-</ul>
-<p>then nothing is posted.</p>
-<ul>
-<li>It is asked where an approval would be; a scheduled job's question goes to</li>
-</ul>
-<p>the chat you last wrote to Compa from, and with none the agent is told it can't ask.</p>
-<ul>
-<li>Only your next text message in that chat (and thread, on Slack) answers it,</li>
-</ul>
-<p>and only while it waits (30 minutes); a voice message doesn't. A reply that doesn't fit gets a hint; answer again or <code>/cancel</code>.</p>
-<ul>
-<li>In the web chat, a tab of the session has to be open when the agent asks;</li>
-</ul>
-<p>otherwise the agent is told nobody can be asked.</p>
+<ul><li>A process hook with <code>intercept: [&quot;answer_question&quot;]</code> may answer first, and then nothing is posted.</li><li>It is asked where an approval would be; a scheduled job's question goes to the chat you last wrote to Compa from, and with none the agent is told it can't ask.</li><li>Only your next text message in that chat (and thread, on Slack) answers it, and only while it waits (30 minutes); a voice message doesn't. A reply that doesn't fit gets a hint; answer again or <code>/cancel</code>.</li><li>In the web chat, a tab of the session has to be open when the agent asks; otherwise the agent is told nobody can be asked.</li></ul>
 <h2 id="a-channel-doesn-t-answer">A channel doesn't answer</h2>
-<ul>
-<li>Compa answers only direct messages from the accounts in the channel's</li>
-</ul>
-<p><strong>Allow From</strong>. It ignores group chats, rooms and threads, and <code>*</code> admits no one. While <strong>Allow From</strong> is empty, your first message shows under <strong>Pairing Requests</strong> on the channel's page; approve it. See <a href="../use/#who-compa-answers">Who Compa answers</a>.</p>
-<ul>
-<li>WhatsApp: the log says <code>WhatsApp is not linked</code> until you link an account</li>
-</ul>
-<p>with <code>compa-kernel auth whatsapp</code> or <strong>Link WhatsApp</strong> on the WhatsApp page. Compa answers your &quot;message yourself&quot; chat, and other numbers only when <strong>Allow From</strong> lists them.</p>
-<ul>
-<li>Slack: the channel needs both the <strong>Bot Token</strong> (<code>xoxb-</code>) and the **App</li>
-</ul>
-<p>Token** (<code>xapp-</code>).</p>
+<ul><li>Compa answers only direct messages from the accounts in the channel's <strong>Allow From</strong>. It ignores group chats, rooms and threads, and <code>*</code> admits no one. While <strong>Allow From</strong> is empty, your first message shows under <strong>Pairing Requests</strong> on the channel's page; approve it. See <a href="../use/#who-compa-answers">Who Compa answers</a>.</li><li>WhatsApp: the log says <code>WhatsApp is not linked</code> until you link an account with <code>compa-kernel auth whatsapp</code> or <strong>Link WhatsApp</strong> on the WhatsApp page. Compa answers your &quot;message yourself&quot; chat, and other numbers only when <strong>Allow From</strong> lists them.</li><li>Slack: the channel needs both the <strong>Bot Token</strong> (<code>xoxb-</code>) and the <strong>App Token</strong> (<code>xapp-</code>).</li></ul>
 <h2 id="a-saved-change-doesn-t-take-effect">A saved change doesn't take effect</h2>
 <p>Saving the model selections, <code>tools.approval</code>, or a channel's <strong>Allow From</strong>, and approving a pairing request, applies to the running gateway at once, together with every other change saved before. A change to a tool, an MCP server, a channel, the workspace, <code>isolation</code>, <code>commands</code> or <code>hooks</code> shows <strong>Gateway restart required</strong> until the gateway restarts or reloads: choose <strong>Restart gateway</strong> in the status menu at the top. Other settings apply the next time the gateway starts or reloads; <code>gateway.host</code>, <code>gateway.port</code> and <code>gateway.hot_reload</code> only when it starts.</p>
 <h2 id="start-over">Start over</h2>
-<ul>
-<li><strong>Settings only</strong>: <strong>Settings</strong> → <strong>Factory Reset</strong>, or</li>
-</ul>
-<p><code>compa-kernel config reset</code>. This saves a dated backup beside <code>config.json</code>, then resets it to the defaults. The secrets in <code>.security.yml</code> and <code>auth.json</code> stay, but provider connections are part of <code>config.json</code>, so you connect providers again.</p>
-<ul>
-<li><strong>Everything</strong>: quit Compa, then delete <code>~/.compa</code>, or rename it to keep a</li>
-</ul>
-<p>copy. That removes settings, keys, the password, chat history, the workspace and its files, skills, modules and logs. The next start is a first run.</p>
+<ul><li><strong>Settings only</strong>: <strong>Settings</strong> → <strong>Factory Reset</strong>, or <code>compa-kernel config reset</code>. This saves a dated backup beside <code>config.json</code>, then resets it to the defaults. The secrets in <code>.security.yml</code> and <code>auth.json</code> stay, but provider connections are part of <code>config.json</code>, so you connect providers again.</li><li><strong>Everything</strong>: quit Compa, then delete <code>~/.compa</code>, or rename it to keep a copy. That removes settings, keys, the password, chat history, the workspace and its files, skills, modules and logs. The next start is a first run.</li></ul>
 <h2 id="voice-calls">Voice calls</h2>
-<ul>
-<li><strong>No Call button:</strong> choose a call provider and Live model ID on <strong>Voice</strong> →</li>
-</ul>
-<p><strong>Calls</strong> and save. Calls use a separate target from dictation/spoken replies.</p>
-<ul>
-<li><strong>Microphone denied or missing:</strong> use localhost or HTTPS, allow the site's</li>
-</ul>
-<p>microphone permission, and check the selected input device. A failed start leaves an explanation in Chat. Start a new call after fixing permission.</p>
-<ul>
-<li><strong>Provider authentication/quota failure:</strong> check the provider's credential in</li>
-</ul>
-<p><strong>Models</strong>, model availability and quota. <strong>Test connection</strong> uses the saved call settings and reports a safe failure code. The gateway does not retry in a loop; Gemini quota errors fail fast.</p>
-<ul>
-<li><strong>Audio fails or echoes:</strong> check the output device and try headphones.</li>
-</ul>
-<p>Capture requests browser echo cancellation, but speaker/microphone behavior depends on the device and environment. A connection test does not measure echo or the complete spoken interaction.</p>
-<ul>
-<li><strong>A call is already running:</strong> end the call in the other tab/device. Calls</li>
-</ul>
-<p>do not reconnect automatically or replay earlier delegated actions.</p>
-<ul>
-<li><strong>Work continues after End call:</strong> that is intentional. Use <strong>Stop task</strong> and</li>
-</ul>
-<p>its confirmation to cancel the task. Ending a fallback or switching voice modes keeps independent work running.</p>
-<ul>
-<li><strong>Muted fallback:</strong> automatic fallback never reopens a muted microphone.</li>
-</ul>
-<p>Press <strong>Unmute and start hands-free</strong> explicitly when ready.</p>
-<ul>
-<li><strong>Transcript not saved:</strong> the current page still holds its captions. Check</li>
-</ul>
-<p>workspace/session storage permissions. Calls store captions, not audio.</p>
+<ul><li><strong>No Call button:</strong> choose a call provider and Live model ID on <strong>Voice</strong> → <strong>Calls</strong> and save. Calls use a separate target from dictation/spoken replies.</li><li><strong>Microphone denied or missing:</strong> use localhost or HTTPS, allow the site's microphone permission, and check the selected input device. A failed start leaves an explanation in Chat. Start a new call after fixing permission.</li><li><strong>Provider authentication/quota failure:</strong> check the provider's credential in <strong>Models</strong>, model availability and quota. <strong>Test connection</strong> uses the saved call settings and reports a safe failure code. The gateway does not retry in a loop; Gemini quota errors fail fast.</li><li><strong>Audio fails or echoes:</strong> check the output device and try headphones. Capture requests browser echo cancellation, but speaker/microphone behavior depends on the device and environment. A connection test does not measure echo or the complete spoken interaction.</li><li><strong>A call is already running:</strong> end the call in the other tab/device. Calls do not reconnect automatically or replay earlier delegated actions.</li><li><strong>Work continues after End call:</strong> that is intentional. Use <strong>Stop task</strong> and its confirmation to cancel the task. Ending a fallback or switching voice modes keeps independent work running.</li><li><strong>Muted fallback:</strong> automatic fallback never reopens a muted microphone. Press <strong>Unmute and start hands-free</strong> explicitly when ready.</li><li><strong>Transcript not saved:</strong> the current page still holds its captions. Check workspace/session storage permissions. Calls store captions, not audio.</li></ul>
 <h2 id="privacy-and-security">Privacy and security</h2>
 <h3 id="what-leaves-your-computer">What leaves your computer</h3>
 <p>Compa runs on your computer, but it isn't offline:</p>
-<ul>
-<li>Your messages, attached images, and what the agent adds to the conversation,</li>
-</ul>
-<p>such as file contents or command output it read, go to the model provider that answers. You choose providers on the Models page. The free providers that <strong>Try free providers</strong> adds are third-party services with their own terms.</p>
-<ul>
-<li>Voice recordings go to the provider of your speech-to-text model; replies to</li>
-</ul>
-<p>be spoken go to the provider of your text-to-speech model.</p>
-<ul>
-<li>Live call audio, selected recent text history and verified backend updates go</li>
-</ul>
-<p>to the selected realtime provider. Known secrets are redacted from backend appends. Calls keep captions locally, without adding their call record to the reasoner's history or storing audio. GPT-Live starts with <code>store:false</code>; Gemini session resumption/storage is not enabled by Compa.</p>
-<ul>
-<li>Tools reach the internet when the agent uses them. Web search goes to the</li>
-</ul>
-<p>model's provider when it has its own search, and otherwise to the service set on <strong>Tools</strong> → <strong>Web Search</strong>; with no search API key set, that is Sogou. Reading a page fetches it from its site, and a command can do whatever it does.</p>
-<ul>
-<li>Chat apps you connect carry messages through their own servers. The skill</li>
-</ul>
-<p>hub contacts its registries when you search or install. <code>compa-kernel update</code> and the installers download from GitHub. MCP servers, modules and an extension app you add make their own connections.</p>
+<ul><li>Your messages, attached images, and what the agent adds to the conversation, such as file contents or command output it read, go to the model provider that answers. You choose providers on the Models page. The free providers that <strong>Try free providers</strong> adds are third-party services with their own terms.</li><li>Voice recordings go to the provider of your speech-to-text model; replies to be spoken go to the provider of your text-to-speech model.</li><li>Live call audio, selected recent text history and verified backend updates go to the selected realtime provider. Known secrets are redacted from backend appends. Calls keep captions locally, without adding their call record to the reasoner's history or storing audio. GPT-Live starts with <code>store:false</code>; Gemini session resumption/storage is not enabled by Compa.</li><li>Tools reach the internet when the agent uses them. Web search goes to the model's provider when it has its own search, and otherwise to the service set on <strong>Tools</strong> → <strong>Web Search</strong>; with no search API key set, that is Sogou. Reading a page fetches it from its site, and a command can do whatever it does.</li><li>Chat apps you connect carry messages through their own servers. The skill hub contacts its registries when you search or install. <code>compa-kernel update</code> and the installers download from GitHub. MCP servers, modules and an extension app you add make their own connections.</li></ul>
 <p>Before tool output goes to a model, Compa replaces the keys and tokens it has stored with <code>[FILTERED]</code>, unless you turn off <code>tools.filter_sensitive_data</code>.</p>
 <h3 id="where-your-data-and-secrets-are">Where your data and secrets are</h3>
 <p>Everything is in <code>~/.compa</code>:</p>
@@ -283,26 +140,7 @@
 <h3 id="lan-access-is-off-by-default">LAN access is off by default</h3>
 <p>The web UI listens only on this computer unless you start Compa with <code>-public</code> or <code>-host</code>, or turn on <strong>Enable LAN Access</strong>, and the gateway stays on this computer unless you set <code>gateway.host</code>. Read <a href="../install/#lan-access">LAN access</a> before you turn it on.</p>
 <h3 id="tools-run-as-you">Tools run as you</h3>
-<ul>
-<li>Tools and commands run with your user account's permissions. **Restrict to</li>
-</ul>
-<p>Workspace** (on by default) and the command blacklist check what the agent asks for, not what a program it starts does; see <a href="../use/#tools-and-the-workspace">Tools and the workspace</a>. With <code>isolation.enabled</code> in <code>config.json</code>, commands, process hooks and stdio MCP servers start isolated: on Linux with bubblewrap (<code>bwrap</code>), which shows them system folders read-only, <code>~/.compa</code> and the folders in <code>isolation.expose_paths</code>; on Windows with a restricted token. It isn't available on macOS.</p>
-<ul>
-<li>Turn tools off on the <strong>Tools</strong> page; <strong>Settings</strong> → <strong>Run Commands</strong> →</li>
-</ul>
-<p><strong>Allow Commands</strong> turns commands off.</p>
-<ul>
-<li><strong>Allow Remote Commands</strong> is on by default, so the browser chat and the chat</li>
-</ul>
-<p>apps you connect can run commands. A channel answers only the accounts in its <strong>Allow From</strong>, in direct messages (<a href="../use/#channels">Channels</a>), so whoever can write from one of those accounts can run commands on your computer. Turn <strong>Allow Remote Commands</strong> off, or add an <code>ask</code> rule for <code>exec</code> (<a href="../use/#approvals">Approvals</a>).</p>
-<ul>
-<li>The <code>message</code> tool can send to any chat on any connected channel, on</li>
-</ul>
-<p>WhatsApp from your own account. Set <code>tools.message.targets</code> to <code>current_chat</code> to keep it to the chat it is answering.</p>
-<ul>
-<li>Skills and modules are third-party content; install only ones you trust.</li>
-</ul>
-<p>Modules run as separate programs under your account.</p>
+<ul><li>Tools and commands run with your user account's permissions. <strong>Restrict to Workspace</strong> (on by default) and the command blacklist check what the agent asks for, not what a program it starts does; see <a href="../use/#tools-and-the-workspace">Tools and the workspace</a>. With <code>isolation.enabled</code> in <code>config.json</code>, commands, process hooks and stdio MCP servers start isolated: on Linux with bubblewrap (<code>bwrap</code>), which shows them system folders read-only, <code>~/.compa</code> and the folders in <code>isolation.expose_paths</code>; on Windows with a restricted token. It isn't available on macOS.</li><li>Turn tools off on the <strong>Tools</strong> page; <strong>Settings</strong> → <strong>Run Commands</strong> → <strong>Allow Commands</strong> turns commands off.</li><li><strong>Allow Remote Commands</strong> is on by default, so the browser chat and the chat apps you connect can run commands. A channel answers only the accounts in its <strong>Allow From</strong>, in direct messages (<a href="../use/#channels">Channels</a>), so whoever can write from one of those accounts can run commands on your computer. Turn <strong>Allow Remote Commands</strong> off, or add an <code>ask</code> rule for <code>exec</code> (<a href="../use/#approvals">Approvals</a>).</li><li>The <code>message</code> tool can send to any chat on any connected channel, on WhatsApp from your own account. Set <code>tools.message.targets</code> to <code>current_chat</code> to keep it to the chat it is answering.</li><li>Skills and modules are third-party content; install only ones you trust. Modules run as separate programs under your account.</li></ul>
     </article>
   </main>
   <footer class="doc-footer">

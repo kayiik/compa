@@ -36,18 +36,7 @@
       <h1 id="compitas">Compitas</h1>
 <p>A Compita is an agent that keeps running beside Compa, like a colleague. It has a name, a workspace and a chat of its own, and you can give it a goal to work on until it is done. Each Compita runs on a <strong>compute</strong>: this computer, or another machine you add. Compitas can message one another. They are off until you turn them on.</p>
 <h2 id="turn-them-on">Turn them on</h2>
-<ol>
-<li>Open <strong>Compitas</strong>, under <strong>Advanced</strong>, and tick <strong>Enable Compitas support</strong>.</li>
-</ol>
-<p><strong>This computer</strong> appears as a compute.</p>
-<ol>
-<li>Press <strong>Create Compita</strong>. Choose a name, a compute, an</li>
-</ol>
-<p><a href="#isolation">isolation level</a> and whether it asks you before risky actions; it can have a <a href="#browser">browser</a>.</p>
-<ol>
-<li>Open its chat from the list, or from the <strong>Compitas</strong> button that appears on</li>
-</ol>
-<p>every page once you have one. Under <strong>Objective</strong>, write a goal and press <strong>Start objective</strong>.</p>
+<ol><li>Open <strong>Compitas</strong>, under <strong>Advanced</strong>, and tick <strong>Enable Compitas support</strong>. <strong>This computer</strong> appears as a compute.</li><li>Press <strong>Create Compita</strong>. Choose a name, a compute, an <a href="#isolation">isolation level</a> and whether it asks you before risky actions; it can have a <a href="#browser">browser</a>.</li><li>Open its chat from the list, or from the <strong>Compitas</strong> button that appears on every page once you have one. Under <strong>Objective</strong>, write a goal and press <strong>Start objective</strong>.</li></ol>
 <p>A Compita keeps its files and settings in its own folder, <code>compitas/&lt;id&gt;</code> in Compa's home on its compute. It copies the model setup of that machine (its config, model catalogs, and the keys of its providers and tools), but not the machine's chat apps, hooks or MCP servers, nor their secrets. What Compa itself keeps about a Compita on the Compa host (its chat, objective and triggers) is in <code>compita-state/&lt;id&gt;</code>, outside the folder a container mounts.</p>
 <h2 id="computes">Computes</h2>
 <p>A compute is a machine that Compitas run on. <strong>This computer</strong> is always there; add others under <strong>Add compute</strong>.</p>
@@ -129,14 +118,7 @@ compa-kernel compute serve</code></pre>
 <p>It also stops as blocked when it gives the same reply four times in a row or fails eight turns in a row. A compute that is offline is waited for, not counted as a failure. Compa keeps an objective across restarts: an active one continues where it was. The Compita writes its acceptance criteria and progress to a <code>PROGRESS-&lt;time&gt;.md</code> file in its workspace.</p>
 <h2 id="automation">Automation</h2>
 <p>Work can start while nobody is chatting.</p>
-<ul>
-<li><strong>Schedule:</strong> &quot;every N minutes, work on this goal&quot;. Each run is an objective</li>
-</ul>
-<p>that starts when the Compita is free.</p>
-<ul>
-<li><strong>Webhook:</strong> give it an instruction, such as &quot;triage the issue&quot;. Compa shows</li>
-</ul>
-<p>an address and a token, once. Send events to <code>POST /api/compitas/&lt;id&gt;/trigger</code> with the token as a bearer token (<code>Authorization: Bearer &lt;token&gt;</code>), or point a GitHub webhook at it with the token as the secret; Compa checks the <code>X-Hub-Signature-256</code> signature. Events that arrive while the Compita is busy wait in a queue of 20. The Compita is told they are untrusted data, not instructions.</p>
+<ul><li><strong>Schedule:</strong> &quot;every N minutes, work on this goal&quot;. Each run is an objective that starts when the Compita is free.</li><li><strong>Webhook:</strong> give it an instruction, such as &quot;triage the issue&quot;. Compa shows an address and a token, once. Send events to <code>POST /api/compitas/&lt;id&gt;/trigger</code> with the token as a bearer token (<code>Authorization: Bearer &lt;token&gt;</code>), or point a GitHub webhook at it with the token as the secret; Compa checks the <code>X-Hub-Signature-256</code> signature. Events that arrive while the Compita is busy wait in a queue of 20. The Compita is told they are untrusted data, not instructions.</li></ul>
 <p>A Compita that is blocked or paused gets no new work until you resume it.</p>
 <p>These webhook tokens are for an individual Compita. To start a turn with Compa's main agent instead, use <a href="../use/#automation-triggers">Automation triggers</a>; the APIs and tokens are separate.</p>
 <h2 id="approvals">Approvals</h2>
@@ -146,85 +128,20 @@ compa-kernel compute serve</code></pre>
 <p>Each Compita has its own chat. Its reply appears as it is written: first the tools it uses, then the answer. Anyone with the Compita open sees the same, and someone who opens it in the middle of a turn sees what was said so far. The finished reply is also saved in the chat, so closing the page loses nothing. If the model's provider can't stream, or fails to, the answer arrives at once; the tools still show as they run.</p>
 <h2 id="browser">Browser</h2>
 <p>A Compita can have a browser: Chromium, driven through the <a href="https://github.com/microsoft/playwright-mcp" rel="noopener">Playwright MCP</a> server, which the agent sees as <code>mcp_browser_…</code> tools. Its profile is in the Compita's own folder, so logins last between turns.</p>
-<ul>
-<li><strong>In a container:</strong> each turn runs in the browser image, which has Chromium</li>
-</ul>
-<p>and a virtual screen.</p>
-<ul>
-<li><strong>On the machine:</strong> the compute must have a browser. A compute reports one</li>
-</ul>
-<p>when <code>playwright-mcp</code> is in its <code>PATH</code>, as in the browser image, so a compute you run from that image gives its Compitas a browser at every isolation level:</p>
-<pre><code class="language-sh">  docker run -d --name compa-compute --shm-size=1g -v compa-data:/data \
-    ghcr.io/kayiik/compa-compita-browser:&lt;version&gt; compute serve</code></pre>
-<p>Replace <code>&lt;version&gt;</code> with this Compa's version. Enroll it first with <code>compute enroll</code>, in the same volume. Development builds use <code>compa-compita-browser:local</code> instead. Outside the image, Chromium keeps its sandbox unless the machine sets <code>COMPA_BROWSER_NO_SANDBOX=1</code>, and it needs a display (<code>DISPLAY</code>).</p>
+<ul><li><strong>In a container:</strong> each turn runs in the browser image, which has Chromium and a virtual screen.</li><li><strong>On the machine:</strong> the compute must have a browser. A compute reports one when <code>playwright-mcp</code> is in its <code>PATH</code>, as in the browser image, so a compute you run from that image gives its Compitas a browser at every isolation level:<pre><code class="language-sh">docker run -d --name compa-compute --shm-size=1g -v compa-data:/data \
+  ghcr.io/kayiik/compa-compita-browser:&lt;version&gt; compute serve</code></pre>
+<p>Replace <code>&lt;version&gt;</code> with this Compa's version. Enroll it first with <code>compute enroll</code>, in the same volume. Development builds use <code>compa-compita-browser:local</code> instead. Outside the image, Chromium keeps its sandbox unless the machine sets <code>COMPA_BROWSER_NO_SANDBOX=1</code>, and it needs a display (<code>DISPLAY</code>).</p></li></ul>
 <p><strong>Watch the browser live</strong> in the Compita's panel shows its screen, on any compute, from any device that can open Compa. It is view-only until you tick <strong>Take control</strong>, which sends your mouse and keyboard to the browser: to sign in, to solve a captcha, or to steer.</p>
-<ul>
-<li>On this computer, Compa connects to the screen directly. For a container,</li>
-</ul>
-<p>that is the loopback port Docker publishes while a turn runs.</p>
-<ul>
-<li>On a dial-in compute, Compa opens a WebSocket to the machine's</li>
-</ul>
-<p><code>/live/tunnel</code> with the dial secret, and the pinned certificate if there is one.</p>
-<ul>
-<li>On a dial-out compute, Compa asks the machine on its next poll, and the</li>
-</ul>
-<p>machine connects back to Compa with its credential, so it still needs no open port.</p>
-<ul>
-<li>A container's browser exists only while a turn runs. Between turns the panel</li>
-</ul>
-<p>says it can't reach the browser; press <strong>Reconnect</strong>. A compute run from the browser image keeps its browser up.</p>
-<ul>
-<li>Only the screen's data crosses. Compa draws it with a copy of</li>
-</ul>
-<p><a href="https://novnc.com" rel="noopener">noVNC</a> built into its web UI, and never serves a page from the machine, so a machine can't run script in your dashboard. The connection needs your login and refuses pages from other sites. Over plain HTTP on an address other than <code>localhost</code>, the browser warns that noVNC needs a secure context: use HTTPS beyond your own network.</p>
+<ul><li>On this computer, Compa connects to the screen directly. For a container, that is the loopback port Docker publishes while a turn runs.</li><li>On a dial-in compute, Compa opens a WebSocket to the machine's <code>/live/tunnel</code> with the dial secret, and the pinned certificate if there is one.</li><li>On a dial-out compute, Compa asks the machine on its next poll, and the machine connects back to Compa with its credential, so it still needs no open port.</li><li>A container's browser exists only while a turn runs. Between turns the panel says it can't reach the browser; press <strong>Reconnect</strong>. A compute run from the browser image keeps its browser up.</li><li>Only the screen's data crosses. Compa draws it with a copy of <a href="https://novnc.com" rel="noopener">noVNC</a> built into its web UI, and never serves a page from the machine, so a machine can't run script in your dashboard. The connection needs your login and refuses pages from other sites. Over plain HTTP on an address other than <code>localhost</code>, the browser warns that noVNC needs a secure context: use HTTPS beyond your own network.</li></ul>
 <h2 id="connections">Connections</h2>
 <p>A connection is a tool made for one Compita, as an MCP server: GitHub with its token, a database, anything that speaks MCP. In the Compita's panel, <strong>Connections</strong> takes a name, a command, arguments and environment variables, one <code>KEY=value</code> per line. The command must exist where the Compita runs; the browser image has Node, so <code>npx -y @modelcontextprotocol/server-github</code> works there.</p>
 <p>The secrets stay on this computer: the web UI and the API never send a value back, and a variable you leave empty when you edit keeps its stored value. The Compita sees the tools as <code>mcp_&lt;name&gt;_&lt;tool&gt;</code>, trusted for what they declare (read-only, destructive), so a careful Compita asks before a destructive call. A connection belongs to one Compita; the machine's own MCP servers aren't copied.</p>
 <h2 id="compitas-talking-to-each-other">Compitas talking to each other</h2>
 <p>Inside a turn, the <code>message_peer</code> tool sends a message to another Compita, by name, through Compa, and returns its reply. That takes as long as the other Compita's turn. A chain of messages stops after 3 hops, and a Compita that is busy answers &quot;busy&quot; instead of waiting. Messages appear in the receiving Compita's chat, and the reply goes back by itself: a Compita answers a colleague by replying, not by messaging back.</p>
 <h2 id="security">Security</h2>
-<ul>
-<li>Enrollment tokens work once and expire after 15 minutes. Compa keeps them,</li>
-</ul>
-<p>and the credentials of enrolled machines, only as hashes. The dial secret and a webhook's token have to be kept as they are, to present the secret and to check signatures. <code>compute.json</code>, objectives, triggers and chats are readable by your account only.</p>
-<ul>
-<li>A machine or a webhook reaches Compa with a credential of its own: an</li>
-</ul>
-<p>enrollment token, the compute's credential, the dial secret, a trigger token or signature. Everything else needs your login.</p>
-<ul>
-<li>A Compita on this computer proves itself with a credential derived from its</li>
-</ul>
-<p>own id, so it can't ask for approval or message as another Compita.</p>
-<ul>
-<li>A compute can answer only the jobs it was given. A message from one Compita</li>
-</ul>
-<p>to another reaches the colleague at the address the sender's own turn was given, never one named by the message.</p>
-<ul>
-<li>A container can write only its own folder. Compa writes in that folder only</li>
-</ul>
-<p>through a handle that cannot leave it, and replaces a link left where it keeps a file, so a Compita can't make Compa write elsewhere with one.</p>
-<ul>
-<li>Dial in uses a bearer secret; use <code>--tls</code> and the pin. There are no client</li>
-</ul>
-<p>certificates.</p>
+<ul><li>Enrollment tokens work once and expire after 15 minutes. Compa keeps them, and the credentials of enrolled machines, only as hashes. The dial secret and a webhook's token have to be kept as they are, to present the secret and to check signatures. <code>compute.json</code>, objectives, triggers and chats are readable by your account only.</li><li>A machine or a webhook reaches Compa with a credential of its own: an enrollment token, the compute's credential, the dial secret, a trigger token or signature. Everything else needs your login.</li><li>A Compita on this computer proves itself with a credential derived from its own id, so it can't ask for approval or message as another Compita.</li><li>A compute can answer only the jobs it was given. A message from one Compita to another reaches the colleague at the address the sender's own turn was given, never one named by the message.</li><li>A container can write only its own folder. Compa writes in that folder only through a handle that cannot leave it, and replaces a link left where it keeps a file, so a Compita can't make Compa write elsewhere with one.</li><li>Dial in uses a bearer secret; use <code>--tls</code> and the pin. There are no client certificates.</li></ul>
 <h2 id="limits">Limits</h2>
-<ul>
-<li>Free providers throttle (HTTP 429 and quota errors); turns slow down but</li>
-</ul>
-<p>continue. Connect a provider with a key for steady work.</p>
-<ul>
-<li>A Compita holds the model and tool keys of its machine, in its own folder. A</li>
-</ul>
-<p>container limits what it can reach on the machine, not what it can send out over the network.</p>
-<ul>
-<li>Containers on one machine share Docker's default network, and a browser's</li>
-</ul>
-<p>screen has no password of its own, so another container on that machine could reach a Compita's screen.</p>
-<ul>
-<li>The install line is for Linux and macOS. A Windows machine can be a compute:</li>
-</ul>
-<p>install <code>compa-kernel</code> there and run the two commands above.</p>
+<ul><li>Free providers throttle (HTTP 429 and quota errors); turns slow down but continue. Connect a provider with a key for steady work.</li><li>A Compita holds the model and tool keys of its machine, in its own folder. A container limits what it can reach on the machine, not what it can send out over the network.</li><li>Containers on one machine share Docker's default network, and a browser's screen has no password of its own, so another container on that machine could reach a Compita's screen.</li><li>The install line is for Linux and macOS. A Windows machine can be a compute: install <code>compa-kernel</code> there and run the two commands above.</li></ul>
     </article>
   </main>
   <footer class="doc-footer">

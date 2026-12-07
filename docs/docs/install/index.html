@@ -128,13 +128,7 @@ compa -console -no-browser</code></pre>
 <p>Both listen only on this computer by default.</p>
 <h2 id="lan-access">LAN access</h2>
 <p>To open Compa from another device, start it with <code>compa -public</code>, or turn on <strong>Settings</strong> → <strong>Compa app</strong> → <strong>Enable LAN Access</strong> and restart. Then open <code>http://&lt;this computer's address&gt;:18800</code> there.</p>
-<ul>
-<li>Set the password first. With LAN access on, Compa doesn't start without one.</li>
-<li>Compa serves plain HTTP: use LAN access only on a network you trust.</li>
-<li>Only the web UI opens to the network; the gateway stays on this computer.</li>
-<li><strong>Allowed Network CIDRs</strong> limits which addresses can connect; **Allowed</li>
-</ul>
-<p>Hosts** adds names, such as a reverse proxy's.</p>
+<ul><li>Set the password first. With LAN access on, Compa doesn't start without one.</li><li>Compa serves plain HTTP: use LAN access only on a network you trust.</li><li>Only the web UI opens to the network; the gateway stays on this computer.</li><li><strong>Allowed Network CIDRs</strong> limits which addresses can connect; <strong>Allowed Hosts</strong> adds names, such as a reverse proxy's.</li></ul>
 <p>Without LAN access, forward the port over SSH and open http://127.0.0.1:18800:</p>
 <pre><code class="language-sh">ssh -L 18800:127.0.0.1:18800 you@the-computer-running-compa</code></pre>
 <h2 id="run-in-a-container">Run in a container</h2>

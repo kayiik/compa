@@ -37,7 +37,7 @@
 <p><code>github.com/kayiik/compa/pkg/agent</code> is the agent runtime Compa runs: the agent loop with its tools, skills, sessions and model resolution. You can run it inside your own Go program, with no web UI and no second process. It needs Go 1.26.9 or later.</p>
 <pre><code class="language-sh">go get github.com/kayiik/compa</code></pre>
 <h2 id="a-minimal-program">A minimal program</h2>
-<p>This runs one turn on the models connected in Compa. It is the body of <code>ExampleNewAgentLoop</code> in <a href="../pkg/agent/example<em>embed</em>test.go"><code>pkg/agent/example_embed_test.go</code></a>, which <code>go vet</code> and <code>go test</code> compile.</p>
+<p>This runs one turn on the models connected in Compa. It is the body of <code>ExampleNewAgentLoop</code> in <a href="https://github.com/kayiik/compa/blob/main/pkg/agent/example_embed_test.go" rel="noopener"><code>pkg/agent/example_embed_test.go</code></a>, which <code>go vet</code> and <code>go test</code> compile.</p>
 <pre><code class="language-go">package main
 
 import (
@@ -97,13 +97,7 @@ func main() {
 <p><code>NewAgentLoop(cfg, msgBus, provider, opts...)</code> builds the loop; <code>ProcessDirect(ctx, content, sessionKey)</code> runs one turn, tools included, and returns the reply text. Call <code>Close</code> when you're done.</p>
 <h2 id="how-the-model-is-chosen">How the model is chosen</h2>
 <p>A turn runs on a model selection, which is either:</p>
-<ul>
-<li>an exact target, <code>instance-id/model-id</code>: one model of one provider</li>
-</ul>
-<p>connection. The instance ID is the connection's name, such as <code>openai</code>; or</p>
-<ul>
-<li>the name of a model route, which tries its models in order.</li>
-</ul>
+<ul><li>an exact target, <code>instance-id/model-id</code>: one model of one provider connection. The instance ID is the connection's name, such as <code>openai</code>; or</li><li>the name of a model route, which tries its models in order.</li></ul>
 <p>The loop uses <code>cfg.Agents.Defaults.ModelName</code>, the default model set on Compa's Models page or with <code>compa-kernel model</code>. Set that field before <code>NewAgentLoop</code> to use another selection.</p>
 <p>With a nil provider, selections resolve against the config's provider connections and routes (<code>provider_instances</code>, <code>model_routes</code>), the model lists Compa saved in <code>model_catalogs.json</code>, and the keys in <code>auth.json</code>, all in the same Compa home; an exact target's model must be in its connection's saved list. Connecting providers in the web UI, or with <code>compa-kernel auth login</code> or <code>compa-kernel model auto-free</code>, fills these in. <code>DefaultModelStatus</code> reports early when the selection doesn't resolve; otherwise the turn fails with the same error.</p>
 <p>To bring your own model instead, pass a <code>providers.LLMProvider</code> (the <code>Chat</code> and <code>GetDefaultModel</code> methods from <code>pkg/providers</code>) as the third argument. It then answers the default selection directly, without resolution.</p>
@@ -188,26 +182,7 @@ requireTools: true
 Instructions for the agent.</code></pre>
 <p>Check for <code>agent.ErrToolsRequired</code> with <code>errors.Is</code> on the error <code>ProcessDirect</code> returns. The system prompt is cached and rebuilt when <code>AGENT.md</code> changes; <code>requireTools</code>, like <code>tools</code> and <code>model</code>, is read when the loop creates the agent.</p>
 <h2 id="more">More</h2>
-<ul>
-<li><a href="../pkg/agent/example<em>embed</em>test.go"><code>pkg/agent/example_embed_test.go</code></a>: the</li>
-</ul>
-<p>examples above.</p>
-<ul>
-<li><a href="../pkg/agent/external<em>consumer</em>test.go"><code>pkg/agent/external_consumer_test.go</code></a>:</li>
-</ul>
-<p>the tool interfaces used from outside the package.</p>
-<ul>
-<li><a href="../pkg/agent/artifact<em>event</em>test.go"><code>pkg/agent/artifact_event_test.go</code></a>: a</li>
-</ul>
-<p>loop with an injected provider and a runtime event bus (<code>agent.WithRuntimeEvents</code>).</p>
-<ul>
-<li><a href="../pkg/agent/kernel<em>boundary</em>test.go"><code>pkg/agent/kernel_boundary_test.go</code></a>:</li>
-</ul>
-<p>checks that <code>pkg/agent</code> imports nothing from <code>internal/</code>, <code>web/</code> or <code>cmd/</code>, so other modules can import it.</p>
-<ul>
-<li><a href="../cmd/compa-kernel/internal/agent/helpers.go"><code>cmd/compa-kernel/internal/agent/helpers.go</code></a>:</li>
-</ul>
-<p>how <code>compa-kernel agent</code> wires the same pieces.</p>
+<ul><li><a href="https://github.com/kayiik/compa/blob/main/pkg/agent/example_embed_test.go" rel="noopener"><code>pkg/agent/example_embed_test.go</code></a>: the examples above.</li><li><a href="https://github.com/kayiik/compa/blob/main/pkg/agent/external_consumer_test.go" rel="noopener"><code>pkg/agent/external_consumer_test.go</code></a>: the tool interfaces used from outside the package.</li><li><a href="https://github.com/kayiik/compa/blob/main/pkg/agent/artifact_event_test.go" rel="noopener"><code>pkg/agent/artifact_event_test.go</code></a>: a loop with an injected provider and a runtime event bus (<code>agent.WithRuntimeEvents</code>).</li><li><a href="https://github.com/kayiik/compa/blob/main/pkg/agent/kernel_boundary_test.go" rel="noopener"><code>pkg/agent/kernel_boundary_test.go</code></a>: checks that <code>pkg/agent</code> imports nothing from <code>internal/</code>, <code>web/</code> or <code>cmd/</code>, so other modules can import it.</li><li><a href="https://github.com/kayiik/compa/blob/main/cmd/compa-kernel/internal/agent/helpers.go" rel="noopener"><code>cmd/compa-kernel/internal/agent/helpers.go</code></a>: how <code>compa-kernel agent</code> wires the same pieces.</li></ul>
     </article>
   </main>
   <footer class="doc-footer">

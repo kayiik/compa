@@ -39,56 +39,15 @@
 <p>The <strong>Settings</strong> page opens with the everyday settings. Turn on <strong>Show advanced settings</strong> there to see the rest: everything else this guide names under <strong>Settings</strong>, and <strong>Raw Config</strong>.</p>
 <h2 id="password">Password</h2>
 <p>The first time, Compa asks you to set a password of at least 8 characters. Only the setup link Compa opens, or prints when it runs in a terminal, can set it; if you closed the page, choose <strong>Open Console</strong> in the tray menu. When Compa opens your browser itself, it signs you in. Restarting Compa signs every browser out.</p>
-<ul>
-<li>Change it: <strong>Settings</strong> → <strong>Compa app</strong> → <strong>Login Password</strong>.</li>
-<li>Sign out every browser: the sign-out button in the top bar → **Sign out</li>
-</ul>
-<p>everywhere**.</p>
-<ul>
-<li>Forgot it: see <a href="../troubleshooting/#forgot-the-password">Troubleshooting</a>.</li>
-</ul>
+<ul><li>Change it: <strong>Settings</strong> → <strong>Compa app</strong> → <strong>Login Password</strong>.</li><li>Sign out every browser: the sign-out button in the top bar → <strong>Sign out everywhere</strong>.</li><li>Forgot it: see <a href="../troubleshooting/#forgot-the-password">Troubleshooting</a>.</li></ul>
 <h2 id="models">Models</h2>
 <p>Compa needs at least one model. On <strong>Models</strong> → <strong>Providers</strong>:</p>
-<ul>
-<li><strong>Try free providers</strong> (under <strong>Models in Chat</strong>) tests the free providers</li>
-</ul>
-<p>that need no key, such as Kilo Code, LLM7.io and Pollinations.ai, and adds those that answer. They are third-party services: what you send goes to them, and they can be busy or stop answering.</p>
-<ul>
-<li><strong>API key:</strong> pick a provider such as OpenAI, Anthropic, Google Gemini,</li>
-</ul>
-<p>OpenRouter, Groq or Mistral AI, paste your key and press <strong>Connect provider</strong>.</p>
-<ul>
-<li><strong>Local &amp; self-hosted:</strong> Ollama, LM Studio or LocalAI. Start the server, pick</li>
-</ul>
-<p>its card, check the address and connect.</p>
-<ul>
-<li><strong>Custom OpenAI-compatible</strong> or <strong>Custom Anthropic-compatible:</strong> any other</li>
-</ul>
-<p>server that speaks one of those APIs.</p>
-<ul>
-<li><strong>Extension:</strong> a separate app on your computer that serves more providers.</li>
-</ul>
-<p>Under <strong>Extension</strong>, press <strong>Connect</strong> and enter the app's address and its shared secret. Its providers then appear as cards, where you <strong>Sign in</strong> or <strong>Paste token</strong>.</p>
+<ul><li><strong>Try free providers</strong> (under <strong>Models in Chat</strong>) tests the free providers that need no key, such as Kilo Code, LLM7.io and Pollinations.ai, and adds those that answer. They are third-party services: what you send goes to them, and they can be busy or stop answering.</li><li><strong>API key:</strong> pick a provider such as OpenAI, Anthropic, Google Gemini, OpenRouter, Groq or Mistral AI, paste your key and press <strong>Connect provider</strong>.</li><li><strong>Local &amp; self-hosted:</strong> Ollama, LM Studio or LocalAI. Start the server, pick its card, check the address and connect.</li><li><strong>Custom OpenAI-compatible</strong> or <strong>Custom Anthropic-compatible:</strong> any other server that speaks one of those APIs.</li><li><strong>Extension:</strong> a separate app on your computer that serves more providers. Under <strong>Extension</strong>, press <strong>Connect</strong> and enter the app's address and its shared secret. Its providers then appear as cards, where you <strong>Sign in</strong> or <strong>Paste token</strong>.</li></ul>
 <p>Open a connected card to <strong>Add to Chat</strong> its models, <strong>Test connection</strong>, <strong>Refresh models</strong>, <strong>Edit</strong> or <strong>Remove</strong> it. <strong>Advanced options</strong> on a connection set its proxy, request timeout, rate limit, thinking level and more.</p>
 <p><strong>Default model.</strong> The default model answers every chat that doesn't pick one. Set it with <strong>Set as default</strong> next to a model or a route. The first model you add to Chat becomes the default if none is set.</p>
 <p><strong>Routes.</strong> A route is an ordered list of models: when one fails, the next one answers. On <strong>Models &amp; Routes</strong>, press <strong>Add route</strong>, add models and order them. A route can be the default model.</p>
 <h2 id="chat">Chat</h2>
-<ul>
-<li><strong>New Chat</strong> starts a conversation; <strong>History</strong> reopens or deletes earlier</li>
-</ul>
-<p>ones.</p>
-<ul>
-<li>The menu at the top picks this chat's model. The <strong>Module</strong> menu points the</li>
-</ul>
-<p>agent at an installed module.</p>
-<ul>
-<li>Attach images with <strong>Add images</strong>, or drop or paste them.</li>
-<li><strong>Reasoning and tool calls</strong> shows or hides the model's reasoning and the</li>
-</ul>
-<p>tools it called.</p>
-<ul>
-<li>Enter sends; Shift + Enter starts a new line.</li>
-</ul>
+<ul><li><strong>New Chat</strong> starts a conversation; <strong>History</strong> reopens or deletes earlier ones.</li><li>The menu at the top picks this chat's model. The <strong>Module</strong> menu points the agent at an installed module.</li><li>Attach images with <strong>Add images</strong>, or drop or paste them.</li><li><strong>Reasoning and tool calls</strong> shows or hides the model's reasoning and the tools it called.</li><li>Enter sends; Shift + Enter starts a new line.</li></ul>
 <h3 id="tools-and-the-workspace">Tools and the workspace</h3>
 <p>Compa reads, writes and edits files, runs shell commands, searches the web and reads pages, schedules reminders and recurring jobs, and finds and installs skills. Scheduled jobs run while Compa runs. The <strong>Tools</strong> page turns each tool on or off.</p>
 <p>File tools work in the workspace, <code>~/.compa/workspace</code> by default (<strong>Settings</strong> → <strong>Agent</strong> → <strong>Workspace Directory</strong>). With <strong>Restrict to Workspace</strong> on, the default, they refuse paths outside it, except Compa's attachment and skill folders and the paths <code>tools.allow_read_paths</code> and <code>tools.allow_write_paths</code> match (regular expressions on the full path). Commands start in the workspace and run as your user account: the restriction is a guard, not a sandbox. <strong>Settings</strong> → <strong>Run Commands</strong> controls commands.</p>
@@ -112,13 +71,7 @@
 <p>The <code>message</code> tool sends to any chat on a connected channel, not only the one the agent is answering: for example, a WhatsApp contact, from your account. To keep it to the current chat, set <strong>Send To</strong> on its card on the <strong>Tools</strong> page to <strong>Current chat</strong> (<code>tools.message.targets: &quot;current_chat&quot;</code>). To be asked first, add an <code>ask</code> rule for <code>message</code> (see <a href="#approvals">Approvals</a>).</p>
 <h3 id="mcp-servers">MCP servers</h3>
 <p>MCP servers add tools from other programs. Turn on <strong>Settings</strong> → <strong>MCP</strong> → <strong>Enable MCP</strong> and add a server there, or run <a href="../cli/#mcp"><code>compa-kernel mcp add</code></a>. A new or changed server starts when the gateway restarts. Two settings are only in <code>config.json</code> and on the command line:</p>
-<ul>
-<li><code>trusted</code> (off by default): Compa believes the server's tool annotations,</li>
-</ul>
-<p>such as read-only, so <a href="#approvals">approval rules</a> can match them.</p>
-<ul>
-<li><code>cwd</code>: the folder a stdio server starts in; by default, the workspace.</li>
-</ul>
+<ul><li><code>trusted</code> (off by default): Compa believes the server's tool annotations, such as read-only, so <a href="#approvals">approval rules</a> can match them.</li><li><code>cwd</code>: the folder a stdio server starts in; by default, the workspace.</li></ul>
 <p>The agent sees a server's tools as <code>mcp_&lt;server&gt;_&lt;tool&gt;</code>. A call fails after 5 minutes; <code>tools.mcp.call_timeout_seconds</code>, or a server's own <code>call_timeout_seconds</code>, changes that.</p>
 <h3 id="approvals">Approvals</h3>
 <p><code>tools.approval</code> decides each tool call: run it, ask you, refuse it, or hide the tool from the agent. The defaults:</p>
@@ -153,7 +106,7 @@
 </tr>
 </tbody></table></div>
 <p><code>tool</code> and <code>source</code> take <code>*</code> and <code>?</code> wildcards. Annotations count only from a <code>trusted</code> server; other servers' tools count as <code>destructive</code> and <code>open_world</code>.</p>
-<p><code>action</code> is <code>allow</code>, <code>ask</code>, <code>deny</code> or <code>hide</code> (the agent isn't offered the tool). For <code>ask</code>, Compa posts the request in a chat, and waits up to 10 minutes. In the web chat it shows as a card naming the tool and what it wants to do, with the call's arguments behind Details: approve or deny it there. In other chats it arrives as text, such as `<code>Approve running: </code>df -h<code>? Reply /approve k7m2qp or /deny k7m2qp</code><code>. A request from your message is asked in that chat; one from a scheduled job or the heartbeat in the chat you last wrote to Compa from. A copy also goes to the enabled webhooks, but you answer in your chat. Interactive </code>compa-kernel agent` asks in the terminal. If Compa restarts while it waits for you, your chat is told the request was cancelled.</p>
+<p><code>action</code> is <code>allow</code>, <code>ask</code>, <code>deny</code> or <code>hide</code> (the agent isn't offered the tool). For <code>ask</code>, Compa posts the request in a chat, and waits up to 10 minutes. In the web chat it shows as a card naming the tool and what it wants to do, with the call's arguments behind Details: approve or deny it there. In other chats it arrives as text, such as <code>Approve running: `df -h`? Reply /approve k7m2qp or /deny k7m2qp</code>. A request from your message is asked in that chat; one from a scheduled job or the heartbeat in the chat you last wrote to Compa from. A copy also goes to the enabled webhooks, but you answer in your chat. Interactive <code>compa-kernel agent</code> asks in the terminal. If Compa restarts while it waits for you, your chat is told the request was cancelled.</p>
 <p><strong>Settings</strong> → <strong>Approvals</strong> edits the rules; saving applies them at once. A <code>rules</code> list you write replaces the defaults, so keep the ones you want:</p>
 <pre><code class="language-json">&quot;rules&quot;: [
   {&quot;tool&quot;: &quot;exec&quot;, &quot;origin&quot;: [&quot;chat&quot;, &quot;cron&quot;], &quot;action&quot;: &quot;ask&quot;},
@@ -191,29 +144,12 @@ Reply with one line per question, or the answers separated by &quot;;&quot; (e.g
 <p>Calls use a realtime voice model while the normal chat agent does the work. On <strong>Voice</strong> → <strong>Calls</strong>, choose a connected Gemini or OpenAI provider and enter its Live model ID. For example, a Gemini native-audio model can use voice <code>Puck</code>; the model and voice must be supported by your account. Calls are configured independently of speech-to-text and text-to-speech. Leave <strong>Call provider</strong> at <strong>Calls off</strong> to hide the Call button.</p>
 <p>Save the settings. <strong>Test connection</strong> saves them and opens and closes a short provider session; it uses that provider's quota/billing. <strong>Call limits and fallback</strong> sets the maximum duration (30 minutes by default), idle timeout (120 seconds), failure behavior and an explicit protocol override for custom endpoints. A chat model is still needed for delegated work.</p>
 <p>In Chat, press <strong>Call</strong>. Allow microphone access and wait for <strong>Listening</strong>. The panel shows both speakers' captions and actual task status; delegated requests and the agent's replies appear in the same conversation.</p>
-<ul>
-<li><strong>Mute / Unmute</strong>, or Space outside an input/control, gates your microphone.</li>
-<li><strong>Stop task</strong> asks for confirmation and stops the chat task; it stays</li>
-</ul>
-<p><strong>Stopping…</strong> until the gateway acknowledges the cancellation.</p>
-<ul>
-<li><strong>End call</strong>, or Escape outside a dialog/input, closes voice. Any independent</li>
-</ul>
-<p>running task continues in the chat.</p>
-<ul>
-<li>Tool approvals remain on their chat cards. Spoken approval never authorizes</li>
-</ul>
-<p>a tool. Questions can be answered by voice or on their card.</p>
+<ul><li><strong>Mute / Unmute</strong>, or Space outside an input/control, gates your microphone.</li><li><strong>Stop task</strong> asks for confirmation and stops the chat task; it stays <strong>Stopping…</strong> until the gateway acknowledges the cancellation.</li><li><strong>End call</strong>, or Escape outside a dialog/input, closes voice. Any independent running task continues in the chat.</li><li>Tool approvals remain on their chat cards. Spoken approval never authorizes a tool. Questions can be answered by voice or on their card.</li></ul>
 <p>If configured, a provider failure switches to hands-free when both dictation and spoken replies are available. A muted microphone stays muted: starting hands-free then requires <strong>Unmute and start hands-free</strong>. Voice-only mode handoffs do not cancel independent work. Failed starts keep their cause visible so you can check permission, devices, provider credentials or quota and retry.</p>
 <p>After the call, a collapsed <strong>Call · duration</strong> item holds its captions. Calls store no audio. Their records are separate from agent history and are removed when you delete the chat, including when a call is still finishing. Changing chats ends the old call; it cannot reconnect or replay tasks in the new one.</p>
 <h2 id="channels">Channels</h2>
 <p>Talk to Compa from outside the browser:</p>
-<ul>
-<li><strong>Web chat:</strong> the <strong>Chat</strong> page. No setup.</li>
-<li><strong>WhatsApp:</strong> Compa is a linked device of your account.</li>
-<li><strong>Slack:</strong> a Slack app's bot that you message directly.</li>
-<li><strong>Slack webhook</strong> and <strong>Teams webhook:</strong> send only, for notifications.</li>
-</ul>
+<ul><li><strong>Web chat:</strong> the <strong>Chat</strong> page. No setup.</li><li><strong>WhatsApp:</strong> Compa is a linked device of your account.</li><li><strong>Slack:</strong> a Slack app's bot that you message directly.</li><li><strong>Slack webhook</strong> and <strong>Teams webhook:</strong> send only, for notifications.</li></ul>
 <p>On <strong>Channels</strong>, pick one, fill in its fields, turn on <strong>Enable channel</strong> and save. If Compa says <strong>Gateway restart required</strong>, choose <strong>Restart gateway</strong> in the status menu at the top.</p>
 <h3 id="who-compa-answers">Who Compa answers</h3>
 <p>Compa answers only you: the accounts in a channel's <strong>Allow From</strong>, in direct messages. It ignores group chats, rooms and threads.</p>
@@ -221,19 +157,12 @@ Reply with one line per question, or the answers separated by &quot;;&quot; (e.g
 <p>Whoever can write from an account in <strong>Allow From</strong> can use Compa and its tools, including commands (<strong>Settings</strong> → <strong>Run Commands</strong> → <strong>Allow Remote Commands</strong>, on by default). To be asked first, add an <code>ask</code> rule for <code>exec</code> from <code>chat</code>.</p>
 <h3 id="whatsapp">WhatsApp</h3>
 <p>Link your account in either way:</p>
-<ul>
-<li>On <strong>Channels</strong> → <strong>WhatsApp</strong>, press <strong>Link WhatsApp</strong> and scan the QR code.</li>
-<li>In a terminal, run <code>compa-kernel auth whatsapp</code>, scan the QR code, then</li>
-</ul>
-<p>restart the gateway.</p>
+<ul><li>On <strong>Channels</strong> → <strong>WhatsApp</strong>, press <strong>Link WhatsApp</strong> and scan the QR code.</li><li>In a terminal, run <code>compa-kernel auth whatsapp</code>, scan the QR code, then restart the gateway.</li></ul>
 <p>To scan, in WhatsApp on your phone choose <strong>Settings</strong> → <strong>Linked devices</strong> → <strong>Link a device</strong>.</p>
 <p>Compa answers your &quot;message yourself&quot; chat. If you link it to a separate number, it also answers the numbers in <strong>Allow From</strong>, written like <code>15550003333</code>. Your own messages in other chats are never taken as instructions. Photos, voice notes, audio, video and documents up to 50 MB reach the agent; replies are text. Until an account is linked, the channel stays idle and the log says so.</p>
 <h3 id="slack">Slack</h3>
 <p>Compa uses Socket Mode, so it needs no public address. It needs both tokens from your Slack app:</p>
-<ul>
-<li><strong>Bot Token</strong>, starting with <code>xoxb-</code>.</li>
-<li><strong>App Token</strong>, starting with <code>xapp-</code>, with the <code>connections:write</code> scope.</li>
-</ul>
+<ul><li><strong>Bot Token</strong>, starting with <code>xoxb-</code>.</li><li><strong>App Token</strong>, starting with <code>xapp-</code>, with the <code>connections:write</code> scope.</li></ul>
 <p>Message the bot directly, then approve yourself under <strong>Pairing Requests</strong>.</p>
 <h3 id="webhooks-and-notifications">Webhooks and notifications</h3>
 <p>Results of scheduled jobs, heartbeat messages and approval requests go to your chat, and a copy goes to every enabled Slack or Teams webhook. Add a webhook in <code>config.json</code> under <code>channel_list</code>, with an <code>https</code> URL as its <code>default</code> target:</p>

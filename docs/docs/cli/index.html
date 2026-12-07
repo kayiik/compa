@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Command line - Compa documentation</title>
-  <meta name="description" content="Compa installs two programs:">
+  <meta name="description" content="Both keep their state in ~/.compa. Set COMPA_HOME to use another folder, or COMPA_CONFIG to use another config file; other variables are under Environment variables.">
   <meta name="theme-color" content="#F7F5EF">
   <link rel="icon" type="image/svg+xml" href="./compa-mark.svg">
   <link rel="stylesheet" href="../../landing.css">
@@ -35,11 +35,7 @@
       <nav class="doc-toc" aria-label="On this page"><a href="#compa">compa</a><a href="#compa-kernel">compa-kernel</a><a href="#environment-variables">Environment variables</a></nav>
       <h1 id="command-line">Command line</h1>
 <p>Compa installs two programs:</p>
-<ul>
-<li><code>compa</code> serves the web UI and runs the gateway for you.</li>
-<li><code>compa-kernel</code> is the agent runtime. The web UI runs it as</li>
-</ul>
-<p><code>compa-kernel gateway</code>, and it also works on its own in a terminal.</p>
+<ul><li><code>compa</code> serves the web UI and runs the gateway for you.</li><li><code>compa-kernel</code> is the agent runtime. The web UI runs it as <code>compa-kernel gateway</code>, and it also works on its own in a terminal.</li></ul>
 <p>Both keep their state in <code>~/.compa</code>. Set <code>COMPA_HOME</code> to use another folder, or <code>COMPA_CONFIG</code> to use another config file; other variables are under <a href="#environment-variables">Environment variables</a>.</p>
 <h2 id="compa">compa</h2>
 <pre><code class="language-text">compa [options] [config.json]</code></pre>
@@ -306,8 +302,7 @@ compa-kernel agent                    # chat interactively; type exit to quit</c
 <th>What it does</th>
 </tr></thead><tbody>
 <tr>
-<td>`auth login -p &lt;openai\</td>
-<td>anthropic&gt;`</td>
+<td><code>auth login -p &lt;openai|anthropic&gt;</code></td>
 <td>Store an API key for a provider.</td>
 </tr>
 <tr>
@@ -578,8 +573,7 @@ compa-kernel model sync work --json</code></pre>
 <td>Show the config, workspace and model in use.</td>
 </tr>
 <tr>
-<td>`update [--version v1.2.3 \</td>
-<td>-u &lt;release page&gt;] [--allow-downgrade]`</td>
+<td><code>update [--version v1.2.3 | -u &lt;release page&gt;] [--allow-downgrade]</code></td>
 <td>Install a release of <code>compa</code> and <code>compa-kernel</code>, by default the latest; restart Compa afterwards. A release older than the running one needs <code>--allow-downgrade</code>.</td>
 </tr>
 <tr>
