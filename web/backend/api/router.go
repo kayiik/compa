@@ -15,24 +15,25 @@ import (
 
 // Handler serves HTTP API requests.
 type Handler struct {
-	configPath                 string
-	maintenanceClose           func()
-	maintenanceReopen          func() error
-	maintenancePasswordStore   PasswordStore
-	maintenanceSetupToken      string
-	serverPort                 int
-	serverPublic               bool
-	serverPublicExplicit       bool
-	serverHostInput            string
-	serverHostExplicit         bool
-	serverCIDRs                []string
-	serverAllowLocalhostBypass bool
-	serverTrustedProxyCIDRs    []string
-	debug                      bool
-	providerCredentialResolver func(string) (string, error)
-	providerCatalogHTTPClient  *http.Client
-	providerCatalogSync        func(context.Context, ProviderCatalogSyncInput) ([]CatalogModel, error)
-	providerAnonymousVerify    modelservice.AnonymousVerifyFunc
+	configPath                      string
+	gatewayRestartAfterModuleChange func() (int, error)
+	maintenanceClose                func()
+	maintenanceReopen               func() error
+	maintenancePasswordStore        PasswordStore
+	maintenanceSetupToken           string
+	serverPort                      int
+	serverPublic                    bool
+	serverPublicExplicit            bool
+	serverHostInput                 string
+	serverHostExplicit              bool
+	serverCIDRs                     []string
+	serverAllowLocalhostBypass      bool
+	serverTrustedProxyCIDRs         []string
+	debug                           bool
+	providerCredentialResolver      func(string) (string, error)
+	providerCatalogHTTPClient       *http.Client
+	providerCatalogSync             func(context.Context, ProviderCatalogSyncInput) ([]CatalogModel, error)
+	providerAnonymousVerify         modelservice.AnonymousVerifyFunc
 	// modelResolver checks model selections against the config and the
 	// saved catalogs.
 	modelResolver *modelservice.Resolver
@@ -70,6 +71,32 @@ func NewHandler(configPath string) *Handler {
 	h.providerCatalogSync = h.syncProviderCatalog
 	h.modelResolver = modelservice.NewResolver()
 	return h
+}
+
+// SetGatewayRestartAfterModuleChange connects module lifecycle mutations to
+// the running gateway. Modules are discovered when the gateway starts, so
+// installing, removing or changing enabled state must refresh it.
+func (h *Handler) SetGatewayRestartAfterModuleChange(restart func() (int, error)) {
+	h.gatewayRestartAfterModuleChange = restart
+}
+
+func (h *Handler) restartGatewayAfterModuleChange() error {
+	if h.gatewayRestartAfterModuleChange == nil {
+		return nil
+	}
+	_, err := h.gatewayRestartAfterModuleChange()
+	return err
+}
+
+// RestartGatewayForModuleChange refreshes the gateway only while it is active.
+// Module state is still persisted when the gateway is stopped: the next start
+// will discover it, and a stopped gateway must not be started as a side effect
+// of a module mutation.
+func (h *Handler) RestartGatewayForModuleChange() (int, error) {
+	if !gatewayRestartsOnConfigChange(h.gatewayStatusData()) {
+		return 0, nil
+	}
+	return h.RestartGateway()
 }
 
 // SetServerOptions stores current backend listen options for fallback behavior.
