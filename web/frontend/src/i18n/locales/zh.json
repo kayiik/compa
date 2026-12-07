@@ -1548,5 +1548,68 @@
     "dockWaiting": "Compitas · {{n}} 个在等您",
     "dockOpen": "Compitas",
     "dockClose": "关闭 Compitas 面板"
+  },
+  "m3": {
+    "temporaryChat": "临时聊天",
+    "temporaryChatHint": "本轮不会读取或保存聊天历史与记忆",
+    "search": "搜索",
+    "searchHint": "搜索聊天（Ctrl+K）",
+    "searchChats": "搜索聊天",
+    "searchPlaceholder": "搜索标题和消息文本",
+    "noSearchResults": "没有匹配的聊天",
+    "mentionSuggestions": "提及建议",
+    "hygiene": "聊天整理",
+    "editLast": "编辑最后一条消息",
+    "regenerateLast": "重新生成",
+    "branchLast": "创建分支",
+    "exportMarkdown": "导出 Markdown",
+    "invalidAttachment": "不支持的附件：{{name}}",
+    "attachmentTooLarge": "{{name}} 超过 {{size}}",
+    "attachmentReadFailed": "无法读取 {{name}}",
+    "roster": {
+      "title": "工作区",
+      "search": "搜索工作区",
+      "sections": "工作区分区",
+      "compitas": "Compitas",
+      "goals": "目标",
+      "empty": "没有匹配的 Compita",
+      "idle": "空闲"
+    },
+    "inspector": {
+      "emptyTitle": "电脑检查器",
+      "tabsLabel": "Compita 电脑标签",
+      "overview": "概览",
+      "computer": "电脑",
+      "tasks": "任务",
+      "memory": "记忆",
+      "setup": "设置",
+      "noDescription": "没有描述",
+      "isolation": "隔离",
+      "approvals": "批准",
+      "browserOff": "此 Compita 未启用浏览器。",
+      "files": "工作区文件",
+      "noFiles": "没有主机验证的文件",
+      "objective": "目标",
+      "noObjective": "没有目标",
+      "noApprovals": "没有待批准项",
+      "noMemory": "没有记忆事实",
+      "compute": "计算机",
+      "model": "模型",
+      "defaultModel": "默认",
+      "selectCompita": "选择一个 Compita"
+    },
+    "compitaTabs": {
+      "chat": "聊天",
+      "computer": "电脑",
+      "tasks": "任务",
+      "memory": "记忆",
+      "setup": "设置"
+    },
+    "compitaComputer": {
+      "browserOff": "此 Compita 未启用浏览器。"
+    },
+    "compitaMemory": {
+      "notice": "Compita 记忆与来源由 ledger 支撑的记忆视图管理。"
+    }
   }
 }

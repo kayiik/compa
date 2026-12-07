@@ -485,6 +485,7 @@ interface SendChatMessageInput {
   attachments?: ChatAttachment[]
   voice?: { dataUrl: string; durationMs: number }
   voiceText?: boolean
+  temporary?: boolean
   /** Keep asynchronous recording sends in the conversation they began in. */
   sessionId?: string
   /**
@@ -507,17 +508,28 @@ export function buildChatMessagePayload({
   selection,
   voice,
   voiceText,
+  temporary,
 }: SendChatMessageInput): Record<string, unknown> {
   const payload: Record<string, unknown> = {
     content: content.trim(),
     media: attachments
-      .filter((attachment) => attachment.type === "image" && attachment.url)
+      .filter((attachment) => attachment.url)
       .map((attachment) => attachment.url),
   }
+  const attachmentPayload = attachments
+    .filter((attachment) => attachment.url)
+    .map((attachment) => ({
+      type: attachment.type,
+      url: attachment.url,
+      filename: attachment.filename,
+      content_type: attachment.contentType,
+    }))
+  if (attachmentPayload.length > 0) payload.attachments = attachmentPayload
   if (moduleId) payload.module = moduleId
   if (selection?.trim()) payload.selection = selection.trim()
   if (voice) payload.voice = voice.dataUrl
   if (voiceText) payload.voice_text = true
+  if (temporary) payload.temporary = true
   return payload
 }
 
@@ -528,6 +540,7 @@ export function sendChatMessage({
   selection,
   voice,
   voiceText,
+  temporary,
   sessionId,
 }: SendChatMessageInput) {
   if (sessionId && sessionId !== activeSessionIdRef) return false
@@ -538,7 +551,7 @@ export function sendChatMessage({
 
   const normalizedContent = content.trim()
   const normalizedAttachments = attachments
-    .filter((attachment) => attachment.type === "image" && attachment.url)
+    .filter((attachment) => attachment.url)
     .map((attachment) => ({ ...attachment }))
 
   if (!normalizedContent && normalizedAttachments.length === 0 && !voice) {
@@ -584,6 +597,7 @@ export function sendChatMessage({
       selection,
       voice,
       voiceText,
+      temporary,
     })
 
     socket.send(

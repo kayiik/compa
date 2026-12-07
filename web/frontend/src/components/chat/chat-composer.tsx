@@ -1,10 +1,12 @@
 import {
   IconArrowUp,
+  IconClock,
   IconLoader2,
   IconPhotoPlus,
   IconPlayerStop,
   IconPlayerStopFilled,
   IconRadio,
+  IconSearch,
   IconTextRecognition,
   IconVolume,
   IconVolumeOff,
@@ -45,6 +47,12 @@ export type ChatInputDisabledReason =
 export type LiveVoiceStatus =
   "idle" | "listening" | "transcribing" | "waiting" | "speaking"
 
+export interface MentionSuggestion {
+  id: string
+  label: string
+  insert: string
+}
+
 interface ChatComposerProps {
   input: string
   attachments: ChatAttachment[]
@@ -84,6 +92,11 @@ interface ChatComposerProps {
   voiceMessageRecorder?: (panel: HTMLDivElement | null) => ReactNode
   isSpeaking?: boolean
   onStopSpeaking?: () => void
+  temporaryChat?: boolean
+  onTemporaryChatChange?: (temporary: boolean) => void
+  onSearch?: () => void
+  mentionSuggestions?: MentionSuggestion[]
+  onMentionSelect?: (mention: string) => void
   /** A reply is in progress: show Stop beside Send. */
   isTurnActive?: boolean
   onStopTurn?: () => void
@@ -127,6 +140,11 @@ export function ChatComposer({
   onStopSpeaking,
   isTurnActive = false,
   onStopTurn,
+  temporaryChat = false,
+  onTemporaryChatChange,
+  onSearch,
+  mentionSuggestions = [],
+  onMentionSelect,
 }: ChatComposerProps) {
   const { t } = useTranslation()
   const canInput = inputDisabledReason === null
@@ -161,6 +179,11 @@ export function ChatComposer({
       nativeEvent.isComposing ||
       nativeEvent.keyCode === 229
     ) {
+      return
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault()
+      onSearch?.()
       return
     }
     if (e.key === "Enter" && !e.shiftKey) {
@@ -301,6 +324,27 @@ export function ChatComposer({
             maxRows={8}
           />
 
+          {input.includes("@") && mentionSuggestions.length > 0 && (
+            <div
+              role="list"
+              aria-label={t("m3.mentionSuggestions")}
+              className="mx-2 mb-2 flex flex-wrap gap-1"
+            >
+              {mentionSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion.id}
+                  type="button"
+                  role="button"
+                  aria-label={suggestion.label}
+                  className="border-border/60 bg-muted/40 text-foreground hover:bg-muted/70 rounded-full border px-2.5 py-1 text-xs"
+                  onClick={() => onMentionSelect?.(suggestion.insert)}
+                >
+                  {suggestion.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="mt-2 flex items-center justify-between gap-2 px-1">
             <div className="flex min-w-0 items-center gap-1">
               <Button
@@ -315,6 +359,43 @@ export function ChatComposer({
               >
                 <IconPhotoPlus className="size-4" />
               </Button>
+
+              {onSearch && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:text-foreground h-8 w-8 rounded-full"
+                  onClick={onSearch}
+                  aria-label={t("m3.search")}
+                  title={t("m3.searchHint")}
+                >
+                  <IconSearch className="size-4" />
+                </Button>
+              )}
+
+              {onTemporaryChatChange && (
+                <Button
+                  type="button"
+                  variant={temporaryChat ? "secondary" : "ghost"}
+                  size="sm"
+                  className={cn(
+                    "h-8 gap-1.5 rounded-full px-2.5 text-xs",
+                    temporaryChat
+                      ? "border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                      : "text-muted-foreground",
+                  )}
+                  onClick={() => onTemporaryChatChange(!temporaryChat)}
+                  aria-label={t("m3.temporaryChat")}
+                  aria-pressed={temporaryChat}
+                  title={t("m3.temporaryChatHint")}
+                >
+                  <IconClock className="size-3.5" />
+                  <span className="hidden sm:inline">
+                    {t("m3.temporaryChat")}
+                  </span>
+                </Button>
+              )}
 
               {mode === "push_to_talk" ? (
                 <>

@@ -29,9 +29,13 @@ const CHAT_IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
 }
 
 export const CHAT_IMAGE_ACCEPT = CHAT_IMAGE_MIME_TYPES.join(",")
+export const CHAT_FILE_ACCEPT =
+  "image/*,.pdf,.csv,.txt,.md,.json,.doc,.docx,.xls,.xlsx,audio/*,video/*"
 
 const MAX_CHAT_IMAGE_SIZE_BYTES = 7 * 1024 * 1024
 const MAX_CHAT_IMAGE_SIZE_LABEL = "7 MB"
+const MAX_CHAT_FILE_SIZE_BYTES = 20 * 1024 * 1024
+const MAX_CHAT_FILE_SIZE_LABEL = "20 MB"
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -166,5 +170,66 @@ export async function buildChatImageAttachments(
     }
   }
 
+  return nextAttachments
+}
+
+export async function buildChatAttachments(
+  files: readonly File[],
+  t: TFunction,
+): Promise<ChatAttachment[]> {
+  const nextAttachments: ChatAttachment[] = []
+  for (const [index, file] of files.entries()) {
+    const filename = file.name.trim() || `attachment-${index + 1}`
+    const mime = file.type.trim().toLowerCase()
+    const type: ChatAttachment["type"] = mime.startsWith("image/")
+      ? "image"
+      : mime.startsWith("audio/")
+        ? "audio"
+        : mime.startsWith("video/")
+          ? "video"
+          : "file"
+    const supported =
+      type !== "file" ||
+      [
+        ".pdf",
+        ".csv",
+        ".txt",
+        ".md",
+        ".json",
+        ".doc",
+        ".docx",
+        ".xls",
+        ".xlsx",
+      ].some((extension) => getFileExtension(filename) === extension)
+    if (!supported) {
+      toast.error(t("m3.invalidAttachment", { name: filename }))
+      continue
+    }
+    if (
+      file.size >
+      (type === "image" ? MAX_CHAT_IMAGE_SIZE_BYTES : MAX_CHAT_FILE_SIZE_BYTES)
+    ) {
+      toast.error(
+        t("m3.attachmentTooLarge", {
+          name: filename,
+          size:
+            type === "image"
+              ? MAX_CHAT_IMAGE_SIZE_LABEL
+              : MAX_CHAT_FILE_SIZE_LABEL,
+        }),
+      )
+      continue
+    }
+    try {
+      nextAttachments.push({
+        type,
+        filename,
+        url: await readFileAsDataUrl(file),
+        contentType: mime || undefined,
+      })
+    } catch {
+      toast.error(t("m3.attachmentReadFailed", { name: filename }))
+    }
+  }
   return nextAttachments
 }

@@ -196,3 +196,42 @@ describe("ChatComposer voice controls", () => {
     ).toBeInTheDocument()
   })
 })
+
+describe("M3 composer hygiene", () => {
+  it("toggles Temporary Chat without sending from the composer", () => {
+    const onTemporaryChatChange = vi.fn()
+    renderComposer({
+      temporaryChat: false,
+      onTemporaryChatChange,
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Temporary Chat" }))
+    expect(onTemporaryChatChange).toHaveBeenCalledWith(true)
+  })
+
+  it("opens full-text search with Ctrl+K", () => {
+    const onSearch = vi.fn()
+    renderComposer({ onSearch })
+
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), {
+      key: "k",
+      ctrlKey: true,
+    })
+    expect(onSearch).toHaveBeenCalledTimes(1)
+  })
+
+  it("offers @Compita mentions and inserts the selected mention", () => {
+    const onMentionSelect = vi.fn()
+    renderComposer({
+      input: "@Res",
+      mentionSuggestions: [
+        { id: "res", label: "Researcher", insert: "@Researcher" },
+      ],
+      onInputChange: vi.fn(),
+      onMentionSelect,
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Researcher" }))
+    expect(onMentionSelect).toHaveBeenCalledWith("@Researcher")
+  })
+})

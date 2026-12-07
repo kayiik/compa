@@ -1,7 +1,10 @@
 import {
   IconAdjustmentsHorizontal,
+  IconDownload,
+  IconGitBranch,
   IconPhoneCall,
   IconPlus,
+  IconRefresh,
 } from "@tabler/icons-react"
 import { CatchBoundary, Link } from "@tanstack/react-router"
 import { useAtom } from "jotai"
@@ -18,6 +21,8 @@ import {
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { type CompitaView, getComputeState } from "@/api/compute"
+import { type SessionSummary, getSessionHistory } from "@/api/sessions"
 import { ApprovalCard } from "@/components/chat/approval-card"
 import { AssistantMessage } from "@/components/chat/assistant-message"
 import { CallNotice } from "@/components/chat/call-notice"
@@ -39,13 +44,21 @@ import { VoiceMessageRecorder } from "@/components/chat/voice-message-recorder"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
 import {
   Tooltip,
   TooltipContent,
@@ -60,8 +73,8 @@ import { useCall } from "@/features/call/use-call"
 import { stopChatSession } from "@/features/chat/controller"
 import { finishedReply } from "@/features/chat/finished-reply"
 import {
-  CHAT_IMAGE_ACCEPT,
-  buildChatImageAttachments,
+  CHAT_FILE_ACCEPT,
+  buildChatAttachments,
   getTransferredFiles,
   hasFileTransfer,
 } from "@/features/chat/image-input"
@@ -96,6 +109,7 @@ import {
   assistantDetailVisibilityAtom,
   clearFailedDraft,
   shouldShowAssistantMessage,
+  temporaryChatAtom,
 } from "@/store/chat"
 import type { GatewayState } from "@/store/gateway"
 
@@ -229,6 +243,13 @@ export function ChatPage() {
   const [input, setInput] = useState("")
   const [attachments, setAttachments] = useState<ChatAttachment[]>([])
   const [isDragActive, setIsDragActive] = useState(false)
+  const [temporaryChat, setTemporaryChat] = useAtom(temporaryChatAtom)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [searchResults, setSearchResults] = useState<
+    Array<{ session: SessionSummary; matched: string }>
+  >([])
+  const [compitas, setCompitas] = useState<CompitaView[]>([])
   const [assistantDetailVisibility, setAssistantDetailVisibility] = useAtom(
     assistantDetailVisibilityAtom,
   )
@@ -376,10 +397,18 @@ export function ChatPage() {
   // What a hands-free turn sends with. A turn outlives the render it started
   // in, so it reads the current model and module here rather than the ones
   // it closed over.
-  const turnContextRef = useRef({ selection, selectedModule })
+  const turnContextRef = useRef({
+    selection,
+    selectedModule,
+    temporaryChat,
+  })
   useEffect(() => {
-    turnContextRef.current = { selection, selectedModule }
-  }, [selection, selectedModule])
+    turnContextRef.current = {
+      selection,
+      selectedModule,
+      temporaryChat,
+    }
+  }, [selection, selectedModule, temporaryChat])
   // Hands-free listens and answers aloud, so it needs both directions.
   const canHandsFree = voice.dictation && voice.spokenReplies
   const activeVoiceMode = canHandsFree ? voiceMode : "push_to_talk"
@@ -401,14 +430,18 @@ export function ChatPage() {
     messages,
     turnActive: isTurnActive,
     send: async (text, sessionId, signal) => {
-      const { selection: turnSelection, selectedModule: turnModule } =
-        turnContextRef.current
+      const {
+        selection: turnSelection,
+        selectedModule: turnModule,
+        temporaryChat: turnTemporaryChat,
+      } = turnContextRef.current
       const sent = await sendVoiceMessage(
         {
           content: text,
           voiceText: true,
           selection: turnSelection,
           module: turnModule,
+          temporary: turnTemporaryChat,
           sessionId,
         },
         5000,
@@ -582,6 +615,130 @@ export function ChatPage() {
     return () => window.clearTimeout(timer)
   }, [replyId, replyContent])
 
+  useEffect(() => {
+    let disposed = false
+    const load = () =>
+      getComputeState()
+        .then((state) => {
+          if (!disposed) {
+            setCompitas(Array.isArray(state?.compitas) ? state.compitas : [])
+          }
+        })
+        .catch(() => {})
+    void load()
+    const timer = window.setInterval(load, 10000)
+    return () => {
+      disposed = true
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!searchOpen) {
+      setSearchResults([])
+      return
+    }
+    const query = searchQuery.trim().toLowerCase()
+    if (!query) {
+      setSearchResults([])
+      return
+    }
+    let cancelled = false
+    void Promise.all(
+      sessions.map(async (session) => {
+        try {
+          const detail = await getSessionHistory(session.id)
+          const matched = detail.messages
+            .map((message) => message.content)
+            .join("\n")
+            .toLowerCase()
+          if (
+            matched.includes(query) ||
+            `${session.title} ${session.preview}`.toLowerCase().includes(query)
+          ) {
+            const hit = detail.messages
+              .map((message) => message.content)
+              .find((content) => content.toLowerCase().includes(query))
+            return { session, matched: hit ?? session.preview }
+          }
+        } catch {
+          // A deleted or unavailable session is not a search result.
+        }
+        return null
+      }),
+    ).then((matches) => {
+      if (!cancelled) {
+        setSearchResults(
+          matches.filter(
+            (match): match is { session: SessionSummary; matched: string } =>
+              match !== null,
+          ),
+        )
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [searchOpen, searchQuery, sessions])
+
+  const mentionMatch = input.match(/(?:^|\s)@([^\s]*)$/)
+  const mentionQuery = (mentionMatch?.[1] ?? "").toLowerCase()
+  const mentionSuggestions = mentionMatch
+    ? compitas
+        .filter((compita) => compita.name.toLowerCase().includes(mentionQuery))
+        .slice(0, 6)
+        .map((compita) => ({
+          id: compita.id,
+          label: compita.name,
+          insert: `@${compita.name} `,
+        }))
+    : []
+
+  const lastUserMessage =
+    [...messages].reverse().find((message) => message.role === "user")
+      ?.content ?? ""
+
+  const handleEditLast = () => {
+    if (lastUserMessage) setInput(lastUserMessage)
+  }
+  const handleRegenerateLast = () => {
+    if (
+      lastUserMessage &&
+      canInput &&
+      sendMessage({
+        content: lastUserMessage,
+        attachments: [],
+        module: selectedModule,
+        selection,
+        temporary: temporaryChat,
+      })
+    ) {
+      setInput("")
+    }
+  }
+  const handleBranchLast = () => {
+    if (!lastUserMessage) return
+    handsFree.end()
+    void newChat()
+    setInput(lastUserMessage)
+  }
+  const handleExportMarkdown = () => {
+    const markdown = messages
+      .map((message) =>
+        message.role === "assistant"
+          ? `## Compa\n\n${message.content}`
+          : `## You\n\n${message.content}`,
+      )
+      .join("\n\n")
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement("a")
+    anchor.href = url
+    anchor.download = "compa-chat.md"
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
   const handleSend = () => {
     if ((!input.trim() && attachments.length === 0) || !canInput) return
     if (
@@ -590,6 +747,7 @@ export function ChatPage() {
         attachments,
         module: selectedModule,
         selection,
+        temporary: temporaryChat,
       })
     ) {
       setInput("")
@@ -606,12 +764,12 @@ export function ChatPage() {
     setAttachments((prev) => prev.filter((_, itemIndex) => itemIndex !== index))
   }
 
-  const appendImageFiles = async (files: readonly File[]) => {
+  const appendFiles = async (files: readonly File[]) => {
     if (!canInput || files.length === 0) {
       return
     }
 
-    const nextAttachments = await buildChatImageAttachments(files, t)
+    const nextAttachments = await buildChatAttachments(files, t)
     if (nextAttachments.length === 0) {
       return
     }
@@ -627,7 +785,7 @@ export function ChatPage() {
       return
     }
 
-    await appendImageFiles(files)
+    await appendFiles(files)
   }
 
   const resetDragState = () => {
@@ -643,7 +801,7 @@ export function ChatPage() {
       return
     }
 
-    await appendImageFiles(files)
+    await appendFiles(files)
   }
 
   const handleComposerDragEnter = (event: DragEvent<HTMLDivElement>) => {
@@ -697,7 +855,7 @@ export function ChatPage() {
       return
     }
 
-    await appendImageFiles(files)
+    await appendFiles(files)
   }
 
   const canSubmit =
@@ -777,6 +935,47 @@ export function ChatPage() {
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground hover:text-foreground size-9"
+              aria-label={t("m3.hygiene")}
+              title={t("m3.hygiene")}
+            >
+              <IconGitBranch className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuLabel>{t("m3.hygiene")}</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={handleEditLast}>
+              {t("m3.editLast")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!lastUserMessage || !canInput}
+              onSelect={handleRegenerateLast}
+            >
+              <IconRefresh className="mr-2 size-3.5" />
+              {t("m3.regenerateLast")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!lastUserMessage}
+              onSelect={handleBranchLast}
+            >
+              <IconGitBranch className="mr-2 size-3.5" />
+              {t("m3.branchLast")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={messages.length === 0}
+              onSelect={handleExportMarkdown}
+            >
+              <IconDownload className="mr-2 size-3.5" />
+              {t("m3.exportMarkdown")}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -898,10 +1097,49 @@ export function ChatPage() {
         </div>
       </div>
 
+      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{t("m3.searchChats")}</DialogTitle>
+          </DialogHeader>
+          <Input
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={t("m3.searchPlaceholder")}
+            aria-label={t("m3.searchChats")}
+            autoFocus
+          />
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {searchQuery.trim() && searchResults.length === 0 && (
+              <p className="text-muted-foreground text-sm">
+                {t("m3.noSearchResults")}
+              </p>
+            )}
+            {searchResults.map(({ session, matched }) => (
+              <button
+                key={session.id}
+                type="button"
+                className="hover:bg-muted/60 flex w-full flex-col items-start gap-1 rounded-lg border px-3 py-2 text-left"
+                onClick={() => {
+                  setSearchOpen(false)
+                  handsFree.end()
+                  void switchSession(session.id)
+                }}
+              >
+                <span className="text-sm font-medium">{session.title}</span>
+                <span className="text-muted-foreground line-clamp-2 text-xs">
+                  {matched}
+                </span>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <input
         ref={fileInputRef}
         type="file"
-        accept={CHAT_IMAGE_ACCEPT}
+        accept={CHAT_FILE_ACCEPT}
         multiple
         className="hidden"
         onChange={handleImageSelection}
@@ -967,10 +1205,25 @@ export function ChatPage() {
         onSend={handleSend}
         onContextDetail={() => {
           if (
-            sendMessage({ content: "/context", attachments: [], selection })
+            sendMessage({
+              content: "/context",
+              attachments: [],
+              selection,
+              temporary: temporaryChat,
+            })
           ) {
             setInput("")
           }
+        }}
+        temporaryChat={temporaryChat}
+        onTemporaryChatChange={setTemporaryChat}
+        onSearch={() => {
+          setSearchQuery("")
+          setSearchOpen(true)
+        }}
+        mentionSuggestions={mentionSuggestions}
+        onMentionSelect={(mention) => {
+          setInput((current) => current.replace(/(?:^|\s)@[^\s]*$/, mention))
         }}
         inputDisabledReason={inputDisabledReason}
         canSend={canSubmit}
@@ -1023,6 +1276,7 @@ export function ChatPage() {
                       voice,
                       module: selectedModule,
                       selection,
+                      temporary: temporaryChat,
                       sessionId: activeSessionId,
                     })
                   }

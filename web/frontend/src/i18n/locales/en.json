@@ -1548,5 +1548,68 @@
     "dockWaiting": "Compitas · {{n}} waiting for you",
     "dockOpen": "Compitas",
     "dockClose": "Close Compitas panel"
+  },
+  "m3": {
+    "temporaryChat": "Temporary Chat",
+    "temporaryChatHint": "This turn will not read or save chat history or memory",
+    "search": "Search",
+    "searchHint": "Search chats (Ctrl+K)",
+    "searchChats": "Search chats",
+    "searchPlaceholder": "Search titles and message text",
+    "noSearchResults": "No matching chats",
+    "mentionSuggestions": "Mention suggestions",
+    "hygiene": "Chat hygiene",
+    "editLast": "Edit last message",
+    "regenerateLast": "Regenerate",
+    "branchLast": "Branch chat",
+    "exportMarkdown": "Export Markdown",
+    "invalidAttachment": "Unsupported attachment: {{name}}",
+    "attachmentTooLarge": "{{name}} exceeds {{size}}",
+    "attachmentReadFailed": "Could not read {{name}}",
+    "roster": {
+      "title": "Workspace",
+      "search": "Search workspace",
+      "sections": "Workspace sections",
+      "compitas": "Compitas",
+      "goals": "Goals",
+      "empty": "No Compitas match",
+      "idle": "Idle"
+    },
+    "inspector": {
+      "emptyTitle": "Computer inspector",
+      "tabsLabel": "Compita computer tabs",
+      "overview": "Overview",
+      "computer": "Computer",
+      "tasks": "Tasks",
+      "memory": "Memory",
+      "setup": "Setup",
+      "noDescription": "No description",
+      "isolation": "Isolation",
+      "approvals": "Approvals",
+      "browserOff": "Browser is not enabled for this Compita.",
+      "files": "Workspace files",
+      "noFiles": "No host-verified files",
+      "objective": "Objective",
+      "noObjective": "No objective",
+      "noApprovals": "No approvals waiting",
+      "noMemory": "No memory facts",
+      "compute": "Compute",
+      "model": "Model",
+      "defaultModel": "Default",
+      "selectCompita": "Select a Compita"
+    },
+    "compitaTabs": {
+      "chat": "Chat",
+      "computer": "Computer",
+      "tasks": "Tasks",
+      "memory": "Memory",
+      "setup": "Setup"
+    },
+    "compitaComputer": {
+      "browserOff": "Browser is not enabled for this Compita."
+    },
+    "compitaMemory": {
+      "notice": "Compita memory and provenance are managed from the ledger-backed Memory view."
+    }
   }
 }

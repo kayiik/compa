@@ -36,6 +36,8 @@ const requestListener = async (req, res) => {
     Object.assign(state, structuredClone(initialState))
     delete state.gatewayStatus
     delete state.voice
+    wsReceived.splice(0, wsReceived.length)
+    callReceived.splice(0, callReceived.length)
     await persist()
     return json(res, { status: "ok" })
   }

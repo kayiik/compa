@@ -26,6 +26,31 @@ export interface CompitaView {
   browser?: boolean
 }
 
+export interface CompitaArtifact {
+  receipt_id: string
+  compita_id: string
+  path: string
+  digest: string
+  size: number
+  revision: number
+  preview?: string
+}
+
+export interface CompitaArtifactDiff {
+  path: string
+  from: CompitaArtifact | null
+  to: CompitaArtifact
+  changed: boolean
+}
+
+export interface MemoryView {
+  id: number
+  scope: string
+  fact: string
+  provenance: string
+  created_at: string
+}
+
 export type ApprovalPreset = "careful" | "open"
 
 export interface ComputeState {
@@ -98,6 +123,37 @@ export const addCompita = (req: {
 
 export const removeCompita = (id: string) =>
   call<ComputeState>(`/api/compitas/${encodeURIComponent(id)}`, send("DELETE"))
+
+export const getCompitaArtifacts = (id: string) =>
+  call<{ artifacts: CompitaArtifact[] }>(
+    `/api/compitas/${encodeURIComponent(id)}/artifacts`,
+  ).then((r) => r.artifacts)
+
+export const getCompitaArtifactDiff = (
+  id: string,
+  receiptId: string,
+  fromId?: string,
+) =>
+  call<CompitaArtifactDiff>(
+    `/api/compitas/${encodeURIComponent(id)}/artifacts/${encodeURIComponent(receiptId)}/diff${fromId ? `?from=${encodeURIComponent(fromId)}` : ""}`,
+  )
+
+export const getMemories = (scope: string) =>
+  call<{ memories: MemoryView[] }>(
+    `/api/memory?scope=${encodeURIComponent(scope)}`,
+  ).then((r) => r.memories)
+
+export const rememberMemory = (
+  scope: string,
+  fact: string,
+  provenance: string,
+) => call<MemoryView>("/api/memory", send("POST", { scope, fact, provenance }))
+
+export const forgetMemory = (scope: string, id: number) =>
+  call<{ forgotten: number }>(
+    `/api/memory/forget/${id}?scope=${encodeURIComponent(scope)}`,
+    send("POST"),
+  )
 
 export const setCompitaModelRoute = (id: string, modelRoute: string) =>
   call<ComputeState>(

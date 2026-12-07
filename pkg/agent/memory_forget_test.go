@@ -24,6 +24,22 @@ func TestTemporaryChatOmitsMemoryFromThePrompt(t *testing.T) {
 	}
 }
 
+func TestPromptRequestCanSuppressMemoryPerTurn(t *testing.T) {
+	workspace := identityTestWorkspace(t, "Private memory.")
+	cb := NewContextBuilder(workspace)
+	normal := cb.BuildMessagesFromPrompt(PromptBuildRequest{CurrentMessage: "normal"})
+	if !strings.Contains(normal[0].Content, identityTestMemoryNote) {
+		t.Fatal("normal turn lost memory context")
+	}
+	temporary := cb.BuildMessagesFromPrompt(PromptBuildRequest{
+		CurrentMessage: "temporary",
+		Temporary:      true,
+	})
+	if strings.Contains(temporary[0].Content, identityTestMemoryNote) {
+		t.Fatalf("temporary turn read memory:\n%s", temporary[0].Content)
+	}
+}
+
 func TestTemporaryChatDoesNotReadOrWriteSessionHistory(t *testing.T) {
 	t.Setenv(tempChatEnv, "1")
 	cfg := &config.Config{
