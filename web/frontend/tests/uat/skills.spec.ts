@@ -92,7 +92,7 @@ test("hardware guidance is local and opt-in", async ({ page, request }) => {
   ).toBeVisible()
   await expect(
     page.getByText(
-      "Installs guidance only. I2C, SPI, and serial remain off in Tools; Devices remains off in Config.",
+      "Installs guidance only. I2C, SPI, and serial remain off in Tools; Devices remains off in Settings.",
       { exact: true },
     ),
   ).toBeVisible()

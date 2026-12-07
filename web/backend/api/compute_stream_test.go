@@ -233,7 +233,19 @@ func TestDialOutComputeStreamsThroughTheEventsEndpoint(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go compute.Serve(ctx, id, compute.Runner{Home: t.TempDir(), Kernel: os.Getenv(config.EnvBinary)}, func(string, ...any) {})
+	serveDone := make(chan struct{})
+	go func() {
+		defer close(serveDone)
+		compute.Serve(ctx, id, compute.Runner{Home: t.TempDir(), Kernel: os.Getenv(config.EnvBinary)}, func(string, ...any) {})
+	}()
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case <-serveDone:
+		case <-time.After(5 * time.Second):
+			t.Error("dial-out compute Serve did not stop")
+		}
+	})
 	for deadline := time.Now().Add(5 * time.Second); !computeBroker.Online(id.ComputeID) && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 	}
 

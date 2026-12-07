@@ -1039,12 +1039,19 @@ func (c *MCPConfig) GetMaxInlineTextChars() int {
 // defaults, completed the same way. LoadConfig never writes either file.
 func LoadConfig(path string) (*Config, error) {
 	updateResolver(filepath.Dir(path))
-
-	cfg, err := readConfigFile(path)
+	var cfg *Config
+	err := WithFileLock(path, func() error {
+		loaded, err := readConfigFile(path)
+		if err != nil {
+			return err
+		}
+		if err := loaded.completeLoad(path); err != nil {
+			return err
+		}
+		cfg = loaded
+		return nil
+	})
 	if err != nil {
-		return nil, err
-	}
-	if err = cfg.completeLoad(path); err != nil {
 		return nil, err
 	}
 	return cfg, nil

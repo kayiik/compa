@@ -53,3 +53,4 @@ build/
 /desktop/tauri/dist/
 /desktop/tauri/src-tauri/target/
 /desktop/tauri/src-tauri/binaries/
+*.flock

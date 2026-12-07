@@ -126,14 +126,20 @@ func TestAChangedBinaryIsNotRunUntilReinstalled(t *testing.T) {
 		t.Fatalf("the installed module does not run: %v", err)
 	}
 
-	f, err := os.OpenFile(bin, os.O_APPEND|os.O_WRONLY, 0)
+	original, err := os.ReadFile(bin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Write([]byte("changed after install")); err != nil {
+	replacement := filepath.Join(dir, "fake.changed")
+	if err := os.WriteFile(replacement, append(original, []byte("changed after install")...), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	f.Close()
+	if err := os.Remove(bin); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacement, bin); err != nil {
+		t.Fatal(err)
+	}
 
 	before := module.ProcessStarts()
 	if _, _, err := r.Describe(ctx); err == nil || !strings.Contains(err.Error(), modproto.ErrHostModuleChanged) {
