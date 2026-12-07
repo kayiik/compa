@@ -48,6 +48,42 @@ func TestSaveConfigWaitsForTheFileLock(t *testing.T) {
 	}
 }
 
+// LoadConfig takes the same lock as SaveConfig, so a model/provider turn
+// never reads config.json or .security.yml while another process replaces them.
+func TestLoadConfigWaitsForTheFileLock(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	f, err := os.OpenFile(path+".flock", os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := lockFile(f); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := LoadConfig(path)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("LoadConfig finished while another holder had the lock: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := unlockFile(f); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("LoadConfig() error = %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("LoadConfig did not finish after the lock was released")
+	}
+}
+
 // .security.yml and config.json are replaced together: when config.json
 // cannot be replaced, .security.yml gets its previous content back.
 func TestSaveConfigRestoresSecurityWhenConfigReplaceFails(t *testing.T) {

@@ -421,7 +421,7 @@ export function ChatComposer({
                       variant={isRecording ? "destructive" : "ghost"}
                       size="icon"
                       className={cn(
-                        "h-8 w-8 rounded-full transition-all",
+                        "relative z-20 h-8 w-8 rounded-full transition-all",
                         isRecording
                           ? "animate-pulse bg-red-500 text-white"
                           : isTranscribing

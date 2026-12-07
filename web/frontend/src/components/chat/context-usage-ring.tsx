@@ -106,7 +106,10 @@ export function ContextUsageRing({
         aria-expanded={visible}
         className="relative flex h-6 w-6 cursor-pointer items-center justify-center transition-opacity hover:opacity-70"
       >
-        <svg className="h-6 w-6 -rotate-90" viewBox="0 0 20 20">
+        <svg
+          className="pointer-events-none h-6 w-6 -rotate-90"
+          viewBox="0 0 20 20"
+        >
           <circle
             cx="10"
             cy="10"
@@ -138,7 +141,7 @@ export function ContextUsageRing({
       {visible && (
         <div
           role="tooltip"
-          className={`bg-popover text-popover-foreground absolute right-0 bottom-full z-50 mb-3 w-[240px] rounded-xl border p-4 shadow-lg transition-all duration-150 ${
+          className={`bg-popover text-popover-foreground pointer-events-none absolute right-0 bottom-full z-50 mb-3 w-[240px] rounded-xl border p-4 shadow-lg transition-all duration-150 ${
             animated
               ? "scale-100 opacity-100"
               : "pointer-events-none scale-95 opacity-0"
@@ -201,7 +204,7 @@ export function ContextUsageRing({
             type="button"
             onClick={handleDetail}
             disabled={cooldown}
-            className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-violet-600 transition-opacity hover:opacity-70 disabled:opacity-40 dark:text-violet-400"
+            className="pointer-events-auto mt-3 inline-flex items-center gap-1 text-xs font-medium text-violet-600 transition-opacity hover:opacity-70 disabled:opacity-40 dark:text-violet-400"
           >
             {t("chat.contextDetail")}
             <IconArrowRight className="h-3 w-3" />
