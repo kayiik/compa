@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/sidebar"
 import { activeNavUrl } from "@/lib/nav"
 import { readStoredValue, writeStoredValue } from "@/lib/storage"
+import { cn } from "@/lib/utils"
 
 interface NavItem {
   title: string
@@ -111,11 +112,17 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             to={item.url}
             activeOptions={{ exact: true }}
             aria-current={isActive ? "page" : undefined}
+            aria-label={t(item.title)}
           >
             <item.icon
               className={`size-4 ${isActive ? "opacity-100" : "opacity-60"}`}
             />
-            <span className={isActive ? "opacity-100" : "opacity-80"}>
+            <span
+              className={cn(
+                "group-data-[collapsible=icon]:hidden",
+                isActive ? "opacity-100" : "opacity-80",
+              )}
+            >
               {t(item.title)}
             </span>
           </Link>
@@ -144,8 +151,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           >
             <SidebarGroup className="px-2 py-0">
               <SidebarGroupLabel asChild>
-                <CollapsibleTrigger className="hover:bg-muted/60 flex w-full cursor-pointer items-center justify-between rounded-md px-2 py-1.5 transition-colors">
-                  <span>{t("navigation.advanced")}</span>
+                <CollapsibleTrigger
+                  aria-label={t("navigation.advanced")}
+                  className="hover:bg-muted/60 flex w-full cursor-pointer items-center justify-between rounded-md px-2 py-1.5 transition-colors"
+                >
+                  <span
+                    aria-label={t("navigation.advanced")}
+                    className="group-data-[collapsible=icon]:hidden"
+                  >
+                    {t("navigation.advanced")}
+                  </span>
                   <IconChevronRight className="size-3.5 opacity-50 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
                 </CollapsibleTrigger>
               </SidebarGroupLabel>

@@ -40,12 +40,25 @@ type webConn struct {
 	cancel    context.CancelFunc // cancels per-connection goroutines (e.g. pingLoop)
 }
 
-var allowedInlineImageMIMETypes = map[string]struct{}{
-	"image/jpeg": {},
-	"image/png":  {},
-	"image/gif":  {},
-	"image/webp": {},
-	"image/bmp":  {},
+var allowedInlineMediaMIMETypes = map[string]struct{}{
+	"image/jpeg":         {},
+	"image/png":          {},
+	"image/gif":          {},
+	"image/webp":         {},
+	"image/bmp":          {},
+	"audio/mpeg":         {},
+	"audio/ogg":          {},
+	"audio/wav":          {},
+	"video/mp4":          {},
+	"application/pdf":    {},
+	"text/csv":           {},
+	"text/plain":         {},
+	"text/markdown":      {},
+	"application/json":   {},
+	"application/msword": {},
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
+	"application/vnd.ms-excel": {},
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
 }
 
 func outboundMessageIsThought(msg bus.OutboundMessage) bool {
@@ -1417,6 +1430,9 @@ func (c *WebChannel) handleMessageSend(pc *webConn, msg WebMessage) {
 	if selectedModule != "" {
 		metadata[bus.MetadataKeySelectedModule] = selectedModule
 	}
+	if temporary, _ := msg.Payload["temporary"].(bool); temporary {
+		metadata[bus.MetadataKeyTemporaryChat] = "true"
+	}
 	if selection, ok := msg.Payload[PayloadKeySelection].(string); ok && strings.TrimSpace(selection) != "" {
 		metadata[bus.MetadataKeyModelSelection] = strings.TrimSpace(selection)
 	}
@@ -1548,13 +1564,9 @@ func parseInlineImageAttachments(raw any) ([]string, error) {
 
 		attachmentType, _ := attachment["type"].(string)
 		attachmentType = strings.ToLower(strings.TrimSpace(attachmentType))
-		if attachmentType != "" && attachmentType != "image" {
-			continue
-		}
-
 		value, err := inlineImageValue(attachment)
 		if err != nil {
-			if attachmentType == "image" {
+			if attachmentType != "" {
 				return nil, fmt.Errorf("attachments[%d]: %w", i, err)
 			}
 			continue
@@ -1592,30 +1604,30 @@ func inlineImageValue(item any) (string, error) {
 
 func validateInlineImageDataURL(mediaURL string) error {
 	if mediaURL == "" {
-		return fmt.Errorf("image payload is empty")
+		return fmt.Errorf("media payload is empty")
 	}
-	if !strings.HasPrefix(mediaURL, "data:image/") {
-		return fmt.Errorf("only inline image data URLs are supported")
+	if !strings.HasPrefix(mediaURL, "data:") {
+		return fmt.Errorf("only inline media data URLs are supported")
 	}
 
 	header, data, found := strings.Cut(mediaURL, ",")
 	if !found || strings.TrimSpace(data) == "" {
-		return fmt.Errorf("image data URL is malformed")
+		return fmt.Errorf("media data URL is malformed")
 	}
 	if !strings.Contains(header, ";base64") {
-		return fmt.Errorf("image data URL must be base64 encoded")
+		return fmt.Errorf("media data URL must be base64 encoded")
 	}
 	mimeType, _, _ := strings.Cut(strings.TrimPrefix(header, "data:"), ";")
-	if _, ok := allowedInlineImageMIMETypes[mimeType]; !ok {
-		return fmt.Errorf("unsupported image format: %s", mimeType)
+	if _, ok := allowedInlineMediaMIMETypes[mimeType]; !ok {
+		return fmt.Errorf("unsupported media format: %s", mimeType)
 	}
 
 	data = strings.TrimSpace(data)
 	if base64.StdEncoding.DecodedLen(len(data)) > config.DefaultMaxMediaSize {
-		return fmt.Errorf("image exceeds %d byte limit", config.DefaultMaxMediaSize)
+		return fmt.Errorf("media exceeds %d byte limit", config.DefaultMaxMediaSize)
 	}
 	if _, err := base64.StdEncoding.DecodeString(data); err != nil {
-		return fmt.Errorf("invalid base64 image data")
+		return fmt.Errorf("invalid base64 media data")
 	}
 
 	return nil

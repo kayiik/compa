@@ -27,6 +27,7 @@ func promptBuildRequestForTurn(
 		SenderID:          ts.opts.Dispatch.SenderID(),
 		SenderDisplayName: ts.opts.SenderDisplayName,
 		VoiceCall:         ts.voiceCall,
+		Temporary:         temporaryChatForOptions(ts.opts),
 		ActiveSkills:      activeSkillNames(ts.agent, ts.opts),
 		Overlays:          append(promptOverlaysForOptions(ts.opts), moduleKnowledgePromptParts(ts.agent, ts.opts)...),
 		ModuleSummaries:   ts.agent.ModuleSummaries,
@@ -140,6 +141,7 @@ func promptBuildRequestForProcessOptions(
 		SenderID:          opts.Dispatch.SenderID(),
 		SenderDisplayName: opts.SenderDisplayName,
 		VoiceCall:         voiceCallContextForOptions(opts),
+		Temporary:         temporaryChatForOptions(opts),
 		ActiveSkills:      activeSkillNames(agent, opts),
 		Overlays:          append(promptOverlaysForOptions(opts), moduleKnowledgePromptParts(agent, opts)...),
 	}

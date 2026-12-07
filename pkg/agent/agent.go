@@ -445,7 +445,7 @@ func (al *AgentLoop) runAgentLoop(
 	if err != nil {
 		return "", err
 	}
-	if temporaryChatRequested() {
+	if temporaryChatRequested() || temporaryChatForOptions(opts) {
 		opts.NoHistory = true
 		opts.EnableSummary = false
 		opts.SkipInitialSteeringPoll = true
@@ -466,7 +466,7 @@ func (al *AgentLoop) runAgentLoop(
 	}
 	al.recordOwnerChat(ctx, opts.Dispatch.InboundContext)
 
-	if !temporaryChatRequested() {
+	if !temporaryChatRequested() && !temporaryChatForOptions(opts) {
 		ensureSessionMetadata(agent.Sessions, opts.Dispatch.SessionKey, opts.Dispatch.SessionScope)
 	}
 

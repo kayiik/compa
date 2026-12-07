@@ -111,6 +111,7 @@ type PromptBuildRequest struct {
 
 	CurrentMessage string
 	Media          []string
+	Temporary      bool
 
 	Channel           string
 	ChatID            string

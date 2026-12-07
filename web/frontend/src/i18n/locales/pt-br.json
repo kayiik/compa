@@ -1548,5 +1548,71 @@
     "dockWaiting": "Compitas · {{n}} aguardando você",
     "dockOpen": "Compitas",
     "dockClose": "Fechar o painel de Compitas"
+  },
+  "m3": {
+    "temporaryChat": "Chat temporário",
+    "temporaryChatHint": "Esta execução não lê nem salva histórico de chat ou memória",
+    "search": "Pesquisar",
+    "searchHint": "Pesquisar chats (Ctrl+K)",
+    "searchChats": "Pesquisar chats",
+    "searchPlaceholder": "Pesquisar títulos e texto das mensagens",
+    "noSearchResults": "Nenhum chat correspondente",
+    "mentionSuggestions": "Sugestões de menções",
+    "hygiene": "Higiene do chat",
+    "editLast": "Editar última mensagem",
+    "regenerateLast": "Gerar novamente",
+    "branchLast": "Criar ramificação",
+    "exportMarkdown": "Exportar Markdown",
+    "invalidAttachment": "Anexo não suportado: {{name}}",
+    "attachmentTooLarge": "{{name}} excede {{size}}",
+    "attachmentReadFailed": "Não foi possível ler {{name}}",
+    "roster": {
+      "title": "Espaço de trabalho",
+      "search": "Pesquisar espaço de trabalho",
+      "label": "Lista do espaço",
+      "sections": "Seções do espaço",
+      "compitas": "Compitas",
+      "goals": "Metas",
+      "empty": "Nenhum Compita correspondente",
+      "idle": "Inativo"
+    },
+    "inspector": {
+      "emptyTitle": "Inspetor do computador",
+      "label": "Inspetor do computador",
+      "tabsLabel": "Abas do computador do Compita",
+      "overview": "Visão geral",
+      "computer": "Computador",
+      "tasks": "Tarefas",
+      "memory": "Memória",
+      "setup": "Configuração",
+      "noDescription": "Sem descrição",
+      "isolation": "Isolamento",
+      "approvals": "Aprovações",
+      "browserOff": "O navegador não está habilitado para este Compita.",
+      "files": "Arquivos do workspace",
+      "noFiles": "Nenhum arquivo verificado pelo host",
+      "objective": "Objetivo",
+      "noObjective": "Nenhum objetivo",
+      "noApprovals": "Nenhuma aprovação pendente",
+      "noMemory": "Nenhum fato de memória",
+      "compute": "Computação",
+      "model": "Modelo",
+      "defaultModel": "Padrão",
+      "selectCompita": "Selecione um Compita"
+    },
+    "compitaTabs": {
+      "label": "Espaço do Compita",
+      "chat": "Chat",
+      "computer": "Computador",
+      "tasks": "Tarefas",
+      "memory": "Memória",
+      "setup": "Configuração"
+    },
+    "compitaComputer": {
+      "browserOff": "O navegador não está habilitado para este Compita."
+    },
+    "compitaMemory": {
+      "notice": "A memória e a proveniência do Compita são gerenciadas pela visão de Memória respaldada pelo ledger."
+    }
   }
 }

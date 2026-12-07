@@ -183,3 +183,20 @@ func TestHandsFreeTranscriptCannotActAsASlashCommand(t *testing.T) {
 		t.Fatal("voice text was not published")
 	}
 }
+
+func TestTemporaryChatMetadataIsPublishedOnTheInboundTurn(t *testing.T) {
+	ch, msgBus := voiceChannel(t, t.TempDir())
+	ch.handleMessageSend(&webConn{id: "conn-1", sessionID: "s1"}, WebMessage{
+		Type:    TypeMessageSend,
+		ID:      "temporary-1",
+		Payload: map[string]any{"content": "one-off question", "temporary": true},
+	})
+	select {
+	case inbound := <-msgBus.InboundChan():
+		if inbound.Context.Raw[bus.MetadataKeyTemporaryChat] != "true" {
+			t.Fatalf("temporary chat metadata = %q, want true", inbound.Context.Raw[bus.MetadataKeyTemporaryChat])
+		}
+	case <-time.After(time.Second):
+		t.Fatal("temporary chat message was not published")
+	}
+}

@@ -35,6 +35,10 @@ async function received(request: {
   }>
 }
 
+test.beforeEach(async ({ request }) => {
+  await request.post("/__fixture/reset")
+})
+
 test("approval and question cards answer through the socket", async ({
   page,
   request,

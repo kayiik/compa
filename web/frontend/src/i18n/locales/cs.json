@@ -1564,5 +1564,71 @@
     "dockWaiting": "Compitas · čeká na vás: {{n}}",
     "dockOpen": "Compitas",
     "dockClose": "Zavřít panel Compitas"
+  },
+  "m3": {
+    "temporaryChat": "Dočasný chat",
+    "temporaryChatHint": "Tento tah nebude číst ani ukládat historii chatu nebo paměť",
+    "search": "Hledat",
+    "searchHint": "Hledat chaty (Ctrl+K)",
+    "searchChats": "Hledat chaty",
+    "searchPlaceholder": "Hledat názvy a text zpráv",
+    "noSearchResults": "Žádný odpovídající chat",
+    "mentionSuggestions": "Návrhy zmínek",
+    "hygiene": "Čistota chatu",
+    "editLast": "Upravit poslední zprávu",
+    "regenerateLast": "Znovu vygenerovat",
+    "branchLast": "Větvit chat",
+    "exportMarkdown": "Exportovat Markdown",
+    "invalidAttachment": "Nepodporovaná příloha: {{name}}",
+    "attachmentTooLarge": "{{name}} překračuje {{size}}",
+    "attachmentReadFailed": "{{name}} se nepodařilo přečíst",
+    "roster": {
+      "title": "Pracovní prostor",
+      "search": "Hledat pracovní prostor",
+      "label": "Seznam pracovního prostoru",
+      "sections": "Sekce pracovního prostoru",
+      "compitas": "Compitas",
+      "goals": "Cíle",
+      "empty": "Žádný odpovídající Compita",
+      "idle": "Nečinný"
+    },
+    "inspector": {
+      "emptyTitle": "Inspektor počítače",
+      "label": "Inspektor počítače",
+      "tabsLabel": "Karty počítače Compita",
+      "overview": "Přehled",
+      "computer": "Počítač",
+      "tasks": "Úlohy",
+      "memory": "Paměť",
+      "setup": "Nastavení",
+      "noDescription": "Bez popisu",
+      "isolation": "Izolace",
+      "approvals": "Schválení",
+      "browserOff": "Prohlížeč není pro tohoto Compitu povolen.",
+      "files": "Soubory pracovního prostoru",
+      "noFiles": "Žádné soubory ověřené hostitelem",
+      "objective": "Cíl",
+      "noObjective": "Žádný cíl",
+      "noApprovals": "Žádná čekající schválení",
+      "noMemory": "Žádné paměťové údaje",
+      "compute": "Výpočet",
+      "model": "Model",
+      "defaultModel": "Výchozí",
+      "selectCompita": "Vyberte Compitu"
+    },
+    "compitaTabs": {
+      "label": "Pracovní prostor Compita",
+      "chat": "Chat",
+      "computer": "Počítač",
+      "tasks": "Úlohy",
+      "memory": "Paměť",
+      "setup": "Nastavení"
+    },
+    "compitaComputer": {
+      "browserOff": "Prohlížeč není pro tohoto Compitu povolen."
+    },
+    "compitaMemory": {
+      "notice": "Paměť a původ Compity spravuje pohled paměti založený na ledgeru."
+    }
   }
 }

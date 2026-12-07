@@ -1548,5 +1548,71 @@
     "dockWaiting": "Compitas · {{n}}টি আপনার অপেক্ষায়",
     "dockOpen": "Compitas",
     "dockClose": "Compitas প্যানেল বন্ধ করুন"
+  },
+  "m3": {
+    "temporaryChat": "অস্থায়ী চ্যাট",
+    "temporaryChatHint": "এই টার্ন চ্যাট ইতিহাস বা মেমরি পড়ে বা সংরক্ষণ করে না",
+    "search": "খুঁজুন",
+    "searchHint": "চ্যাট খুঁজুন (Ctrl+K)",
+    "searchChats": "চ্যাট খুঁজুন",
+    "searchPlaceholder": "শিরোনাম ও বার্তার লেখা খুঁজুন",
+    "noSearchResults": "কোনো মিল পাওয়া যায়নি",
+    "mentionSuggestions": "মেনশন পরামর্শ",
+    "hygiene": "চ্যাট পরিচ্ছন্নতা",
+    "editLast": "শেষ বার্তা সম্পাদনা",
+    "regenerateLast": "আবার তৈরি করুন",
+    "branchLast": "চ্যাট শাখা করুন",
+    "exportMarkdown": "Markdown রপ্তানি",
+    "invalidAttachment": "অসমর্থিত অ্যাটাচমেন্ট: {{name}}",
+    "attachmentTooLarge": "{{name}} {{size}} অতিক্রম করেছে",
+    "attachmentReadFailed": "{{name}} পড়া যায়নি",
+    "roster": {
+      "title": "ওয়ার্কস্পেস",
+      "search": "ওয়ার্কস্পেস খুঁজুন",
+      "label": "ওয়ার্কস্পেস তালিকা",
+      "sections": "ওয়ার্কস্পেস বিভাগ",
+      "compitas": "Compitas",
+      "goals": "লক্ষ্য",
+      "empty": "কোনো মিল থাকা Compita নেই",
+      "idle": "নিষ্ক্রিয়"
+    },
+    "inspector": {
+      "emptyTitle": "কম্পিউটার ইন্সপেক্টর",
+      "label": "কম্পিউটার পরিদর্শক",
+      "tabsLabel": "Compita কম্পিউটার ট্যাব",
+      "overview": "সংক্ষিপ্ত",
+      "computer": "কম্পিউটার",
+      "tasks": "কাজ",
+      "memory": "মেমরি",
+      "setup": "সেটআপ",
+      "noDescription": "কোনো বর্ণনা নেই",
+      "isolation": "বিচ্ছিন্নতা",
+      "approvals": "অনুমোদন",
+      "browserOff": "এই Compita-তে ব্রাউজার চালু নেই।",
+      "files": "ওয়ার্কস্পেস ফাইল",
+      "noFiles": "হোস্ট-যাচাইকৃত ফাইল নেই",
+      "objective": "লক্ষ্য",
+      "noObjective": "কোনো লক্ষ্য নেই",
+      "noApprovals": "কোনো অনুমোদন অপেক্ষমাণ নেই",
+      "noMemory": "কোনো মেমরি তথ্য নেই",
+      "compute": "কম্পিউট",
+      "model": "মডেল",
+      "defaultModel": "ডিফল্ট",
+      "selectCompita": "একটি Compita বেছে নিন"
+    },
+    "compitaTabs": {
+      "label": "Compita ওয়ার্কস্পেস",
+      "chat": "চ্যাট",
+      "computer": "কম্পিউটার",
+      "tasks": "কাজ",
+      "memory": "মেমরি",
+      "setup": "সেটআপ"
+    },
+    "compitaComputer": {
+      "browserOff": "এই Compita-তে ব্রাউজার চালু নেই।"
+    },
+    "compitaMemory": {
+      "notice": "Compita মেমরি ও উত্স ledger-ভিত্তিক মেমরি দৃশ্যে পরিচালিত হয়।"
+    }
   }
 }

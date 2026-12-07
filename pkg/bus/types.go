@@ -187,6 +187,7 @@ type OutboundMediaMessage struct {
 // module id to decide whose overlay and skills to load. Recovering the id by
 // parsing that sentence would break the moment the wording changed.
 const MetadataKeySelectedModule = "selected_module"
+const MetadataKeyTemporaryChat = "temporary_chat"
 
 const (
 	MetadataKeyModelSelection = "model_selection"
