@@ -728,6 +728,7 @@ func main() {
 	})
 
 	apiHandler = api.NewHandler(absPath)
+	apiHandler.SetGatewayRestartAfterModuleChange(apiHandler.RestartGatewayForModuleChange)
 	apiHandler.SetMaintenancePasswordStore(passwordStoreProxy)
 	apiHandler.SetMaintenanceSetupToken(setupToken)
 	apiHandler.SetMaintenanceClose(func() {

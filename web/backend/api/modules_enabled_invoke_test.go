@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -22,6 +25,12 @@ func TestDisabledModuleAPICannotInvokeAndReenableRestoresInvocation(t *testing.T
 
 	configPath := filepath.Join(home, "config.json")
 	handler := NewHandler(configPath)
+	moduleRestarts := 0
+	restart := func() (int, error) {
+		moduleRestarts++
+		return 123, nil
+	}
+	handler.SetGatewayRestartAfterModuleChange(restart)
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
 	originalInvoke := moduleInvokeRunner
@@ -53,9 +62,13 @@ func TestDisabledModuleAPICannotInvokeAndReenableRestoresInvocation(t *testing.T
 	if recorder := setEnabled(mux, false); recorder.Code != http.StatusOK {
 		t.Fatalf("disable status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
+	if moduleRestarts != 1 {
+		t.Fatalf("disable gateway restarts=%d, want 1", moduleRestarts)
+	}
 
 	// New handler/mux models a backend restart reading the persisted marker.
 	restarted := NewHandler(configPath)
+	restarted.SetGatewayRestartAfterModuleChange(restart)
 	restartedMux := http.NewServeMux()
 	restarted.RegisterRoutes(restartedMux)
 	workspace := filepath.Join(home, "workspace")
@@ -80,6 +93,9 @@ func TestDisabledModuleAPICannotInvokeAndReenableRestoresInvocation(t *testing.T
 	if recorder = setEnabled(restartedMux, true); recorder.Code != http.StatusOK {
 		t.Fatalf("re-enable status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
+	if moduleRestarts != 2 {
+		t.Fatalf("re-enable gateway restarts=%d, want 2", moduleRestarts)
+	}
 	recorder = invoke(restartedMux)
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("enabled invoke status=%d body=%s", recorder.Code, recorder.Body.String())
@@ -93,5 +109,109 @@ func TestDisabledModuleAPICannotInvokeAndReenableRestoresInvocation(t *testing.T
 	}
 	if invocations != 1 {
 		t.Fatalf("re-enabled invocation count=%d, want 1", invocations)
+	}
+}
+
+func TestModuleInstallAndRemoveRefreshGateway(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("COMPA_HOME", home)
+
+	name := "fake"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	source := filepath.Join(t.TempDir(), name)
+	command := exec.Command("go", "build", "-o", source, "../../../cmd/fakemodule")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("build fake module: %v: %s", err, output)
+	}
+
+	handler := NewHandler(filepath.Join(home, "config.json"))
+	moduleRestarts := 0
+	handler.SetGatewayRestartAfterModuleChange(func() (int, error) {
+		moduleRestarts++
+		return 123, nil
+	})
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+
+	body, _ := json.Marshal(map[string]string{"path": source})
+	recorder := httptest.NewRecorder()
+	mux.ServeHTTP(recorder, httptest.NewRequest(
+		http.MethodPost, "/api/modules/install", bytes.NewReader(body),
+	))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("install status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	if moduleRestarts != 1 {
+		t.Fatalf("install gateway restarts=%d, want 1", moduleRestarts)
+	}
+
+	recorder = httptest.NewRecorder()
+	mux.ServeHTTP(recorder, httptest.NewRequest(
+		http.MethodDelete, "/api/modules/fake", nil,
+	))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("remove status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	if moduleRestarts != 2 {
+		t.Fatalf("remove gateway restarts=%d, want 2", moduleRestarts)
+	}
+}
+
+func TestModuleMutationsSucceedWhenGatewayRefreshFails(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("COMPA_HOME", home)
+
+	name := "fake"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	source := filepath.Join(t.TempDir(), name)
+	command := exec.Command("go", "build", "-o", source, "../../../cmd/fakemodule")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("build fake module: %v: %s", err, output)
+	}
+
+	handler := NewHandler(filepath.Join(home, "config.json"))
+	handler.SetGatewayRestartAfterModuleChange(func() (int, error) {
+		return 0, errors.New("refresh failed")
+	})
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+
+	body, _ := json.Marshal(map[string]string{"path": source})
+	recorder := httptest.NewRecorder()
+	mux.ServeHTTP(recorder, httptest.NewRequest(
+		http.MethodPost, "/api/modules/install", bytes.NewReader(body),
+	))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("install status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), "gateway_refresh_error") {
+		t.Fatalf("install did not report gateway refresh failure: %s", recorder.Body.String())
+	}
+
+	body, _ = json.Marshal(map[string]bool{"enabled": false})
+	recorder = httptest.NewRecorder()
+	mux.ServeHTTP(recorder, httptest.NewRequest(
+		http.MethodPost, "/api/modules/fake/enabled", bytes.NewReader(body),
+	))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("disable status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), "gateway_refresh_error") {
+		t.Fatalf("disable did not report gateway refresh failure: %s", recorder.Body.String())
+	}
+
+	recorder = httptest.NewRecorder()
+	mux.ServeHTTP(recorder, httptest.NewRequest(
+		http.MethodDelete, "/api/modules/fake", nil,
+	))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("remove status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), "gateway_refresh_error") {
+		t.Fatalf("remove did not report gateway refresh failure: %s", recorder.Body.String())
 	}
 }
