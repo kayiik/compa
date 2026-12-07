@@ -16,6 +16,7 @@ import { Route as ConfigRouteImport } from './routes/config'
 import { Route as LauncherLoginRouteImport } from './routes/launcher-login'
 import { Route as LauncherSetupRouteImport } from './routes/launcher-setup'
 import { Route as LogsRouteImport } from './routes/logs'
+import { Route as M4RouteImport } from './routes/m4'
 import { Route as ModelsRouteImport } from './routes/models'
 import { Route as AgentHubRouteImport } from './routes/agent/hub'
 import { Route as AgentModulesRouteImport } from './routes/agent/modules'
@@ -59,6 +60,11 @@ const LauncherSetupRoute = LauncherSetupRouteImport.update({
 const LogsRoute = LogsRouteImport.update({
   id: '/logs',
   path: '/logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const M4Route = M4RouteImport.update({
+  id: '/m4',
+  path: '/m4',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ModelsRoute = ModelsRouteImport.update({
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/launcher-login': typeof LauncherLoginRoute
   '/launcher-setup': typeof LauncherSetupRoute
   '/logs': typeof LogsRoute
+  '/m4': typeof M4Route
   '/models': typeof ModelsRoute
   '/agent/hub': typeof AgentHubRoute
   '/agent/modules': typeof AgentModulesRoute
@@ -133,6 +140,7 @@ export interface FileRoutesByTo {
   '/launcher-login': typeof LauncherLoginRoute
   '/launcher-setup': typeof LauncherSetupRoute
   '/logs': typeof LogsRoute
+  '/m4': typeof M4Route
   '/models': typeof ModelsRoute
   '/agent/hub': typeof AgentHubRoute
   '/agent/modules': typeof AgentModulesRoute
@@ -152,6 +160,7 @@ export interface FileRoutesById {
   '/launcher-login': typeof LauncherLoginRoute
   '/launcher-setup': typeof LauncherSetupRoute
   '/logs': typeof LogsRoute
+  '/m4': typeof M4Route
   '/models': typeof ModelsRoute
   '/agent/hub': typeof AgentHubRoute
   '/agent/modules': typeof AgentModulesRoute
@@ -172,6 +181,7 @@ export interface FileRouteTypes {
     | '/launcher-login'
     | '/launcher-setup'
     | '/logs'
+    | '/m4'
     | '/models'
     | '/agent/hub'
     | '/agent/modules'
@@ -190,6 +200,7 @@ export interface FileRouteTypes {
     | '/launcher-login'
     | '/launcher-setup'
     | '/logs'
+    | '/m4'
     | '/models'
     | '/agent/hub'
     | '/agent/modules'
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | '/launcher-login'
     | '/launcher-setup'
     | '/logs'
+    | '/m4'
     | '/models'
     | '/agent/hub'
     | '/agent/modules'
@@ -227,6 +239,7 @@ export interface RootRouteChildren {
   LauncherLoginRoute: typeof LauncherLoginRoute
   LauncherSetupRoute: typeof LauncherSetupRoute
   LogsRoute: typeof LogsRoute
+  M4Route: typeof M4Route
   ModelsRoute: typeof ModelsRoute
   ChannelsNameRoute: typeof ChannelsNameRoute
   ChannelsIndexRoute: typeof ChannelsIndexRoute
@@ -281,6 +294,13 @@ declare module '@tanstack/react-router' {
       path: '/logs'
       fullPath: '/logs'
       preLoaderRoute: typeof LogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/m4': {
+      id: '/m4'
+      path: '/m4'
+      fullPath: '/m4'
+      preLoaderRoute: typeof M4RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/models': {
@@ -386,6 +406,7 @@ const rootRouteChildren: RootRouteChildren = {
   LauncherLoginRoute: LauncherLoginRoute,
   LauncherSetupRoute: LauncherSetupRoute,
   LogsRoute: LogsRoute,
+  M4Route: M4Route,
   ModelsRoute: ModelsRoute,
   ChannelsNameRoute: ChannelsNameRoute,
   ChannelsIndexRoute: ChannelsIndexRoute,

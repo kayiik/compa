@@ -90,6 +90,7 @@
   },
   "navigation": {
     "chat": "Chat",
+    "superpowers": "Superpoderes",
     "models": "Modelos",
     "channels": "Canais",
     "agent_group": "Agente",
@@ -1613,6 +1614,63 @@
     },
     "compitaMemory": {
       "notice": "A memória e a proveniência do Compita são gerenciadas pela visão de Memória respaldada pelo ledger."
+    }
+  },
+  "m4": {
+    "title": "Superpoderes",
+    "tabsLabel": "Superpoderes M4",
+    "tabs": {
+      "rooms": "Salas",
+      "templates": "Modelos",
+      "playbooks": "Playbooks",
+      "connectors": "Conectores",
+      "onboarding": "Introdução"
+    },
+    "rooms": {
+      "name": "Nome da sala",
+      "lead": "Compita líder",
+      "members": "Membros (separados por vírgula)",
+      "create": "Criar sala",
+      "empty": "Nenhuma sala de objetivo compartilhado",
+      "leadLabel": "Líder",
+      "archive": "Arquivar",
+      "restore": "Restaurar"
+    },
+    "templates": {
+      "install": "Instalar modelo",
+      "saveChat": "Salvar chat como skill",
+      "name": "Nome da skill",
+      "chat": "Transcrição do chat",
+      "routine": "Criar rotina desativada",
+      "save": "Salvar skill",
+      "disable": "Desativar",
+      "enable": "Ativar"
+    },
+    "playbooks": {
+      "name": "Nome do playbook",
+      "worker": "Compita executor",
+      "reviewer": "Compita revisor",
+      "create": "Criar playbook",
+      "empty": "Nenhum playbook",
+      "run": "Executar",
+      "steps": "{{count}} etapas"
+    },
+    "connectors": {
+      "configured": "Configurado",
+      "configure": "Configurar",
+      "comingSoon": "Em breve",
+      "compita": "ID do Compita",
+      "token": "Token de acesso (guardado localmente, nunca exibido novamente)",
+      "readOnlyNote": "Os conectores são somente leitura. Use um token limitado a leitura."
+    },
+    "onboarding": {
+      "free": "Provedores gratuitos",
+      "local": "Provedores locais",
+      "none": "Nenhum provedor local detectado",
+      "target": "Destino (ollama:modelo)",
+      "verify": "Verificar",
+      "verified": "Primeira resposta pronta",
+      "notVerified": "Não verificado"
     }
   }
 }

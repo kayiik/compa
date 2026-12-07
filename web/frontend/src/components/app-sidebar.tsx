@@ -50,6 +50,11 @@ interface NavItem {
 const TOP_ITEMS: NavItem[] = [
   { title: "navigation.chat", url: "/", icon: IconMessageCircle },
   {
+    title: "navigation.superpowers",
+    url: "/m4",
+    icon: IconSparkles,
+  },
+  {
     title: "navigation.models",
     url: "/models",
     icon: IconAtom,

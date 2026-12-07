@@ -32,6 +32,7 @@ func (h *Handler) registerComputeRoutes(mux *http.ServeMux) {
 	h.registerArtifactRoutes(mux)
 	h.registerMemoryRoutes(mux)
 	h.registerApprovalReceiptRoutes(mux)
+	h.registerM4SuperpowerRoutes(mux)
 }
 
 func (h *Handler) computeStore() *compute.Store {

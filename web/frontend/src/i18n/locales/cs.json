@@ -90,6 +90,7 @@
   },
   "navigation": {
     "chat": "Chat",
+    "superpowers": "Superpowers",
     "models": "Modely",
     "channels": "Kanály",
     "agent_group": "Agent",
@@ -1629,6 +1630,63 @@
     },
     "compitaMemory": {
       "notice": "Paměť a původ Compity spravuje pohled paměti založený na ledgeru."
+    }
+  },
+  "m4": {
+    "title": "Superpowers",
+    "tabsLabel": "M4 superpowers",
+    "tabs": {
+      "rooms": "Místnosti",
+      "templates": "Šablony",
+      "playbooks": "Playbooky",
+      "connectors": "Konektory",
+      "onboarding": "Začínáme"
+    },
+    "rooms": {
+      "name": "Název místnosti",
+      "lead": "Vedoucí Compita",
+      "members": "Členové (oddělení čárkou)",
+      "create": "Vytvořit místnost",
+      "empty": "Žádné místnosti se sdíleným cílem",
+      "leadLabel": "Vedoucí",
+      "archive": "Archivovat",
+      "restore": "Obnovit"
+    },
+    "templates": {
+      "install": "Nainstalovat šablonu",
+      "saveChat": "Uložit chat jako skill",
+      "name": "Název skillu",
+      "chat": "Přepis chatu",
+      "routine": "Vytvořit vypnutou rutinu",
+      "save": "Uložit skill",
+      "disable": "Vypnout",
+      "enable": "Zapnout"
+    },
+    "playbooks": {
+      "name": "Název playbooku",
+      "worker": "Pracovní Compita",
+      "reviewer": "Kontrolní Compita",
+      "create": "Vytvořit playbook",
+      "empty": "Žádné playbooky",
+      "run": "Spustit",
+      "steps": "Kroků: {{count}}"
+    },
+    "connectors": {
+      "configured": "Nakonfigurováno",
+      "configure": "Nakonfigurovat",
+      "comingSoon": "Již brzy",
+      "compita": "ID Compity",
+      "token": "Přístupový token (uložen lokálně, znovu se nezobrazí)",
+      "readOnlyNote": "Konektory jsou jen pro čtení. Použijte token s oprávněním pouze ke čtení."
+    },
+    "onboarding": {
+      "free": "Bezplatní poskytovatelé",
+      "local": "Lokální poskytovatelé",
+      "none": "Nebyl zjištěn žádný lokální poskytovatel",
+      "target": "Cíl (ollama:model)",
+      "verify": "Ověřit",
+      "verified": "První odpověď je připravena",
+      "notVerified": "Neověřeno"
     }
   }
 }

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -22,13 +23,22 @@ const (
 )
 
 var (
-	ErrConflict        = errors.New("ledger: idempotency key already has different payload")
-	ErrNoDelivery      = errors.New("ledger: no queued delivery")
-	ErrStaleGeneration = errors.New("ledger: stale generation")
-	ErrDeliveryClaimed = errors.New("ledger: delivery has already been claimed")
-	ErrPaused          = errors.New("ledger: Compita delivery inbox is paused")
-	ErrActiveTurn      = errors.New("ledger: Compita already has an active turn")
-	ErrRevision        = errors.New("ledger: delivery revision is stale")
+	ErrConflict            = errors.New("ledger: idempotency key already has different payload")
+	ErrNoDelivery          = errors.New("ledger: no queued delivery")
+	ErrStaleGeneration     = errors.New("ledger: stale generation")
+	ErrDeliveryClaimed     = errors.New("ledger: delivery has already been claimed")
+	ErrPaused              = errors.New("ledger: Compita delivery inbox is paused")
+	ErrActiveTurn          = errors.New("ledger: Compita already has an active turn")
+	ErrRevision            = errors.New("ledger: delivery revision is stale")
+	ErrRoomNotFound        = errors.New("ledger: no such room")
+	ErrRoomCycle           = errors.New("ledger: room handoff cycle")
+	ErrRoomHopLimit        = errors.New("ledger: room handoff hop limit")
+	ErrInvalidPlaybook     = errors.New("ledger: invalid playbook")
+	ErrPlaybookNotFound    = errors.New("ledger: no such playbook")
+	ErrPlaybookRunNotFound = errors.New("ledger: no such playbook run")
+	ErrRoutineNotFound     = errors.New("ledger: no such routine")
+	ErrConnectorNotFound   = errors.New("ledger: no such connector")
+	ErrApprovalRequired    = errors.New("ledger: playbook step requires owner approval")
 )
 
 type Delivery struct {
@@ -98,6 +108,79 @@ type MemoryFact struct {
 	Fact       string
 	Provenance string
 	CreatedAt  time.Time
+}
+
+type Room struct {
+	RoomID        string    `json:"room_id"`
+	Name          string    `json:"name"`
+	LeadCompitaID string    `json:"lead_compita_id"`
+	Status        string    `json:"status"`
+	Members       []string  `json:"members"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type RoomHandoff struct {
+	HandoffID     string    `json:"handoff_id"`
+	RoomID        string    `json:"room_id"`
+	FromCompitaID string    `json:"from_compita_id"`
+	ToCompitaID   string    `json:"to_compita_id"`
+	ArtifactPath  string    `json:"artifact_path"`
+	Revision      int       `json:"revision"`
+	Hops          int       `json:"hops"`
+	CreatedAt     time.Time `json:"created_at"`
+}
+
+type PlaybookStep struct {
+	Type      string `json:"type"`
+	CompitaID string `json:"compita_id,omitempty"`
+	Prompt    string `json:"prompt,omitempty"`
+	Artifact  string `json:"artifact,omitempty"`
+}
+
+type Playbook struct {
+	PlaybookID string         `json:"playbook_id"`
+	Name       string         `json:"name"`
+	Version    int            `json:"version"`
+	Steps      []PlaybookStep `json:"steps"`
+	Status     string         `json:"status"`
+	CreatedAt  time.Time      `json:"created_at"`
+	UpdatedAt  time.Time      `json:"updated_at"`
+}
+
+type PlaybookRun struct {
+	RunID           string    `json:"run_id"`
+	PlaybookID      string    `json:"playbook_id"`
+	PlaybookVersion int       `json:"playbook_version"`
+	Trigger         string    `json:"trigger"`
+	Owner           string    `json:"owner"`
+	Status          string    `json:"status"`
+	CurrentStep     int       `json:"current_step"`
+	ArtifactOutput  string    `json:"artifact_output"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+type Routine struct {
+	RoutineID    string    `json:"routine_id"`
+	Name         string    `json:"name"`
+	SkillName    string    `json:"skill_name"`
+	SkillVersion int       `json:"skill_version"`
+	Enabled      bool      `json:"enabled"`
+	Trigger      string    `json:"trigger"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type Connector struct {
+	ConnectorID string    `json:"connector_id"`
+	CompitaID   string    `json:"compita_id"`
+	Kind        string    `json:"kind"`
+	ReadOnly    bool      `json:"read_only"`
+	Status      string    `json:"status"`
+	ConfigJSON  string    `json:"config_json"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type Ledger struct {
@@ -203,6 +286,68 @@ func (l *Ledger) migrate() error {
 			execution TEXT NOT NULL,
 			reason TEXT,
 			created_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS rooms (
+			room_id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			lead_compita_id TEXT NOT NULL,
+			status TEXT NOT NULL,
+			members_json TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS room_handoffs (
+			handoff_id TEXT PRIMARY KEY,
+			room_id TEXT NOT NULL,
+			from_compita_id TEXT NOT NULL,
+			to_compita_id TEXT NOT NULL,
+			artifact_path TEXT NOT NULL,
+			revision INTEGER NOT NULL,
+			hops INTEGER NOT NULL,
+			path_json TEXT NOT NULL,
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS playbooks (
+			playbook_id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			version INTEGER NOT NULL,
+			steps_json TEXT NOT NULL,
+			status TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS playbook_runs (
+			run_id TEXT PRIMARY KEY,
+			playbook_id TEXT NOT NULL,
+			playbook_version INTEGER NOT NULL,
+			trigger TEXT NOT NULL,
+			owner TEXT NOT NULL,
+			status TEXT NOT NULL,
+			current_step INTEGER NOT NULL,
+			artifact_output TEXT,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS routines (
+			routine_id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			skill_name TEXT NOT NULL,
+			skill_version INTEGER NOT NULL,
+			enabled INTEGER NOT NULL,
+			trigger TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS connectors (
+			connector_id TEXT PRIMARY KEY,
+			compita_id TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			read_only INTEGER NOT NULL,
+			status TEXT NOT NULL,
+			config_json TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL,
+			UNIQUE(compita_id,kind)
 		)`,
 		`CREATE TABLE IF NOT EXISTS deliveries (
 			delivery_id TEXT PRIMARY KEY,
@@ -434,6 +579,744 @@ func (l *Ledger) ListMemories(scope string) ([]MemoryFact, error) {
 		memories = append(memories, m)
 	}
 	return memories, nil
+}
+
+func parseRoomMemberList(raw string) []string {
+	members := []string{}
+	if err := json.Unmarshal([]byte(raw), &members); err != nil {
+		return []string{}
+	}
+	return members
+}
+
+func normalizeRoomMembers(lead string, members []string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, member := range append([]string{lead}, members...) {
+		member = strings.TrimSpace(member)
+		if member == "" || seen[member] {
+			continue
+		}
+		seen[member] = true
+		out = append(out, member)
+	}
+	return out
+}
+
+func (l *Ledger) CreateRoom(name, lead string, members []string) (Room, error) {
+	name = strings.TrimSpace(name)
+	lead = strings.TrimSpace(lead)
+	if name == "" || lead == "" {
+		return Room{}, ErrRoomNotFound
+	}
+	memberList := normalizeRoomMembers(lead, members)
+	if len(memberList) == 0 {
+		return Room{}, ErrRoomNotFound
+	}
+	roomID, err := randomID("room:")
+	if err != nil {
+		return Room{}, err
+	}
+	membersJSON, err := json.Marshal(memberList)
+	if err != nil {
+		return Room{}, err
+	}
+	now := utcNow()
+	_, err = l.db.Exec(
+		`INSERT INTO rooms(room_id,name,lead_compita_id,status,members_json,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?)`,
+		roomID, name, lead, "active", string(membersJSON),
+		now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		return Room{}, err
+	}
+	return Room{
+		RoomID: roomID, Name: name, LeadCompitaID: lead, Status: "active",
+		Members: memberList, CreatedAt: now, UpdatedAt: now,
+	}, nil
+}
+
+func scanRoom(row interface {
+	Scan(...any) error
+}) (Room, error) {
+	var room Room
+	var members, created, updated string
+	err := row.Scan(&room.RoomID, &room.Name, &room.LeadCompitaID, &room.Status, &members, &created, &updated)
+	if err != nil {
+		return Room{}, err
+	}
+	room.Members = parseRoomMemberList(members)
+	room.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	room.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return room, nil
+}
+
+func (l *Ledger) GetRoom(roomID string) (Room, error) {
+	room, err := scanRoom(l.db.QueryRow(
+		`SELECT room_id,name,lead_compita_id,status,members_json,created_at,updated_at
+		   FROM rooms WHERE room_id=?`,
+		strings.TrimSpace(roomID),
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Room{}, ErrRoomNotFound
+	}
+	if err != nil {
+		return Room{}, err
+	}
+	return room, nil
+}
+
+func (l *Ledger) ListRooms(status string) ([]Room, error) {
+	status = strings.TrimSpace(status)
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if status == "" {
+		rows, err = l.db.Query(
+			`SELECT room_id,name,lead_compita_id,status,members_json,created_at,updated_at
+			   FROM rooms ORDER BY created_at DESC`,
+		)
+	} else {
+		rows, err = l.db.Query(
+			`SELECT room_id,name,lead_compita_id,status,members_json,created_at,updated_at
+			   FROM rooms WHERE status=? ORDER BY created_at DESC`,
+			status,
+		)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	rooms := []Room{}
+	for rows.Next() {
+		room, err := scanRoom(rows)
+		if err != nil {
+			return nil, err
+		}
+		rooms = append(rooms, room)
+	}
+	return rooms, nil
+}
+
+func (l *Ledger) ReassignRoomLead(roomID, lead string) error {
+	room, err := l.GetRoom(roomID)
+	if err != nil {
+		return err
+	}
+	lead = strings.TrimSpace(lead)
+	if lead == "" {
+		return ErrRoomNotFound
+	}
+	isMember := false
+	for _, member := range room.Members {
+		if member == lead {
+			isMember = true
+			break
+		}
+	}
+	if !isMember {
+		return ErrRoomNotFound
+	}
+	_, err = l.db.Exec(
+		`UPDATE rooms SET lead_compita_id=?,updated_at=? WHERE room_id=?`,
+		lead, utcNow().Format(time.RFC3339Nano), roomID,
+	)
+	return err
+}
+
+func (l *Ledger) setRoomStatus(roomID, status string) error {
+	res, err := l.db.Exec(
+		`UPDATE rooms SET status=?,updated_at=? WHERE room_id=?`,
+		status, utcNow().Format(time.RFC3339Nano), strings.TrimSpace(roomID),
+	)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrRoomNotFound
+	}
+	return nil
+}
+
+func (l *Ledger) ArchiveRoom(roomID string) error { return l.setRoomStatus(roomID, "archived") }
+func (l *Ledger) RestoreRoom(roomID string) error { return l.setRoomStatus(roomID, "active") }
+
+func (l *Ledger) HandoffRoom(roomID, from, to, artifactPath string, revision int) (RoomHandoff, error) {
+	// One transaction covers the cycle/hop check and the insert so concurrent
+	// handoffs cannot both pass the check.
+	tx, err := l.db.Begin()
+	if err != nil {
+		return RoomHandoff{}, err
+	}
+	defer tx.Rollback()
+	room, err := scanRoom(tx.QueryRow(
+		`SELECT room_id,name,lead_compita_id,status,members_json,created_at,updated_at
+		   FROM rooms WHERE room_id=?`,
+		strings.TrimSpace(roomID),
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return RoomHandoff{}, ErrRoomNotFound
+	}
+	if err != nil {
+		return RoomHandoff{}, err
+	}
+	if room.Status != "active" {
+		return RoomHandoff{}, ErrRoomNotFound
+	}
+	from = strings.TrimSpace(from)
+	to = strings.TrimSpace(to)
+	artifactPath = strings.TrimSpace(artifactPath)
+	if artifactPath == "" || revision < 1 {
+		return RoomHandoff{}, ErrRoomCycle
+	}
+	member := func(id string) bool {
+		for _, memberID := range room.Members {
+			if memberID == id {
+				return true
+			}
+		}
+		return false
+	}
+	if !member(from) || !member(to) {
+		return RoomHandoff{}, ErrRoomNotFound
+	}
+
+	rows, err := tx.Query(
+		`SELECT from_compita_id,to_compita_id FROM room_handoffs
+		  WHERE room_id=?`,
+		room.RoomID,
+	)
+	if err != nil {
+		return RoomHandoff{}, err
+	}
+	seen := map[string]bool{}
+	count := 0
+	for rows.Next() {
+		var a, b string
+		if err := rows.Scan(&a, &b); err != nil {
+			rows.Close()
+			return RoomHandoff{}, err
+		}
+		seen[a] = true
+		seen[b] = true
+		count++
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return RoomHandoff{}, err
+	}
+	rows.Close()
+	if from == to || seen[to] {
+		return RoomHandoff{}, ErrRoomCycle
+	}
+	if count+1 > 8 {
+		return RoomHandoff{}, ErrRoomHopLimit
+	}
+
+	handoffID, err := randomID("handoff:")
+	if err != nil {
+		return RoomHandoff{}, err
+	}
+	pathJSON, _ := json.Marshal(append([]string{from}, to))
+	now := utcNow()
+	hops := count + 1
+	_, err = tx.Exec(
+		`INSERT INTO room_handoffs(handoff_id,room_id,from_compita_id,to_compita_id,artifact_path,revision,hops,path_json,created_at)
+		 VALUES(?,?,?,?,?,?,?,?,?)`,
+		handoffID, room.RoomID, from, to, artifactPath, revision, hops, string(pathJSON),
+		now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		return RoomHandoff{}, err
+	}
+	if err := appendEventTx(tx, Event{
+		CompitaID: to, Type: "room_handoff",
+		Payload: artifactPath, Generation: revision,
+	}); err != nil {
+		return RoomHandoff{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return RoomHandoff{}, err
+	}
+	return RoomHandoff{
+		HandoffID: handoffID, RoomID: room.RoomID, FromCompitaID: from,
+		ToCompitaID: to, ArtifactPath: artifactPath, Revision: revision,
+		Hops: hops, CreatedAt: now,
+	}, nil
+}
+
+func (l *Ledger) ListRoomHandoffs(roomID string) ([]RoomHandoff, error) {
+	rows, err := l.db.Query(
+		`SELECT handoff_id,room_id,from_compita_id,to_compita_id,artifact_path,revision,hops,created_at
+		   FROM room_handoffs WHERE room_id=? ORDER BY created_at ASC`,
+		strings.TrimSpace(roomID),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	handoffs := []RoomHandoff{}
+	for rows.Next() {
+		var handoff RoomHandoff
+		var created string
+		if err := rows.Scan(
+			&handoff.HandoffID, &handoff.RoomID, &handoff.FromCompitaID,
+			&handoff.ToCompitaID, &handoff.ArtifactPath, &handoff.Revision,
+			&handoff.Hops, &created,
+		); err != nil {
+			return nil, err
+		}
+		handoff.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+		handoffs = append(handoffs, handoff)
+	}
+	return handoffs, nil
+}
+
+func validatePlaybookSteps(steps []PlaybookStep) error {
+	if len(steps) < 1 || len(steps) > 8 {
+		return ErrInvalidPlaybook
+	}
+	for _, step := range steps {
+		step.Type = strings.TrimSpace(step.Type)
+		switch step.Type {
+		case "compita", "reviewer":
+			if strings.TrimSpace(step.CompitaID) == "" || strings.TrimSpace(step.Prompt) == "" {
+				return ErrInvalidPlaybook
+			}
+		case "approval":
+			if strings.TrimSpace(step.Prompt) == "" {
+				return ErrInvalidPlaybook
+			}
+		case "artifact":
+			if strings.TrimSpace(step.Artifact) == "" {
+				return ErrInvalidPlaybook
+			}
+		default:
+			return ErrInvalidPlaybook
+		}
+	}
+	return nil
+}
+
+func (l *Ledger) CreatePlaybook(name string, steps []PlaybookStep) (Playbook, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Playbook{}, ErrInvalidPlaybook
+	}
+	if err := validatePlaybookSteps(steps); err != nil {
+		return Playbook{}, err
+	}
+	stepsJSON, err := json.Marshal(steps)
+	if err != nil {
+		return Playbook{}, err
+	}
+	playbookID, err := randomID("playbook:")
+	if err != nil {
+		return Playbook{}, err
+	}
+	now := utcNow()
+	_, err = l.db.Exec(
+		`INSERT INTO playbooks(playbook_id,name,version,steps_json,status,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?)`,
+		playbookID, name, 1, string(stepsJSON), "active",
+		now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		return Playbook{}, err
+	}
+	return Playbook{
+		PlaybookID: playbookID, Name: name, Version: 1, Steps: steps,
+		Status: "active", CreatedAt: now, UpdatedAt: now,
+	}, nil
+}
+
+func scanPlaybook(row interface{ Scan(...any) error }) (Playbook, error) {
+	var playbook Playbook
+	var steps, created, updated string
+	err := row.Scan(
+		&playbook.PlaybookID, &playbook.Name, &playbook.Version,
+		&steps, &playbook.Status, &created, &updated,
+	)
+	if err != nil {
+		return Playbook{}, err
+	}
+	if err := json.Unmarshal([]byte(steps), &playbook.Steps); err != nil {
+		return Playbook{}, err
+	}
+	playbook.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	playbook.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return playbook, nil
+}
+
+func (l *Ledger) GetPlaybook(playbookID string) (Playbook, error) {
+	playbook, err := scanPlaybook(l.db.QueryRow(
+		`SELECT playbook_id,name,version,steps_json,status,created_at,updated_at
+		   FROM playbooks WHERE playbook_id=?`,
+		strings.TrimSpace(playbookID),
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Playbook{}, ErrPlaybookNotFound
+	}
+	if err != nil {
+		return Playbook{}, err
+	}
+	return playbook, nil
+}
+
+func (l *Ledger) ListPlaybooks(status string) ([]Playbook, error) {
+	status = strings.TrimSpace(status)
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if status == "" {
+		rows, err = l.db.Query(
+			`SELECT playbook_id,name,version,steps_json,status,created_at,updated_at
+			   FROM playbooks ORDER BY created_at DESC`,
+		)
+	} else {
+		rows, err = l.db.Query(
+			`SELECT playbook_id,name,version,steps_json,status,created_at,updated_at
+			   FROM playbooks WHERE status=? ORDER BY created_at DESC`,
+			status,
+		)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	playbooks := []Playbook{}
+	for rows.Next() {
+		playbook, err := scanPlaybook(rows)
+		if err != nil {
+			return nil, err
+		}
+		playbooks = append(playbooks, playbook)
+	}
+	return playbooks, nil
+}
+
+func (l *Ledger) setPlaybookStatus(playbookID, status string) error {
+	res, err := l.db.Exec(
+		`UPDATE playbooks SET status=?,updated_at=? WHERE playbook_id=?`,
+		status, utcNow().Format(time.RFC3339Nano), strings.TrimSpace(playbookID),
+	)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrPlaybookNotFound
+	}
+	return nil
+}
+
+func (l *Ledger) ArchivePlaybook(playbookID string) error {
+	return l.setPlaybookStatus(playbookID, "archived")
+}
+
+func (l *Ledger) RestorePlaybook(playbookID string) error {
+	return l.setPlaybookStatus(playbookID, "active")
+}
+
+func (l *Ledger) StartPlaybookRun(playbookID, trigger, owner string) (PlaybookRun, error) {
+	playbook, err := l.GetPlaybook(playbookID)
+	if err != nil {
+		return PlaybookRun{}, err
+	}
+	if playbook.Status != "active" {
+		return PlaybookRun{}, ErrPlaybookNotFound
+	}
+	runID, err := randomID("run:")
+	if err != nil {
+		return PlaybookRun{}, err
+	}
+	trigger = strings.TrimSpace(trigger)
+	owner = strings.TrimSpace(owner)
+	if trigger == "" {
+		trigger = "manual"
+	}
+	now := utcNow()
+	_, err = l.db.Exec(
+		`INSERT INTO playbook_runs(run_id,playbook_id,playbook_version,trigger,owner,status,current_step,artifact_output,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?,?,?,?)`,
+		runID, playbook.PlaybookID, playbook.Version, trigger, owner,
+		"running", 0, "", now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		return PlaybookRun{}, err
+	}
+	return PlaybookRun{
+		RunID: runID, PlaybookID: playbook.PlaybookID,
+		PlaybookVersion: playbook.Version, Trigger: trigger, Owner: owner,
+		Status: "running", CurrentStep: 0, CreatedAt: now, UpdatedAt: now,
+	}, nil
+}
+
+func scanPlaybookRun(row interface{ Scan(...any) error }) (PlaybookRun, error) {
+	var run PlaybookRun
+	var artifact, created, updated string
+	err := row.Scan(
+		&run.RunID, &run.PlaybookID, &run.PlaybookVersion, &run.Trigger,
+		&run.Owner, &run.Status, &run.CurrentStep, &artifact, &created, &updated,
+	)
+	if err != nil {
+		return PlaybookRun{}, err
+	}
+	run.ArtifactOutput = artifact
+	run.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	run.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return run, nil
+}
+
+func (l *Ledger) GetPlaybookRun(runID string) (PlaybookRun, error) {
+	run, err := scanPlaybookRun(l.db.QueryRow(
+		`SELECT run_id,playbook_id,playbook_version,trigger,owner,status,current_step,
+		        COALESCE(artifact_output,''),created_at,updated_at
+		   FROM playbook_runs WHERE run_id=?`,
+		strings.TrimSpace(runID),
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return PlaybookRun{}, ErrPlaybookRunNotFound
+	}
+	if err != nil {
+		return PlaybookRun{}, err
+	}
+	return run, nil
+}
+
+func (l *Ledger) AdvancePlaybookRun(runID, state string) (PlaybookRun, error) {
+	run, err := l.GetPlaybookRun(runID)
+	if err != nil {
+		return PlaybookRun{}, err
+	}
+	if run.Status != "running" {
+		return run, nil
+	}
+	playbook, err := l.GetPlaybook(run.PlaybookID)
+	if err != nil {
+		return PlaybookRun{}, err
+	}
+	nextStep := run.CurrentStep + 1
+	status := "running"
+	artifactOutput := run.ArtifactOutput
+	state = strings.TrimSpace(state)
+	if run.CurrentStep < len(playbook.Steps) && playbook.Steps[run.CurrentStep].Type == "approval" && state != "approved" {
+		return run, ErrApprovalRequired
+	}
+	if strings.HasPrefix(state, "artifact:") {
+		artifactOutput = strings.TrimSpace(strings.TrimPrefix(state, "artifact:"))
+	}
+	if nextStep >= len(playbook.Steps) {
+		nextStep = len(playbook.Steps)
+		status = "completed"
+	}
+	now := utcNow()
+	_, err = l.db.Exec(
+		`UPDATE playbook_runs SET status=?,current_step=?,artifact_output=?,updated_at=? WHERE run_id=?`,
+		status, nextStep, artifactOutput, now.Format(time.RFC3339Nano), run.RunID,
+	)
+	if err != nil {
+		return PlaybookRun{}, err
+	}
+	run.Status = status
+	run.CurrentStep = nextStep
+	run.ArtifactOutput = artifactOutput
+	run.UpdatedAt = now
+	return run, nil
+}
+
+func (l *Ledger) CreateRoutine(name, skillName string, skillVersion int, trigger string) (Routine, error) {
+	name = strings.TrimSpace(name)
+	skillName = strings.TrimSpace(skillName)
+	trigger = strings.TrimSpace(trigger)
+	if name == "" || skillName == "" {
+		return Routine{}, ErrRoutineNotFound
+	}
+	if skillVersion < 1 {
+		skillVersion = 1
+	}
+	if trigger == "" {
+		trigger = "manual"
+	}
+	routineID, err := randomID("routine:")
+	if err != nil {
+		return Routine{}, err
+	}
+	now := utcNow()
+	_, err = l.db.Exec(
+		`INSERT INTO routines(routine_id,name,skill_name,skill_version,enabled,trigger,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?,?)`,
+		routineID, name, skillName, skillVersion, 0, trigger,
+		now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		return Routine{}, err
+	}
+	return Routine{
+		RoutineID: routineID, Name: name, SkillName: skillName,
+		SkillVersion: skillVersion, Enabled: false, Trigger: trigger,
+		CreatedAt: now, UpdatedAt: now,
+	}, nil
+}
+
+func scanRoutine(row interface{ Scan(...any) error }) (Routine, error) {
+	var routine Routine
+	var enabled int
+	var created, updated string
+	err := row.Scan(
+		&routine.RoutineID, &routine.Name, &routine.SkillName,
+		&routine.SkillVersion, &enabled, &routine.Trigger, &created, &updated,
+	)
+	if err != nil {
+		return Routine{}, err
+	}
+	routine.Enabled = enabled != 0
+	routine.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	routine.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return routine, nil
+}
+
+func (l *Ledger) ListRoutines() ([]Routine, error) {
+	rows, err := l.db.Query(
+		`SELECT routine_id,name,skill_name,skill_version,enabled,trigger,created_at,updated_at
+		   FROM routines ORDER BY created_at DESC`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	routines := []Routine{}
+	for rows.Next() {
+		routine, err := scanRoutine(rows)
+		if err != nil {
+			return nil, err
+		}
+		routines = append(routines, routine)
+	}
+	return routines, nil
+}
+
+func (l *Ledger) SetRoutineEnabled(routineID string, enabled bool) (Routine, error) {
+	res, err := l.db.Exec(
+		`UPDATE routines SET enabled=?,updated_at=? WHERE routine_id=?`,
+		map[bool]int{false: 0, true: 1}[enabled],
+		utcNow().Format(time.RFC3339Nano),
+		strings.TrimSpace(routineID),
+	)
+	if err != nil {
+		return Routine{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return Routine{}, ErrRoutineNotFound
+	}
+	routine, err := scanRoutine(l.db.QueryRow(
+		`SELECT routine_id,name,skill_name,skill_version,enabled,trigger,created_at,updated_at
+		   FROM routines WHERE routine_id=?`,
+		strings.TrimSpace(routineID),
+	))
+	if err != nil {
+		return Routine{}, err
+	}
+	return routine, nil
+}
+
+func (l *Ledger) UpsertConnector(compitaID, kind string, readOnly bool, configJSON string) (Connector, error) {
+	compitaID = strings.TrimSpace(compitaID)
+	kind = strings.TrimSpace(kind)
+	if compitaID == "" || kind == "" {
+		return Connector{}, ErrConnectorNotFound
+	}
+	now := utcNow()
+	connectorID, err := randomID("connector:")
+	if err != nil {
+		return Connector{}, err
+	}
+	readOnlyInt := 0
+	if readOnly {
+		readOnlyInt = 1
+	}
+	_, err = l.db.Exec(
+		`INSERT INTO connectors(connector_id,compita_id,kind,read_only,status,config_json,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?,?)
+		 ON CONFLICT(compita_id,kind) DO UPDATE SET
+		   read_only=excluded.read_only,
+		   status='configured',
+		   config_json=excluded.config_json,
+		   updated_at=excluded.updated_at`,
+		connectorID, compitaID, kind, readOnlyInt, "configured", configJSON,
+		now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano),
+	)
+	if err != nil {
+		return Connector{}, err
+	}
+	return l.GetConnector(compitaID, kind)
+}
+
+func scanConnector(row interface{ Scan(...any) error }) (Connector, error) {
+	var connector Connector
+	var readOnly int
+	var created, updated string
+	err := row.Scan(
+		&connector.ConnectorID, &connector.CompitaID, &connector.Kind,
+		&readOnly, &connector.Status, &connector.ConfigJSON, &created, &updated,
+	)
+	if err != nil {
+		return Connector{}, err
+	}
+	connector.ReadOnly = readOnly != 0
+	connector.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	connector.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return connector, nil
+}
+
+func (l *Ledger) GetConnector(compitaID, kind string) (Connector, error) {
+	connector, err := scanConnector(l.db.QueryRow(
+		`SELECT connector_id,compita_id,kind,read_only,status,config_json,created_at,updated_at
+		   FROM connectors WHERE compita_id=? AND kind=?`,
+		strings.TrimSpace(compitaID), strings.TrimSpace(kind),
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Connector{}, ErrConnectorNotFound
+	}
+	if err != nil {
+		return Connector{}, err
+	}
+	return connector, nil
+}
+
+func (l *Ledger) ListConnectors(compitaID string) ([]Connector, error) {
+	compitaID = strings.TrimSpace(compitaID)
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if compitaID == "" {
+		rows, err = l.db.Query(
+			`SELECT connector_id,compita_id,kind,read_only,status,config_json,created_at,updated_at
+			   FROM connectors ORDER BY created_at DESC`,
+		)
+	} else {
+		rows, err = l.db.Query(
+			`SELECT connector_id,compita_id,kind,read_only,status,config_json,created_at,updated_at
+			   FROM connectors WHERE compita_id=? ORDER BY created_at DESC`,
+			compitaID,
+		)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	connectors := []Connector{}
+	for rows.Next() {
+		connector, err := scanConnector(rows)
+		if err != nil {
+			return nil, err
+		}
+		connectors = append(connectors, connector)
+	}
+	return connectors, nil
 }
 
 func (l *Ledger) RecordArtifact(compitaID, path, digest string, size int64, preview string) (Artifact, error) {
