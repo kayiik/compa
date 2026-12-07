@@ -476,6 +476,12 @@ func main() {
 		fmt.Fprintf(os.Stderr, "      Run in the terminal with debug logs enabled\n")
 	}
 	flag.Parse()
+	desktopAuth := strings.TrimSpace(os.Getenv(config.EnvDesktopAuth))
+	if desktopAuth != "" {
+		// The native shell credential is consumed once by the launcher. It must
+		// not be inherited by the kernel, agent tools or hooks.
+		_ = os.Unsetenv(config.EnvDesktopAuth)
+	}
 	// A Windows build has no console of its own; one started from a
 	// terminal writes there.
 	consoleAttached := false
@@ -635,6 +641,8 @@ func main() {
 	if closeStore != nil {
 		defer closeStore()
 	}
+	passwordStoreProxy := api.NewSwappablePasswordStore(passwordStore)
+	defer func() { _ = passwordStoreProxy.Close() }()
 	switch {
 	case authStoreErr != nil:
 		logger.ErrorC("web", fmt.Sprintf("Warning: could not open auth store: %v", authStoreErr))
@@ -712,13 +720,37 @@ func main() {
 
 	api.RegisterLauncherAuthRoutes(mux, api.LauncherAuthRouteOpts{
 		Session:           dashboardSession,
-		PasswordStore:     passwordStore,
+		PasswordStore:     passwordStoreProxy,
 		StoreError:        authStoreErr,
 		SetupToken:        setupToken,
 		TrustedProxyCIDRs: launcherCfg.TrustedProxyCIDRs,
+		DesktopAuth:       desktopAuth,
 	})
 
 	apiHandler = api.NewHandler(absPath)
+	apiHandler.SetMaintenancePasswordStore(passwordStoreProxy)
+	apiHandler.SetMaintenanceSetupToken(setupToken)
+	apiHandler.SetMaintenanceClose(func() {
+		_ = passwordStoreProxy.Close()
+	})
+	apiHandler.SetMaintenanceReopen(func() error {
+		reopened, _, _, reopenErr := openPasswordStore(homeDir, launcherPath, launcherCfg)
+		if reopenErr != nil {
+			return reopenErr
+		}
+		passwordStoreProxy.SetStore(reopened)
+		applyLauncherLoggingSettings(absPath)
+		logger.ConfigureFromEnv()
+		if fileLoggingEnabled {
+			if err := logger.EnableFileLogging(filepath.Join(homeDir, logPath, logFile)); err != nil {
+				return err
+			}
+		}
+		if _, panicErr := logger.InitPanic(filepath.Join(homeDir, logPath, panicFile)); panicErr != nil {
+			return panicErr
+		}
+		return nil
+	})
 	apiHandler.SetDebug(debug)
 	if _, err = apiHandler.EnsureWebChatChannel(); err != nil {
 		logger.ErrorC("web", fmt.Sprintf("Warning: failed to ensure web channel on startup: %v", err))
@@ -741,6 +773,7 @@ func main() {
 	dashAuth := middleware.LauncherDashboardAuth(middleware.LauncherDashboardAuthConfig{
 		Session:        dashboardSession,
 		LocalAutoLogin: localAutoLogin,
+		DesktopAuth:    desktopAuth,
 	}, apiHandler.ApplyLiveChanges(mux))
 
 	// The network policy runs before the auth check, so the login and setup

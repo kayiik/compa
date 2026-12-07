@@ -49,6 +49,19 @@ func InitPanic(filePath string) (func(), error) {
 	}, nil
 }
 
+// ClosePanicLog closes the process panic log handle. It is used before
+// maintenance removes or restores files under the Compa home on Windows.
+func ClosePanicLog() error {
+	panicMu.Lock()
+	defer panicMu.Unlock()
+	if panicWriter == nil {
+		return nil
+	}
+	err := panicWriter.Close()
+	panicWriter = nil
+	return err
+}
+
 func RecoverPanicNoExit(err any) {
 	panicMu.Lock()
 	defer panicMu.Unlock()

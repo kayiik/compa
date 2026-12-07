@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/kayiik/compa/pkg/logger"
 	"github.com/kayiik/compa/web/backend/middleware"
@@ -35,6 +37,72 @@ type PasswordStore interface {
 	VerifyPassword(ctx context.Context, plain string) (bool, error)
 }
 
+// SwappablePasswordStore lets maintenance close the old SQLite store and
+// replace it after a restore/delete without retaining closed auth handles.
+type SwappablePasswordStore struct {
+	mu    sync.RWMutex
+	store PasswordStore
+}
+
+func NewSwappablePasswordStore(store PasswordStore) *SwappablePasswordStore {
+	return &SwappablePasswordStore{store: store}
+}
+
+func (s *SwappablePasswordStore) SetStore(store PasswordStore) {
+	s.mu.Lock()
+	s.store = store
+	s.mu.Unlock()
+}
+
+func (s *SwappablePasswordStore) Close() error {
+	s.mu.Lock()
+	store := s.store
+	s.store = nil
+	s.mu.Unlock()
+	if closer, ok := store.(interface{ Close() error }); ok {
+		return closer.Close()
+	}
+	return nil
+}
+
+func (s *SwappablePasswordStore) current() PasswordStore {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.store
+}
+
+func (s *SwappablePasswordStore) IsInitialized(ctx context.Context) (bool, error) {
+	store := s.current()
+	if store == nil {
+		return false, errors.New("password store not configured")
+	}
+	return store.IsInitialized(ctx)
+}
+
+func (s *SwappablePasswordStore) InitializePassword(ctx context.Context, plain string) (bool, error) {
+	store := s.current()
+	if store == nil {
+		return false, errors.New("password store not configured")
+	}
+	return store.InitializePassword(ctx, plain)
+}
+
+func (s *SwappablePasswordStore) SetPassword(ctx context.Context, plain string) error {
+	store := s.current()
+	if store == nil {
+		return errors.New("password store not configured")
+	}
+	return store.SetPassword(ctx, plain)
+}
+
+func (s *SwappablePasswordStore) VerifyPassword(ctx context.Context, plain string) (bool, error) {
+	store := s.current()
+	if store == nil {
+		return false, errors.New("password store not configured")
+	}
+	return store.VerifyPassword(ctx, plain)
+}
+
 // LauncherAuthRouteOpts configures dashboard auth handlers.
 type LauncherAuthRouteOpts struct {
 	// Session is the process session every sign-in shares; rotating it signs
@@ -56,6 +124,8 @@ type LauncherAuthRouteOpts struct {
 	// client that login attempts are limited by. A list that does not parse
 	// counts by peer address; the network policy refuses to start with one.
 	TrustedProxyCIDRs []string
+	// DesktopAuth is the native desktop shell's loopback-only credential.
+	DesktopAuth string
 }
 
 type launcherAuthLoginBody struct {
@@ -95,12 +165,14 @@ func RegisterLauncherAuthRoutes(mux *http.ServeMux, opts LauncherAuthRouteOpts) 
 		setupToken:   opts.SetupToken,
 		loginLimit:   newLoginRateLimiter(),
 		clientIPs:    clientIPs,
+		desktopAuth:  opts.DesktopAuth,
 	}
 	mux.HandleFunc("POST /api/auth/login", h.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", h.handleLogout)
 	mux.HandleFunc("POST /api/auth/logout-all", h.handleLogoutAll)
 	mux.HandleFunc("GET /api/auth/status", h.handleStatus)
 	mux.HandleFunc("POST /api/auth/setup", h.handleSetup)
+	mux.HandleFunc("POST /api/auth/desktop-session", h.handleDesktopSession)
 }
 
 type launcherAuthHandlers struct {
@@ -109,6 +181,7 @@ type launcherAuthHandlers struct {
 	store        PasswordStore
 	storeErr     error // set when the store failed to open; drives recovery messages
 	setupToken   string
+	desktopAuth  string
 	loginLimit   *loginRateLimiter
 	// clientIPs names the client login attempts are counted against; nil
 	// counts by peer address.
@@ -141,6 +214,40 @@ func storeUnavailable(w http.ResponseWriter, err error) {
 func (h *launcherAuthHandlers) authenticated(r *http.Request) bool {
 	c, err := r.Cookie(middleware.LauncherDashboardCookieName)
 	return err == nil && h.session.Valid(c.Value)
+}
+
+func (h *launcherAuthHandlers) handleDesktopSession(w http.ResponseWriter, r *http.Request) {
+	if h.desktopAuth == "" ||
+		!remoteAddressIsLoopback(r.RemoteAddr) ||
+		subtle.ConstantTimeCompare(
+			[]byte(r.Header.Get(middleware.LauncherDesktopAuthHeader)),
+			[]byte(h.desktopAuth),
+		) != 1 {
+		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	middleware.SetLauncherDashboardSessionCookie(w, r, h.session.Token(), h.secureCookie)
+	initialized, err := h.isStoreInitialized(r.Context())
+	if err != nil {
+		storeUnavailable(w, err)
+		return
+	}
+	response := map[string]any{"status": "ok", "initialized": initialized}
+	if !initialized {
+		response["setup_required"] = true
+		response["setup_token"] = h.setupToken
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+func remoteAddressIsLoopback(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(remoteAddr))
+	if err != nil {
+		host = strings.TrimSpace(remoteAddr)
+	}
+	host = strings.Trim(host, "[]")
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func (h *launcherAuthHandlers) handleLogin(w http.ResponseWriter, r *http.Request) {

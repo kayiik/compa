@@ -1837,7 +1837,6 @@ func TestGatewayClearLogsResetsBufferedHistory(t *testing.T) {
 	if err := json.Unmarshal(logsRec.Body.Bytes(), &logsBody); err != nil {
 		t.Fatalf("unmarshal logs response: %v", err)
 	}
-
 	logs, ok := logsBody["logs"].([]any)
 	if !ok {
 		t.Fatalf("logs missing or not array: %#v", logsBody["logs"])
@@ -1851,6 +1850,34 @@ func TestGatewayClearLogsResetsBufferedHistory(t *testing.T) {
 	if got := logsBody["log_run_id"]; got != clearBody["log_run_id"] {
 		t.Fatalf("log_run_id = %#v, want %#v", got, clearBody["log_run_id"])
 	}
+}
+
+func TestDesktopAuthFilteredEnvironment(t *testing.T) {
+	filtered := desktopAuthFilteredEnvironment([]string{
+		"COMPA_HOME=C:\\Users\\test\\.compa",
+		config.EnvDesktopAuth + "=private-desktop-token",
+		"COMPA_BINARY=C:\\Users\\test\\compa-kernel.exe",
+	})
+	for _, entry := range filtered {
+		if entry == config.EnvDesktopAuth+"=private-desktop-token" {
+			t.Fatal("kernel environment retained COMPA_DESKTOP_AUTH")
+		}
+	}
+	want := map[string]bool{
+		"COMPA_HOME=C:\\Users\\test\\.compa":             false,
+		"COMPA_BINARY=C:\\Users\\test\\compa-kernel.exe": false,
+	}
+	for _, entry := range filtered {
+		if _, ok := want[entry]; ok {
+			want[entry] = true
+		}
+	}
+	for entry, found := range want {
+		if !found {
+			t.Fatalf("desktop auth filter removed unrelated environment %q: %v", entry, filtered)
+		}
+	}
+
 }
 
 func TestFindKernelBinary_EnvOverride(t *testing.T) {

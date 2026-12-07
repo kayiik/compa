@@ -16,6 +16,10 @@ import (
 // Handler serves HTTP API requests.
 type Handler struct {
 	configPath                 string
+	maintenanceClose           func()
+	maintenanceReopen          func() error
+	maintenancePasswordStore   PasswordStore
+	maintenanceSetupToken      string
 	serverPort                 int
 	serverPublic               bool
 	serverPublicExplicit       bool
@@ -97,6 +101,26 @@ func (h *Handler) SetDebug(debug bool) {
 	h.debug = debug
 }
 
+// SetMaintenanceClose installs a callback that releases launcher-owned handles
+// before the Compa home is restored or deleted.
+func (h *Handler) SetMaintenanceClose(closeStore func()) {
+	h.maintenanceClose = closeStore
+}
+
+// SetMaintenanceReopen installs a callback that restores password-store, log
+// and panic-log handles after maintenance changes the Compa home.
+func (h *Handler) SetMaintenanceReopen(reopen func() error) {
+	h.maintenanceReopen = reopen
+}
+
+func (h *Handler) SetMaintenancePasswordStore(store PasswordStore) {
+	h.maintenancePasswordStore = store
+}
+
+func (h *Handler) SetMaintenanceSetupToken(token string) {
+	h.maintenanceSetupToken = token
+}
+
 // RegisterRoutes binds all API endpoint handlers to the ServeMux.
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	// Config CRUD
@@ -143,6 +167,9 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 
 	// Self-update endpoint (requires dashboard auth)
 	h.registerUpdateRoutes(mux)
+
+	// Desktop maintenance and native shell surfaces
+	h.registerMaintenanceRoutes(mux)
 
 	// Detached module lifecycle: install, remove, inspect, invoke
 	h.registerModuleRoutes(mux)

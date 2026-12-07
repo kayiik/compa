@@ -233,6 +233,13 @@ export function ChatPage() {
   const { t } = useTranslation()
   const scrollRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [quickCaptureKey, setQuickCaptureKey] = useState(() => {
+    if (typeof window === "undefined") return 0
+    return new URLSearchParams(window.location.search).get("quick_capture") ===
+      "1"
+      ? 1
+      : 0
+  })
   const dragDepthRef = useRef(0)
   const [isAtBottom, setIsAtBottom] = useState(true)
   const [hasScrolled, setHasScrolled] = useState(false)
@@ -253,6 +260,25 @@ export function ChatPage() {
   const [assistantDetailVisibility, setAssistantDetailVisibility] = useAtom(
     assistantDetailVisibilityAtom,
   )
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("quick_capture") === "1") {
+      params.delete("quick_capture")
+      const query = params.toString()
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+      )
+    }
+    const handleQuickCapture = () => {
+      setQuickCaptureKey((current) => current + 1)
+    }
+    window.addEventListener("compa:quick-capture", handleQuickCapture)
+    return () =>
+      window.removeEventListener("compa:quick-capture", handleQuickCapture)
+  }, [])
 
   const assistantDetailVisibilityOptions: Array<{
     value: AssistantDetailVisibility
@@ -1198,6 +1224,9 @@ export function ChatPage() {
       )}
       <ChatComposer
         input={input}
+        autoFocus={quickCaptureKey > 0}
+        autoFocusKey={quickCaptureKey}
+        onAutoFocusConsumed={() => setQuickCaptureKey(0)}
         attachments={attachments}
         onInputChange={setInput}
         onAddImages={handleAddImages}
