@@ -38,6 +38,7 @@ var (
 	ErrPlaybookRunNotFound = errors.New("ledger: no such playbook run")
 	ErrRoutineNotFound     = errors.New("ledger: no such routine")
 	ErrConnectorNotFound   = errors.New("ledger: no such connector")
+	ErrApprovalRequired    = errors.New("ledger: playbook step requires owner approval")
 )
 
 type Delivery struct {
@@ -743,7 +744,21 @@ func (l *Ledger) ArchiveRoom(roomID string) error { return l.setRoomStatus(roomI
 func (l *Ledger) RestoreRoom(roomID string) error { return l.setRoomStatus(roomID, "active") }
 
 func (l *Ledger) HandoffRoom(roomID, from, to, artifactPath string, revision int) (RoomHandoff, error) {
-	room, err := l.GetRoom(roomID)
+	// One transaction covers the cycle/hop check and the insert so concurrent
+	// handoffs cannot both pass the check.
+	tx, err := l.db.Begin()
+	if err != nil {
+		return RoomHandoff{}, err
+	}
+	defer tx.Rollback()
+	room, err := scanRoom(tx.QueryRow(
+		`SELECT room_id,name,lead_compita_id,status,members_json,created_at,updated_at
+		   FROM rooms WHERE room_id=?`,
+		strings.TrimSpace(roomID),
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return RoomHandoff{}, ErrRoomNotFound
+	}
 	if err != nil {
 		return RoomHandoff{}, err
 	}
@@ -768,9 +783,9 @@ func (l *Ledger) HandoffRoom(roomID, from, to, artifactPath string, revision int
 		return RoomHandoff{}, ErrRoomNotFound
 	}
 
-	rows, err := l.db.Query(
+	rows, err := tx.Query(
 		`SELECT from_compita_id,to_compita_id FROM room_handoffs
-		  WHERE room_id=? ORDER BY created_at ASC`,
+		  WHERE room_id=?`,
 		room.RoomID,
 	)
 	if err != nil {
@@ -788,8 +803,12 @@ func (l *Ledger) HandoffRoom(roomID, from, to, artifactPath string, revision int
 		seen[b] = true
 		count++
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return RoomHandoff{}, err
+	}
 	rows.Close()
-	if seen[to] {
+	if from == to || seen[to] {
 		return RoomHandoff{}, ErrRoomCycle
 	}
 	if count+1 > 8 {
@@ -803,7 +822,7 @@ func (l *Ledger) HandoffRoom(roomID, from, to, artifactPath string, revision int
 	pathJSON, _ := json.Marshal(append([]string{from}, to))
 	now := utcNow()
 	hops := count + 1
-	_, err = l.db.Exec(
+	_, err = tx.Exec(
 		`INSERT INTO room_handoffs(handoff_id,room_id,from_compita_id,to_compita_id,artifact_path,revision,hops,path_json,created_at)
 		 VALUES(?,?,?,?,?,?,?,?,?)`,
 		handoffID, room.RoomID, from, to, artifactPath, revision, hops, string(pathJSON),
@@ -812,10 +831,13 @@ func (l *Ledger) HandoffRoom(roomID, from, to, artifactPath string, revision int
 	if err != nil {
 		return RoomHandoff{}, err
 	}
-	if err := l.appendEvent(Event{
+	if err := appendEventTx(tx, Event{
 		CompitaID: to, Type: "room_handoff",
 		Payload: artifactPath, Generation: revision,
 	}); err != nil {
+		return RoomHandoff{}, err
+	}
+	if err := tx.Commit(); err != nil {
 		return RoomHandoff{}, err
 	}
 	return RoomHandoff{
@@ -1003,6 +1025,9 @@ func (l *Ledger) StartPlaybookRun(playbookID, trigger, owner string) (PlaybookRu
 	if err != nil {
 		return PlaybookRun{}, err
 	}
+	if playbook.Status != "active" {
+		return PlaybookRun{}, ErrPlaybookNotFound
+	}
 	runID, err := randomID("run:")
 	if err != nil {
 		return PlaybookRun{}, err
@@ -1076,10 +1101,14 @@ func (l *Ledger) AdvancePlaybookRun(runID, state string) (PlaybookRun, error) {
 	nextStep := run.CurrentStep + 1
 	status := "running"
 	artifactOutput := run.ArtifactOutput
-	if strings.HasPrefix(strings.TrimSpace(state), "artifact:") {
-		artifactOutput = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(state), "artifact:"))
+	state = strings.TrimSpace(state)
+	if run.CurrentStep < len(playbook.Steps) && playbook.Steps[run.CurrentStep].Type == "approval" && state != "approved" {
+		return run, ErrApprovalRequired
 	}
-	if nextStep >= len(playbook.Steps) || strings.TrimSpace(state) == "completed" {
+	if strings.HasPrefix(state, "artifact:") {
+		artifactOutput = strings.TrimSpace(strings.TrimPrefix(state, "artifact:"))
+	}
+	if nextStep >= len(playbook.Steps) {
 		nextStep = len(playbook.Steps)
 		status = "completed"
 	}

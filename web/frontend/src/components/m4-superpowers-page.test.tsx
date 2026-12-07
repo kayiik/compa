@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react"
-import { fireEvent } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
+  configureM4Connector,
   getM4Connectors,
   getM4Onboarding,
   getM4Playbooks,
@@ -103,6 +103,33 @@ describe("M4 superpowers", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Templates" }))
     expect(await screen.findByText("Morning Brief")).toBeInTheDocument()
     expect(screen.getByText("PR Triage")).toBeInTheDocument()
+  })
+
+  it("requires a Compita and token before configuring a connector", async () => {
+    render(
+      <SidebarProvider>
+        <M4SuperpowersPage />
+      </SidebarProvider>,
+    )
+    fireEvent.click(screen.getByRole("tab", { name: "Connectors" }))
+    const configure = await screen.findByRole("button", { name: "Configure" })
+    expect(configure).toBeDisabled()
+    fireEvent.change(screen.getByLabelText("Compita ID"), {
+      target: { value: "ana" },
+    })
+    fireEvent.change(screen.getByLabelText(/Access token/), {
+      target: { value: "ghp_x" },
+    })
+    expect(configure).toBeEnabled()
+    fireEvent.click(configure)
+    await waitFor(() =>
+      expect(configureM4Connector).toHaveBeenCalledWith(
+        "ana",
+        "github",
+        true,
+        "ghp_x",
+      ),
+    )
   })
 
   it("shows local onboarding choices", async () => {

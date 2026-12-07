@@ -1,9 +1,12 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -63,10 +66,10 @@ type m4Connector struct {
 
 var m4Connectors = []m4Connector{
 	{ID: "github", Name: "GitHub", Description: "Read and triage issues and pull requests.", ReadOnly: true, Status: "available"},
-	{ID: "mail", Name: "Mail", Description: "Read mail and draft replies.", ReadOnly: true, Status: "available"},
-	{ID: "calendar", Name: "Calendar", Description: "Read availability and calendar events.", ReadOnly: true, Status: "available"},
-	{ID: "drive", Name: "Drive", Description: "Read shared documents.", ReadOnly: true, Status: "available"},
-	{ID: "notion", Name: "Notion", Description: "Read workspace pages and databases.", ReadOnly: true, Status: "available"},
+	{ID: "mail", Name: "Mail", Description: "Read mail and draft replies.", ReadOnly: true, Status: "coming_soon"},
+	{ID: "calendar", Name: "Calendar", Description: "Read availability and calendar events.", ReadOnly: true, Status: "coming_soon"},
+	{ID: "drive", Name: "Drive", Description: "Read shared documents.", ReadOnly: true, Status: "coming_soon"},
+	{ID: "notion", Name: "Notion", Description: "Read workspace pages and databases.", ReadOnly: true, Status: "coming_soon"},
 }
 
 var m4NameSanitizer = regexp.MustCompile(`[^a-z0-9-]+`)
@@ -75,6 +78,9 @@ func m4Slug(name string) string {
 	name = strings.ToLower(strings.TrimSpace(name))
 	name = m4NameSanitizer.ReplaceAllString(name, "-")
 	name = strings.Trim(name, "-")
+	if len(name) > 64 {
+		name = strings.Trim(name[:64], "-")
+	}
 	if name == "" {
 		return "saved-chat"
 	}
@@ -244,7 +250,7 @@ func (h *Handler) handleM4RoomHandoff(w http.ResponseWriter, r *http.Request) {
 	handoff, err := l.HandoffRoom(r.PathValue("id"), req.From, req.To, req.Artifact, req.Revision)
 	if err != nil {
 		status := http.StatusBadRequest
-		if err == controlledger.ErrRoomNotFound {
+		if errors.Is(err, controlledger.ErrRoomNotFound) {
 			status = http.StatusNotFound
 		}
 		writeJSONError(w, status, err.Error())
@@ -368,7 +374,14 @@ func (h *Handler) handleM4PlaybookAdvance(w http.ResponseWriter, r *http.Request
 	defer l.Close()
 	run, err := l.AdvancePlaybookRun(r.PathValue("id"), req.State)
 	if err != nil {
-		writeJSONError(w, http.StatusNotFound, err.Error())
+		status := http.StatusInternalServerError
+		switch {
+		case errors.Is(err, controlledger.ErrApprovalRequired):
+			status = http.StatusConflict
+		case errors.Is(err, controlledger.ErrPlaybookRunNotFound), errors.Is(err, controlledger.ErrPlaybookNotFound):
+			status = http.StatusNotFound
+		}
+		writeJSONError(w, status, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, run)
@@ -397,12 +410,19 @@ func (h *Handler) handleM4TemplateInstall(w http.ResponseWriter, r *http.Request
 	}
 	slug := m4Slug(template.ID)
 	target := filepath.Join(cfg.WorkspacePath(), "skills", slug)
+	skillPath := filepath.Join(target, "SKILL.md")
+	if _, err := os.Stat(skillPath); err == nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"skill": slug, "name": template.Name, "version": readM4SkillVersion(target),
+		})
+		return
+	}
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	content := fmt.Sprintf("---\nname: %s\ndescription: %s\norigin: m4-template\nversion: 1\n---\n\n%s", slug, template.Description, template.Markdown)
-	if err := os.WriteFile(filepath.Join(target, "SKILL.md"), []byte(content), 0o600); err != nil {
+	if err := os.WriteFile(skillPath, []byte(content), 0o600); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -414,6 +434,9 @@ func (h *Handler) handleM4TemplateInstall(w http.ResponseWriter, r *http.Request
 func readM4SkillVersion(target string) int {
 	raw, err := os.ReadFile(filepath.Join(target, ".m4-version.json"))
 	if err != nil {
+		if _, statErr := os.Stat(filepath.Join(target, "SKILL.md")); statErr == nil {
+			return 1
+		}
 		return 0
 	}
 	var meta struct {
@@ -459,8 +482,21 @@ func (h *Handler) handleM4SaveChat(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	// Keep every saved version so a routine pinned to skill_version N stays resolvable.
+	versionsDir := filepath.Join(target, "versions")
+	if err := os.MkdirAll(versionsDir, 0o755); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := os.WriteFile(filepath.Join(versionsDir, fmt.Sprintf("v%d.md", version)), []byte(content), 0o600); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	meta, _ := json.Marshal(map[string]any{"version": version})
-	_ = os.WriteFile(filepath.Join(target, ".m4-version.json"), meta, 0o600)
+	if err := os.WriteFile(filepath.Join(target, ".m4-version.json"), meta, 0o600); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 
 	var routine *controlledger.Routine
 	if req.Routine {
@@ -582,6 +618,10 @@ func (h *Handler) handleM4ConnectorConfigure(w http.ResponseWriter, r *http.Requ
 	}
 	compitaID := r.PathValue("id")
 	kind := r.PathValue("kind")
+	if !req.ReadOnly {
+		writeJSONError(w, http.StatusBadRequest, "guided connectors are read-only; read_only must be true")
+		return
+	}
 	p, _, err := h.findCompita(compitaID)
 	if err != nil {
 		writeJSONError(w, computeErrorStatus(err), err.Error())
@@ -637,6 +677,43 @@ func probeLocalProvider(ctx context.Context, url string) bool {
 	return resp.StatusCode >= 200 && resp.StatusCode < 400
 }
 
+const m4OllamaURL = "http://127.0.0.1:11434"
+
+// ollamaFirstReply confirms the model is installed and answers a tiny prompt.
+func ollamaFirstReply(ctx context.Context, model string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	body, _ := json.Marshal(map[string]any{
+		"model": model, "prompt": "Reply with the single word: ready", "stream": false,
+	})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m4OllamaURL+"/api/generate", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", errors.New("Ollama is not reachable")
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Response string `json:"response"`
+		Error    string `json:"error"`
+	}
+	_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out)
+	if resp.StatusCode != http.StatusOK {
+		if out.Error == "" {
+			out.Error = fmt.Sprintf("Ollama returned status %d", resp.StatusCode)
+		}
+		return "", errors.New(out.Error)
+	}
+	reply := strings.TrimSpace(out.Response)
+	if reply == "" {
+		return "", errors.New("model returned an empty reply")
+	}
+	return reply, nil
+}
+
 func (h *Handler) handleM4Onboarding(w http.ResponseWriter, r *http.Request) {
 	roster := modelservice.ListRoster(nil)
 	freeProviders := make([]map[string]any, 0)
@@ -679,11 +756,12 @@ func (h *Handler) handleM4OnboardingVerify(w http.ResponseWriter, r *http.Reques
 			writeJSONError(w, http.StatusBadRequest, "model is required")
 			return
 		}
-		if !probeLocalProvider(r.Context(), "http://127.0.0.1:11434/api/tags") {
-			writeJSONError(w, http.StatusBadRequest, "Ollama is not reachable")
+		reply, err := ollamaFirstReply(r.Context(), model)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"verified": true, "target": target, "reply": "first reply ready"})
+		writeJSON(w, http.StatusOK, map[string]any{"verified": true, "target": target, "reply": reply})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"verified": false, "target": target, "reply": ""})

@@ -21,9 +21,7 @@ const expectNoHorizontalScroll = async (page: Page) =>
     )
     .toBe(true)
 
-test("M4 superpowers shell is responsive and complete", async ({
-  page,
-}) => {
+test("M4 superpowers shell is responsive and complete", async ({ page }) => {
   await page.goto("/m4")
   await expect(page.getByRole("heading", { name: "Superpowers" })).toBeVisible()
   await expect(page.getByRole("tab", { name: "Rooms" })).toBeVisible()

@@ -52,6 +52,10 @@ export function M4SuperpowersPage() {
   const [saveRoutine, setSaveRoutine] = React.useState(false)
   const [verifyTarget, setVerifyTarget] = React.useState("")
   const [verifyResult, setVerifyResult] = React.useState("")
+  const [connectorCompita, setConnectorCompita] = React.useState("")
+  const [connectorToken, setConnectorToken] = React.useState("")
+  const [playbookWorker, setPlaybookWorker] = React.useState("")
+  const [playbookReviewer, setPlaybookReviewer] = React.useState("")
 
   const refresh = React.useCallback(async () => {
     try {
@@ -331,26 +335,42 @@ export function M4SuperpowersPage() {
 
         {tab === "playbooks" && (
           <div className="mx-auto max-w-5xl space-y-4">
-            <div className="flex gap-2">
+            <div className="grid gap-2 md:grid-cols-[2fr_1fr_1fr_auto]">
               <Input
                 value={playbookName}
                 onChange={(event) => setPlaybookName(event.target.value)}
                 placeholder={t("m4.playbooks.name")}
                 aria-label={t("m4.playbooks.name")}
               />
+              <Input
+                value={playbookWorker}
+                onChange={(event) => setPlaybookWorker(event.target.value)}
+                placeholder={t("m4.playbooks.worker")}
+                aria-label={t("m4.playbooks.worker")}
+              />
+              <Input
+                value={playbookReviewer}
+                onChange={(event) => setPlaybookReviewer(event.target.value)}
+                placeholder={t("m4.playbooks.reviewer")}
+                aria-label={t("m4.playbooks.reviewer")}
+              />
               <Button
-                disabled={!playbookName.trim()}
+                disabled={
+                  !playbookName.trim() ||
+                  !playbookWorker.trim() ||
+                  !playbookReviewer.trim()
+                }
                 onClick={() =>
                   void run(() =>
                     createM4Playbook(playbookName.trim(), [
                       {
                         type: "compita",
-                        compita_id: "ana",
+                        compita_id: playbookWorker.trim(),
                         prompt: "Do the work",
                       },
                       {
                         type: "reviewer",
-                        compita_id: "bo",
+                        compita_id: playbookReviewer.trim(),
                         prompt: "Review the work",
                       },
                       { type: "approval", prompt: "Owner approval" },
@@ -375,7 +395,10 @@ export function M4SuperpowersPage() {
                   >
                     <strong>{playbook.name}</strong>
                     <p className="text-muted-foreground mt-1 text-xs">
-                      v{playbook.version} · {playbook.steps.length} steps
+                      v{playbook.version} ·{" "}
+                      {t("m4.playbooks.steps", {
+                        count: playbook.steps.length,
+                      })}
                     </p>
                     <Button
                       className="mt-3"
@@ -395,34 +418,68 @@ export function M4SuperpowersPage() {
         )}
 
         {tab === "connectors" && (
-          <div className="mx-auto grid max-w-5xl gap-3 md:grid-cols-2">
-            {connectors.map((connector) => (
-              <div key={connector.id} className="rounded-lg border p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <strong>{connector.name}</strong>
-                  <span className="text-muted-foreground text-xs">
-                    {connector.configured
-                      ? t("m4.connectors.configured")
-                      : connector.status}
-                  </span>
+          <div className="mx-auto max-w-5xl space-y-4">
+            <div className="grid gap-2 md:grid-cols-2">
+              <Input
+                value={connectorCompita}
+                onChange={(event) => setConnectorCompita(event.target.value)}
+                placeholder={t("m4.connectors.compita")}
+                aria-label={t("m4.connectors.compita")}
+              />
+              <Input
+                type="password"
+                autoComplete="off"
+                value={connectorToken}
+                onChange={(event) => setConnectorToken(event.target.value)}
+                placeholder={t("m4.connectors.token")}
+                aria-label={t("m4.connectors.token")}
+              />
+            </div>
+            <p className="text-muted-foreground text-xs">
+              {t("m4.connectors.readOnlyNote")}
+            </p>
+            <div className="grid gap-3 md:grid-cols-2">
+              {connectors.map((connector) => (
+                <div key={connector.id} className="rounded-lg border p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong>{connector.name}</strong>
+                    <span className="text-muted-foreground text-xs">
+                      {connector.configured
+                        ? t("m4.connectors.configured")
+                        : connector.status === "coming_soon"
+                          ? t("m4.connectors.comingSoon")
+                          : connector.status}
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    {connector.description}
+                  </p>
+                  <Button
+                    className="mt-3"
+                    size="sm"
+                    variant="outline"
+                    disabled={
+                      connector.status === "coming_soon" ||
+                      !connectorCompita.trim() ||
+                      !connectorToken.trim()
+                    }
+                    onClick={() =>
+                      void run(async () => {
+                        await configureM4Connector(
+                          connectorCompita.trim(),
+                          connector.id,
+                          true,
+                          connectorToken.trim(),
+                        )
+                        setConnectorToken("")
+                      })
+                    }
+                  >
+                    {t("m4.connectors.configure")}
+                  </Button>
                 </div>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  {connector.description}
-                </p>
-                <Button
-                  className="mt-3"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    void run(() =>
-                      configureM4Connector("ana", connector.id, true, ""),
-                    )
-                  }
-                >
-                  {t("m4.connectors.configure")}
-                </Button>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
 

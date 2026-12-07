@@ -141,36 +141,97 @@ const requestListener = async (req, res) => {
     return json(res, {
       providers: state.providers,
     })
-  if (pathname === "/api/m4/rooms")
-    return json(res, { rooms: [] })
-  if (pathname === "/api/m4/playbooks")
-    return json(res, { playbooks: [] })
+  if (pathname === "/api/m4/rooms") return json(res, { rooms: [] })
+  if (pathname === "/api/m4/playbooks") return json(res, { playbooks: [] })
   if (pathname === "/api/m4/templates")
     return json(res, {
       templates: [
-        { id: "morning-brief", name: "Morning Brief", description: "Summarize the day", markdown: "# Morning Brief" },
-        { id: "pr-triage", name: "PR Triage", description: "Rank pull requests", markdown: "# PR Triage" },
-        { id: "web-researcher", name: "Web Researcher", description: "Research and cite", markdown: "# Web Researcher" },
-        { id: "doc-cleaner", name: "Doc Cleaner", description: "Clean documents", markdown: "# Doc Cleaner" },
-        { id: "qa-reviewer", name: "QA Reviewer", description: "Add acceptance checks", markdown: "# QA Reviewer" },
+        {
+          id: "morning-brief",
+          name: "Morning Brief",
+          description: "Summarize the day",
+          markdown: "# Morning Brief",
+        },
+        {
+          id: "pr-triage",
+          name: "PR Triage",
+          description: "Rank pull requests",
+          markdown: "# PR Triage",
+        },
+        {
+          id: "web-researcher",
+          name: "Web Researcher",
+          description: "Research and cite",
+          markdown: "# Web Researcher",
+        },
+        {
+          id: "doc-cleaner",
+          name: "Doc Cleaner",
+          description: "Clean documents",
+          markdown: "# Doc Cleaner",
+        },
+        {
+          id: "qa-reviewer",
+          name: "QA Reviewer",
+          description: "Add acceptance checks",
+          markdown: "# QA Reviewer",
+        },
       ],
     })
-  if (pathname === "/api/m4/routines")
-    return json(res, { routines: [] })
+  if (pathname === "/api/m4/routines") return json(res, { routines: [] })
   if (pathname === "/api/m4/connectors")
     return json(res, {
       connectors: [
-        { id: "github", name: "GitHub", description: "Read pull requests", read_only: true, status: "available", configured: false },
-        { id: "mail", name: "Mail", description: "Read mail", read_only: true, status: "available", configured: false },
-        { id: "calendar", name: "Calendar", description: "Read calendar", read_only: true, status: "available", configured: false },
-        { id: "drive", name: "Drive", description: "Read documents", read_only: true, status: "available", configured: false },
-        { id: "notion", name: "Notion", description: "Read workspace", read_only: true, status: "available", configured: false },
+        {
+          id: "github",
+          name: "GitHub",
+          description: "Read pull requests",
+          read_only: true,
+          status: "available",
+          configured: false,
+        },
+        {
+          id: "mail",
+          name: "Mail",
+          description: "Read mail",
+          read_only: true,
+          status: "available",
+          configured: false,
+        },
+        {
+          id: "calendar",
+          name: "Calendar",
+          description: "Read calendar",
+          read_only: true,
+          status: "available",
+          configured: false,
+        },
+        {
+          id: "drive",
+          name: "Drive",
+          description: "Read documents",
+          read_only: true,
+          status: "available",
+          configured: false,
+        },
+        {
+          id: "notion",
+          name: "Notion",
+          description: "Read workspace",
+          read_only: true,
+          status: "available",
+          configured: false,
+        },
       ],
     })
   if (pathname === "/api/m4/onboarding")
     return json(res, {
-      free_providers: [{ id: "pollinations", name: "Pollinations", status: "available" }],
-      local_providers: [{ id: "ollama", name: "Ollama", endpoint: "http://127.0.0.1:11434" }],
+      free_providers: [
+        { id: "pollinations", name: "Pollinations", status: "available" },
+      ],
+      local_providers: [
+        { id: "ollama", name: "Ollama", endpoint: "http://127.0.0.1:11434" },
+      ],
       extension_plan: "optional",
     })
   if (pathname === "/api/default-model") {

@@ -62,6 +62,31 @@ func TestM4PlaybooksAndTemplates(t *testing.T) {
 	if rec := computeCall(mux, "POST", "/api/m4/save-chat", `{"name":"Release helper","chat":"User: prepare release\nCompita: ready","routine":true}`); rec.Code != http.StatusCreated {
 		t.Fatalf("save chat = %d %s", rec.Code, rec.Body)
 	}
+	rec = computeCall(mux, "POST", "/api/m4/save-chat", `{"name":"Release helper","chat":"User: v2","routine":true}`)
+	if rec.Code != http.StatusCreated || !jsonBytesContain(rec.Body.Bytes(), `"version":2`) {
+		t.Fatalf("second save chat = %d %s", rec.Code, rec.Body)
+	}
+	rec = computeCall(mux, "GET", "/api/m4/routines", "")
+	if !jsonBytesContain(rec.Body.Bytes(), `"enabled":false`) || jsonBytesContain(rec.Body.Bytes(), `"enabled":true`) {
+		t.Fatalf("routines must be disabled by default: %s", rec.Body)
+	}
+
+	rec = computeCall(mux, "POST", "/api/m4/playbooks", `{"name":"Gated","steps":[{"type":"approval","prompt":"Owner approval"},{"type":"artifact","artifact":"x.md"}]}`)
+	var gated struct {
+		PlaybookID string `json:"playbook_id"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &gated)
+	rec = computeCall(mux, "POST", "/api/m4/playbooks/"+gated.PlaybookID+"/run", `{}`)
+	var run struct {
+		RunID string `json:"run_id"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &run)
+	if rec := computeCall(mux, "POST", "/api/m4/playbook-runs/"+run.RunID+"/advance", `{"state":"completed"}`); rec.Code != http.StatusConflict {
+		t.Fatalf("approval bypass = %d %s", rec.Code, rec.Body)
+	}
+	if rec := computeCall(mux, "POST", "/api/m4/playbook-runs/"+run.RunID+"/advance", `{"state":"approved"}`); rec.Code != http.StatusOK {
+		t.Fatalf("approved advance = %d %s", rec.Code, rec.Body)
+	}
 }
 
 func TestM4ConnectorsAndOnboarding(t *testing.T) {
@@ -72,8 +97,13 @@ func TestM4ConnectorsAndOnboarding(t *testing.T) {
 	if rec := computeCall(mux, "GET", "/api/m4/connectors", ""); rec.Code != http.StatusOK || !jsonBytesContain(rec.Body.Bytes(), "GitHub") {
 		t.Fatalf("connector catalog = %d %s", rec.Code, rec.Body)
 	}
+	if rec := computeCall(mux, "POST", "/api/compitas/ana/connectors/github", `{"read_only":false,"token":"ghp_test"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("writable connector = %d %s", rec.Code, rec.Body)
+	}
 	if rec := computeCall(mux, "POST", "/api/compitas/ana/connectors/github", `{"read_only":true,"token":"ghp_test"}`); rec.Code != http.StatusCreated {
 		t.Fatalf("configure connector = %d %s", rec.Code, rec.Body)
+	} else if jsonBytesContain(rec.Body.Bytes(), "ghp_test") {
+		t.Fatalf("connector response leaked the token: %s", rec.Body)
 	}
 	if rec := computeCall(mux, "GET", "/api/m4/onboarding", ""); rec.Code != http.StatusOK {
 		t.Fatalf("onboarding = %d %s", rec.Code, rec.Body)

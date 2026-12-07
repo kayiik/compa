@@ -1617,50 +1617,60 @@
     }
   },
   "m4": {
-    "title": "Superpowers",
-    "tabsLabel": "M4 superpowers",
+    "title": "超级能力",
+    "tabsLabel": "M4 超级能力",
     "tabs": {
-      "rooms": "Rooms",
-      "templates": "Templates",
-      "playbooks": "Playbooks",
-      "connectors": "Connectors",
-      "onboarding": "Onboarding"
+      "rooms": "房间",
+      "templates": "模板",
+      "playbooks": "剧本",
+      "connectors": "连接器",
+      "onboarding": "入门引导"
     },
     "rooms": {
-      "name": "Room name",
-      "lead": "Lead Compita",
-      "members": "Members (comma separated)",
-      "create": "Create room",
-      "empty": "No shared goal rooms",
-      "leadLabel": "Lead",
-      "archive": "Archive",
-      "restore": "Restore"
+      "name": "房间名称",
+      "lead": "负责 Compita",
+      "members": "成员（以逗号分隔）",
+      "create": "创建房间",
+      "empty": "暂无共享目标房间",
+      "leadLabel": "负责人",
+      "archive": "归档",
+      "restore": "恢复"
     },
     "templates": {
-      "install": "Install template",
-      "saveChat": "Save Chat as Skill",
-      "name": "Skill name",
-      "chat": "Chat transcript",
-      "routine": "Create disabled routine",
-      "save": "Save skill",
-      "disable": "Disable",
-      "enable": "Enable"
+      "install": "安装模板",
+      "saveChat": "将对话保存为技能",
+      "name": "技能名称",
+      "chat": "对话记录",
+      "routine": "创建已禁用的例行任务",
+      "save": "保存技能",
+      "disable": "禁用",
+      "enable": "启用"
     },
     "playbooks": {
-      "name": "Playbook name",
-      "create": "Create playbook",
-      "empty": "No playbooks",
-      "run": "Run"
+      "name": "剧本名称",
+      "worker": "执行 Compita",
+      "reviewer": "审阅 Compita",
+      "create": "创建剧本",
+      "empty": "暂无剧本",
+      "run": "运行",
+      "steps": "{{count}} 个步骤"
     },
-    "connectors": { "configured": "Configured", "configure": "Configure" },
+    "connectors": {
+      "configured": "已配置",
+      "configure": "配置",
+      "comingSoon": "即将推出",
+      "compita": "Compita ID",
+      "token": "访问令牌（仅本地保存，不再显示）",
+      "readOnlyNote": "连接器为只读。请使用仅限读取权限的令牌。"
+    },
     "onboarding": {
-      "free": "Free providers",
-      "local": "Local providers",
-      "none": "No local provider detected",
-      "target": "Target",
-      "verify": "Verify",
-      "verified": "First reply ready",
-      "notVerified": "Not verified"
+      "free": "免费提供商",
+      "local": "本地提供商",
+      "none": "未检测到本地提供商",
+      "target": "目标（ollama:模型）",
+      "verify": "验证",
+      "verified": "首次回复已就绪",
+      "notVerified": "未验证"
     }
   }
 }

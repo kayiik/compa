@@ -1636,47 +1636,57 @@
     "title": "Superpowers",
     "tabsLabel": "M4 superpowers",
     "tabs": {
-      "rooms": "Rooms",
-      "templates": "Templates",
-      "playbooks": "Playbooks",
-      "connectors": "Connectors",
-      "onboarding": "Onboarding"
+      "rooms": "Místnosti",
+      "templates": "Šablony",
+      "playbooks": "Playbooky",
+      "connectors": "Konektory",
+      "onboarding": "Začínáme"
     },
     "rooms": {
-      "name": "Room name",
-      "lead": "Lead Compita",
-      "members": "Members (comma separated)",
-      "create": "Create room",
-      "empty": "No shared goal rooms",
-      "leadLabel": "Lead",
-      "archive": "Archive",
-      "restore": "Restore"
+      "name": "Název místnosti",
+      "lead": "Vedoucí Compita",
+      "members": "Členové (oddělení čárkou)",
+      "create": "Vytvořit místnost",
+      "empty": "Žádné místnosti se sdíleným cílem",
+      "leadLabel": "Vedoucí",
+      "archive": "Archivovat",
+      "restore": "Obnovit"
     },
     "templates": {
-      "install": "Install template",
-      "saveChat": "Save Chat as Skill",
-      "name": "Skill name",
-      "chat": "Chat transcript",
-      "routine": "Create disabled routine",
-      "save": "Save skill",
-      "disable": "Disable",
-      "enable": "Enable"
+      "install": "Nainstalovat šablonu",
+      "saveChat": "Uložit chat jako skill",
+      "name": "Název skillu",
+      "chat": "Přepis chatu",
+      "routine": "Vytvořit vypnutou rutinu",
+      "save": "Uložit skill",
+      "disable": "Vypnout",
+      "enable": "Zapnout"
     },
     "playbooks": {
-      "name": "Playbook name",
-      "create": "Create playbook",
-      "empty": "No playbooks",
-      "run": "Run"
+      "name": "Název playbooku",
+      "worker": "Pracovní Compita",
+      "reviewer": "Kontrolní Compita",
+      "create": "Vytvořit playbook",
+      "empty": "Žádné playbooky",
+      "run": "Spustit",
+      "steps": "Kroků: {{count}}"
     },
-    "connectors": { "configured": "Configured", "configure": "Configure" },
+    "connectors": {
+      "configured": "Nakonfigurováno",
+      "configure": "Nakonfigurovat",
+      "comingSoon": "Již brzy",
+      "compita": "ID Compity",
+      "token": "Přístupový token (uložen lokálně, znovu se nezobrazí)",
+      "readOnlyNote": "Konektory jsou jen pro čtení. Použijte token s oprávněním pouze ke čtení."
+    },
     "onboarding": {
-      "free": "Free providers",
-      "local": "Local providers",
-      "none": "No local provider detected",
-      "target": "Target",
-      "verify": "Verify",
-      "verified": "First reply ready",
-      "notVerified": "Not verified"
+      "free": "Bezplatní poskytovatelé",
+      "local": "Lokální poskytovatelé",
+      "none": "Nebyl zjištěn žádný lokální poskytovatel",
+      "target": "Cíl (ollama:model)",
+      "verify": "Ověřit",
+      "verified": "První odpověď je připravena",
+      "notVerified": "Neověřeno"
     }
   }
 }

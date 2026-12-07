@@ -1617,50 +1617,60 @@
     }
   },
   "m4": {
-    "title": "Superpowers",
-    "tabsLabel": "M4 superpowers",
+    "title": "Superpoderes",
+    "tabsLabel": "Superpoderes M4",
     "tabs": {
-      "rooms": "Rooms",
-      "templates": "Templates",
+      "rooms": "Salas",
+      "templates": "Modelos",
       "playbooks": "Playbooks",
-      "connectors": "Connectors",
-      "onboarding": "Onboarding"
+      "connectors": "Conectores",
+      "onboarding": "Introdução"
     },
     "rooms": {
-      "name": "Room name",
-      "lead": "Lead Compita",
-      "members": "Members (comma separated)",
-      "create": "Create room",
-      "empty": "No shared goal rooms",
-      "leadLabel": "Lead",
-      "archive": "Archive",
-      "restore": "Restore"
+      "name": "Nome da sala",
+      "lead": "Compita líder",
+      "members": "Membros (separados por vírgula)",
+      "create": "Criar sala",
+      "empty": "Nenhuma sala de objetivo compartilhado",
+      "leadLabel": "Líder",
+      "archive": "Arquivar",
+      "restore": "Restaurar"
     },
     "templates": {
-      "install": "Install template",
-      "saveChat": "Save Chat as Skill",
-      "name": "Skill name",
-      "chat": "Chat transcript",
-      "routine": "Create disabled routine",
-      "save": "Save skill",
-      "disable": "Disable",
-      "enable": "Enable"
+      "install": "Instalar modelo",
+      "saveChat": "Salvar chat como skill",
+      "name": "Nome da skill",
+      "chat": "Transcrição do chat",
+      "routine": "Criar rotina desativada",
+      "save": "Salvar skill",
+      "disable": "Desativar",
+      "enable": "Ativar"
     },
     "playbooks": {
-      "name": "Playbook name",
-      "create": "Create playbook",
-      "empty": "No playbooks",
-      "run": "Run"
+      "name": "Nome do playbook",
+      "worker": "Compita executor",
+      "reviewer": "Compita revisor",
+      "create": "Criar playbook",
+      "empty": "Nenhum playbook",
+      "run": "Executar",
+      "steps": "{{count}} etapas"
     },
-    "connectors": { "configured": "Configured", "configure": "Configure" },
+    "connectors": {
+      "configured": "Configurado",
+      "configure": "Configurar",
+      "comingSoon": "Em breve",
+      "compita": "ID do Compita",
+      "token": "Token de acesso (guardado localmente, nunca exibido novamente)",
+      "readOnlyNote": "Os conectores são somente leitura. Use um token limitado a leitura."
+    },
     "onboarding": {
-      "free": "Free providers",
-      "local": "Local providers",
-      "none": "No local provider detected",
-      "target": "Target",
-      "verify": "Verify",
-      "verified": "First reply ready",
-      "notVerified": "Not verified"
+      "free": "Provedores gratuitos",
+      "local": "Provedores locais",
+      "none": "Nenhum provedor local detectado",
+      "target": "Destino (ollama:modelo)",
+      "verify": "Verificar",
+      "verified": "Primeira resposta pronta",
+      "notVerified": "Não verificado"
     }
   }
 }

@@ -1648,13 +1648,20 @@
     },
     "playbooks": {
       "name": "Playbook name",
+      "worker": "Worker Compita",
+      "reviewer": "Reviewer Compita",
       "create": "Create playbook",
       "empty": "No playbooks",
-      "run": "Run"
+      "run": "Run",
+      "steps": "{{count}} steps"
     },
     "connectors": {
       "configured": "Configured",
-      "configure": "Configure"
+      "configure": "Configure",
+      "comingSoon": "Coming soon",
+      "compita": "Compita ID",
+      "token": "Access token (stored locally, never shown again)",
+      "readOnlyNote": "Connectors are read-only. Use a token limited to read access."
     },
     "onboarding": {
       "free": "Free providers",
