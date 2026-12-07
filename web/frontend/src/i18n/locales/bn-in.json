@@ -90,6 +90,7 @@
   },
   "navigation": {
     "chat": "চ্যাট",
+    "superpowers": "Superpowers",
     "models": "মডেল",
     "channels": "চ্যানেল",
     "agent_group": "এজেন্ট",
@@ -1613,6 +1614,53 @@
     },
     "compitaMemory": {
       "notice": "Compita মেমরি ও উত্স ledger-ভিত্তিক মেমরি দৃশ্যে পরিচালিত হয়।"
+    }
+  },
+  "m4": {
+    "title": "Superpowers",
+    "tabsLabel": "M4 superpowers",
+    "tabs": {
+      "rooms": "Rooms",
+      "templates": "Templates",
+      "playbooks": "Playbooks",
+      "connectors": "Connectors",
+      "onboarding": "Onboarding"
+    },
+    "rooms": {
+      "name": "Room name",
+      "lead": "Lead Compita",
+      "members": "Members (comma separated)",
+      "create": "Create room",
+      "empty": "No shared goal rooms",
+      "leadLabel": "Lead",
+      "archive": "Archive",
+      "restore": "Restore"
+    },
+    "templates": {
+      "install": "Install template",
+      "saveChat": "Save Chat as Skill",
+      "name": "Skill name",
+      "chat": "Chat transcript",
+      "routine": "Create disabled routine",
+      "save": "Save skill",
+      "disable": "Disable",
+      "enable": "Enable"
+    },
+    "playbooks": {
+      "name": "Playbook name",
+      "create": "Create playbook",
+      "empty": "No playbooks",
+      "run": "Run"
+    },
+    "connectors": { "configured": "Configured", "configure": "Configure" },
+    "onboarding": {
+      "free": "Free providers",
+      "local": "Local providers",
+      "none": "No local provider detected",
+      "target": "Target",
+      "verify": "Verify",
+      "verified": "First reply ready",
+      "notVerified": "Not verified"
     }
   }
 }
