@@ -171,3 +171,35 @@ test("renderMarkdown supports double-backtick spans and dollar replacement text"
   assert.match(dollarText, /<code>a\$&amp;b<\/code>/);
   assert.match(dollarText, /<a href="https:\/\/example\.test\/\$&amp;" rel="noopener">x\$&amp;y<\/a>/);
 });
+
+test("renderMarkdown preserves deep nested lists and list-item blank lines", () => {
+  const slugs = new Set(["use"]);
+
+  const deepNested = renderMarkdown(
+    "- a\n    - b\n    - c\n- d\n",
+    "use",
+    slugs,
+  );
+  assert.match(deepNested, /<ul><li>a<ul><li>b<\/li><li>c<\/li><\/ul><\/li><li>d<\/li><\/ul>/);
+
+  const tabNested = renderMarkdown(
+    "- a\n\t- b\n",
+    "use",
+    slugs,
+  );
+  assert.match(tabNested, /<li>a<ul><li>b<\/li><\/ul><\/li>/);
+
+  const paragraphs = renderMarkdown(
+    "- item one\n\n  second para\n- next\n",
+    "use",
+    slugs,
+  );
+  assert.match(paragraphs, /<li>item one<p>second para<\/p><\/li><li>next<\/li>/);
+
+  const codeBlock = renderMarkdown(
+    "- item\n\n  ```sh\n  echo hi\n\n  echo bye\n  ```\n- next\n",
+    "use",
+    slugs,
+  );
+  assert.match(codeBlock, /<pre><code class="language-sh">echo hi\n\necho bye<\/code><\/pre>/);
+});

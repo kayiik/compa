@@ -284,7 +284,7 @@ function stripListIndent(lines, indent) {
     if (!line.trim()) return "";
     let remaining = indent;
     let index = 0;
-    while (index < line.length && line[index] === " " && remaining > 0) {
+    while (index < line.length && (line[index] === " " || line[index] === "\t") && remaining > 0) {
       index++;
       remaining--;
     }
@@ -315,6 +315,7 @@ function renderListBlock(lines, index, currentSlug, slugs) {
         const followingIndent = lines[i].match(/^(\s*)/)?.[1].length || 0;
         if (followingMarker && followingMarker.indent <= baseIndent) break;
         if (followingIndent <= baseIndent) break;
+        itemParts.push("");
         continue;
       }
       const nextMarker = listMarker(lines[i]);
@@ -357,7 +358,7 @@ function renderListBlock(lines, index, currentSlug, slugs) {
       continue;
     }
 
-    const blockLines = itemRest.slice(splitIndex).filter((line) => line.trim());
+    const blockLines = itemRest.slice(splitIndex);
     const blockBody = blockLines.length
       ? renderMarkdown(blockLines.join("\n"), currentSlug, slugs)
       : "";
@@ -386,10 +387,12 @@ export function renderMarkdown(markdown, currentSlug, slugs) {
 
     if (/^```/.test(line.trim())) {
       const fence = line.trim().match(/^```(\w*)/)?.[1] || "";
+      const fenceIndent = line.match(/^(\s*)/)?.[1].length || 0;
       i++;
       const code = [];
       while (i < lines.length && !/^```/.test(lines[i].trim())) {
-        code.push(lines[i]);
+        const codeIndent = lines[i].match(/^(\s*)/)?.[1].length || 0;
+        code.push(codeIndent >= fenceIndent ? lines[i].slice(fenceIndent) : lines[i]);
         i++;
       }
       i++;
@@ -456,7 +459,7 @@ export function renderMarkdown(markdown, currentSlug, slugs) {
       continue;
     }
 
-    if (/^(?:[-*+]|\d+\.)\s+/.test(line)) {
+    if (listMarker(line)) {
       const list = renderListBlock(lines, i, currentSlug, slugs);
       html.push(list.html);
       i = list.next;
