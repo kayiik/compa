@@ -1,0 +1,14 @@
+{
+  "name": "compa-desktop",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "dev": "pnpm run build:assets && tauri dev",
+    "build": "tauri build",
+    "build:assets": "pnpm --dir ../../web/frontend run build:backend && node -e \"require('node:fs').cpSync('../../web/backend/dist','dist',{recursive:true,force:true})\" && node scripts/prepare-binaries.cjs",
+    "check": "cargo check --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.8.5"
+  }
+}

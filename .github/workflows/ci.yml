@@ -48,6 +48,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: go vet ./...
 
+      - name: Optional WhatsApp build and vet
+        if: ${{ !cancelled() }}
+        run: |
+          go build -tags whatsapp ./...
+          go vet -tags whatsapp ./...
+
       - name: Links in the Markdown docs
         if: ${{ !cancelled() }}
         run: sh scripts/check-doc-links.sh
@@ -158,3 +164,55 @@ jobs:
         run: |
           pnpm run build
           git diff --exit-code -- src/routeTree.gen.ts
+
+  desktop:
+    name: Tauri desktop compile and release build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Tauri Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: "10.33.0"
+          package_json_file: desktop/tauri/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.14.0"
+          cache: pnpm
+          cache-dependency-path: |
+            web/frontend/pnpm-lock.yaml
+            desktop/tauri/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend and desktop dependencies
+        run: |
+          pnpm --dir web/frontend install --frozen-lockfile
+          pnpm --dir desktop/tauri install --frozen-lockfile
+      - name: Prepare Tauri frontend and Go sidecars
+        run: pnpm --dir desktop/tauri run build:assets
+      - name: Compile desktop shell with warnings denied
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo check --manifest-path desktop/tauri/src-tauri/Cargo.toml
+      - name: Build desktop shell
+        run: pnpm --dir desktop/tauri exec tauri build --no-bundle
+
+  race:
+    name: Go race gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.9"
+          cache-dependency-path: go.sum
+      - name: Run focused maintenance and API race tests
+        run: CGO_ENABLED=1 go test -race -count=1 ./pkg/maintenance ./desktop/tauri ./web/backend/api

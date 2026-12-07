@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kayiik/compa/pkg/config"
 	"github.com/kayiik/compa/pkg/logger"
 	"github.com/kayiik/compa/pkg/updater"
 )
@@ -37,15 +38,47 @@ var (
 
 	// updateMu is held for a whole update, so two cannot replace the same
 	// files at once.
-	updateMu sync.Mutex
+	updateMu      sync.Mutex
+	updateStateMu sync.RWMutex
 	// updateInstalled is the release this process installed, which takes
-	// effect on the next restart. Guarded by updateMu.
+	// effect on the next restart. Guarded by updateStateMu.
 	updateInstalled string
+	// updateRunning is true while an update is replacing programs.
+	updateRunning bool
 )
 
 // registerUpdateRoutes registers the self-update endpoint.
 func (h *Handler) registerUpdateRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/update", h.handleUpdate)
+	mux.HandleFunc("GET /api/update/status", h.handleUpdateStatus)
+}
+
+type updateStatusResponse struct {
+	Status           string `json:"status"`
+	CurrentVersion   string `json:"current_version"`
+	InstalledVersion string `json:"installed_version,omitempty"`
+	RestartRequired  bool   `json:"restart_required"`
+}
+
+func (h *Handler) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
+	updateStateMu.RLock()
+	running := updateRunning
+	installed := updateInstalled
+	updateStateMu.RUnlock()
+
+	status := "idle"
+	if running {
+		status = "running"
+	} else if installed != "" {
+		status = "installed"
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(updateStatusResponse{
+		Status:           status,
+		CurrentVersion:   config.GetVersion(),
+		InstalledVersion: installed,
+		RestartRequired:  installed != "",
+	})
 }
 
 type updateRequest struct {
@@ -82,13 +115,24 @@ func (h *Handler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		writeUpdateError(w, http.StatusConflict, "an update is already running")
 		return
 	}
-	defer updateMu.Unlock()
+	updateStateMu.Lock()
+	updateRunning = true
+	updateStateMu.Unlock()
+	defer func() {
+		updateStateMu.Lock()
+		updateRunning = false
+		updateStateMu.Unlock()
+		updateMu.Unlock()
+	}()
 
-	if updateInstalled != "" {
+	updateStateMu.RLock()
+	installed := updateInstalled
+	updateStateMu.RUnlock()
+	if installed != "" {
 		// A second update before the restart would replace programs that are
 		// still running, which Windows refuses; the first one is what counts.
 		writeUpdateOK(w, fmt.Sprintf("compa and compa-kernel %s are already installed; %s",
-			updateInstalled, updateRestartMessage), updateInstalled)
+			installed, updateRestartMessage), installed)
 		return
 	}
 
@@ -102,7 +146,9 @@ func (h *Handler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		writeUpdateError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	updateStateMu.Lock()
 	updateInstalled = res.Tag
+	updateStateMu.Unlock()
 	logger.InfoC("update", fmt.Sprintf("Installed compa and compa-kernel %s in %s from %s",
 		res.Tag, res.Dir, res.Archive))
 	writeUpdateOK(w, fmt.Sprintf("updated compa and compa-kernel to %s; %s", res.Tag, updateRestartMessage), res.Tag)

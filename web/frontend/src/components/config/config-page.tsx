@@ -37,6 +37,7 @@ import {
   MCPSection,
   RuntimeSection,
 } from "@/components/config/config-sections"
+import { DesktopMaintenanceSection } from "@/components/config/desktop-maintenance-section"
 import {
   type ApprovalRuleForm,
   type CoreConfigForm,
@@ -1111,6 +1112,7 @@ export function ConfigPage() {
                     <EvolutionSection form={form} onFieldChange={updateField} />
                     <DevicesSection form={form} onFieldChange={updateField} />
                     <LoggingSection form={form} onFieldChange={updateField} />
+                    <DesktopMaintenanceSection />
                   </ConfigGroup>
                 </>
               )}

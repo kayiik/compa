@@ -29,9 +29,12 @@ func (h *Handler) StartScheduler() {
 	go func() {
 		t := time.NewTicker(schedulerTick)
 		defer t.Stop()
+		objectiveRuns.mu.Lock()
+		ctx := objectiveRuns.ctx
+		objectiveRuns.mu.Unlock()
 		for {
 			select {
-			case <-objectiveRuns.ctx.Done():
+			case <-ctx.Done():
 				return
 			case now := <-t.C:
 				h.schedulerTick(now)

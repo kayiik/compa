@@ -17,6 +17,7 @@ import {
   type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  useEffect,
   useRef,
   useState,
 } from "react"
@@ -55,6 +56,9 @@ export interface MentionSuggestion {
 
 interface ChatComposerProps {
   input: string
+  autoFocus?: boolean
+  autoFocusKey?: number
+  onAutoFocusConsumed?: () => void
   attachments: ChatAttachment[]
   onInputChange: (value: string) => void
   onAddImages: () => void
@@ -104,6 +108,9 @@ interface ChatComposerProps {
 
 export function ChatComposer({
   input,
+  autoFocus = false,
+  autoFocusKey = 0,
+  onAutoFocusConsumed,
   attachments,
   onInputChange,
   onAddImages,
@@ -149,7 +156,14 @@ export function ChatComposer({
   const { t } = useTranslation()
   const canInput = inputDisabledReason === null
   const composingRef = useRef(false)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [voicePanel, setVoicePanel] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (autoFocus && canInput) {
+      textareaRef.current?.focus({ preventScroll: true })
+      onAutoFocusConsumed?.()
+    }
+  }, [autoFocus, autoFocusKey, canInput, onAutoFocusConsumed])
   const hasInput = input.trim().length > 0
   // "No model" reads the same here as in the empty chat above it.
   const disabledMessage =
@@ -302,6 +316,8 @@ export function ChatComposer({
           )}
 
           <TextareaAutosize
+            autoFocus={autoFocus}
+            ref={textareaRef}
             value={input}
             onChange={(e) => onInputChange(e.target.value)}
             onCompositionStart={() => {
