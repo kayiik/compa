@@ -516,15 +516,6 @@ export function buildChatMessagePayload({
       .filter((attachment) => attachment.url)
       .map((attachment) => attachment.url),
   }
-  const attachmentPayload = attachments
-    .filter((attachment) => attachment.url)
-    .map((attachment) => ({
-      type: attachment.type,
-      url: attachment.url,
-      filename: attachment.filename,
-      content_type: attachment.contentType,
-    }))
-  if (attachmentPayload.length > 0) payload.attachments = attachmentPayload
   if (moduleId) payload.module = moduleId
   if (selection?.trim()) payload.selection = selection.trim()
   if (voice) payload.voice = voice.dataUrl

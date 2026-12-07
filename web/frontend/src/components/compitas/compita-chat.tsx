@@ -128,7 +128,7 @@ export function CompitaChat({
       </h3>
       <div
         role="tablist"
-        aria-label="Compita workspace"
+        aria-label={t("m3.compitaTabs.label")}
         className="flex overflow-x-auto border-b"
       >
         {(["chat", "computer", "tasks", "memory", "setup"] as const).map(
@@ -222,11 +222,27 @@ export function CompitaChat({
               </div>
             ))}
             {live.active && (live.text || live.tools.length > 0) && (
-              <div className="text-muted-foreground text-xs">
-                {live.text || live.tools.at(-1)?.detail || ""}
+              <div className="flex flex-col gap-1 self-start">
+                {live.tools.map((tool, index) => (
+                  <div key={index} className="text-muted-foreground text-xs">
+                    {tool.state === "start"
+                      ? "▶"
+                      : tool.state === "error"
+                        ? "✗"
+                        : "✓"}{" "}
+                    {tool.tool}
+                    {tool.detail ? `: ${tool.detail}` : ""}
+                  </div>
+                ))}
+                {live.text && (
+                  <div className="whitespace-pre-wrap">
+                    {live.text}
+                    <span className="animate-pulse">▍</span>
+                  </div>
+                )}
               </div>
             )}
-            {busy && (
+            {busy && !(live.active && (live.text || live.tools.length > 0)) && (
               <div className="text-muted-foreground">
                 {t("compitas.thinking")}
               </div>
@@ -273,15 +289,35 @@ export function CompitaChat({
               <p className="text-muted-foreground mt-1 text-xs">
                 {obj.status} · {obj.turns}/{obj.max_turns}
               </p>
-              {obj.status === "active" && (
+              {(obj.summary || obj.reason || obj.note) && (
+                <p className="text-muted-foreground mt-1 text-xs whitespace-pre-wrap">
+                  {obj.summary || obj.reason || obj.note}
+                </p>
+              )}
+              {["active", "paused", "blocked", "exhausted"].includes(
+                obj.status,
+              ) && (
                 <div className="mt-2 flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void act(() => objectiveAction(id, "pause"))}
-                  >
-                    {t("compitas.objectivePause")}
-                  </Button>
+                  {obj.status === "active" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void act(() => objectiveAction(id, "pause"))
+                      }
+                    >
+                      {t("compitas.objectivePause")}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        void act(() => objectiveAction(id, "resume"))
+                      }
+                    >
+                      {t("compitas.objectiveResume")}
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"

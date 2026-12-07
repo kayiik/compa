@@ -19,6 +19,23 @@ describe("buildChatMessagePayload", () => {
     ).toEqual({ content: "/context", media: [], selection: "primary" })
   })
 
+  it("sends each attachment once and flags temporary turns", () => {
+    const payload = buildChatMessagePayload({
+      content: "see file",
+      temporary: true,
+      attachments: [
+        {
+          type: "file",
+          filename: "a.pdf",
+          url: "data:application/pdf;base64,QQ==",
+        },
+      ],
+    })
+    expect(payload.media).toEqual(["data:application/pdf;base64,QQ=="])
+    expect(payload).not.toHaveProperty("attachments")
+    expect(payload.temporary).toBe(true)
+  })
+
   it("sends the recording independently from images and its untrusted duration", () => {
     expect(
       buildChatMessagePayload({

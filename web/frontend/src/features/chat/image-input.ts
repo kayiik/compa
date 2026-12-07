@@ -30,7 +30,7 @@ const CHAT_IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
 
 export const CHAT_IMAGE_ACCEPT = CHAT_IMAGE_MIME_TYPES.join(",")
 export const CHAT_FILE_ACCEPT =
-  "image/*,.pdf,.csv,.txt,.md,.json,.doc,.docx,.xls,.xlsx,audio/*,video/*"
+  ".jpg,.jpeg,.png,.gif,.webp,.bmp,.mp3,.ogg,.wav,.mp4,.pdf,.csv,.txt,.md,.json,.doc,.docx,.xls,.xlsx"
 
 const MAX_CHAT_IMAGE_SIZE_BYTES = 7 * 1024 * 1024
 const MAX_CHAT_IMAGE_SIZE_LABEL = "7 MB"
@@ -173,6 +173,35 @@ export async function buildChatImageAttachments(
   return nextAttachments
 }
 
+// Mirrors the server's inline media allowlist so an unsupported file is
+// rejected here instead of failing the whole message.
+const CHAT_ATTACHMENT_MIME_BY_EXTENSION: Record<string, string> = {
+  ...CHAT_IMAGE_MIME_BY_EXTENSION,
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".wav": "audio/wav",
+  ".mp4": "video/mp4",
+  ".pdf": "application/pdf",
+  ".csv": "text/csv",
+  ".txt": "text/plain",
+  ".md": "text/markdown",
+  ".json": "application/json",
+  ".doc": "application/msword",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".xls": "application/vnd.ms-excel",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+const CHAT_ATTACHMENT_MIME_SET = new Set(
+  Object.values(CHAT_ATTACHMENT_MIME_BY_EXTENSION),
+)
+
+function resolveAttachmentMime(file: File, filename: string): string | null {
+  const mime = file.type.trim().toLowerCase()
+  if (CHAT_ATTACHMENT_MIME_SET.has(mime)) return mime
+  return CHAT_ATTACHMENT_MIME_BY_EXTENSION[getFileExtension(filename)] ?? null
+}
+
 export async function buildChatAttachments(
   files: readonly File[],
   t: TFunction,
@@ -180,7 +209,11 @@ export async function buildChatAttachments(
   const nextAttachments: ChatAttachment[] = []
   for (const [index, file] of files.entries()) {
     const filename = file.name.trim() || `attachment-${index + 1}`
-    const mime = file.type.trim().toLowerCase()
+    const mime = resolveAttachmentMime(file, filename)
+    if (!mime) {
+      toast.error(t("m3.invalidAttachment", { name: filename }))
+      continue
+    }
     const type: ChatAttachment["type"] = mime.startsWith("image/")
       ? "image"
       : mime.startsWith("audio/")
@@ -188,23 +221,6 @@ export async function buildChatAttachments(
         : mime.startsWith("video/")
           ? "video"
           : "file"
-    const supported =
-      type !== "file" ||
-      [
-        ".pdf",
-        ".csv",
-        ".txt",
-        ".md",
-        ".json",
-        ".doc",
-        ".docx",
-        ".xls",
-        ".xlsx",
-      ].some((extension) => getFileExtension(filename) === extension)
-    if (!supported) {
-      toast.error(t("m3.invalidAttachment", { name: filename }))
-      continue
-    }
     if (
       file.size >
       (type === "image" ? MAX_CHAT_IMAGE_SIZE_BYTES : MAX_CHAT_FILE_SIZE_BYTES)
@@ -224,8 +240,10 @@ export async function buildChatAttachments(
       nextAttachments.push({
         type,
         filename,
-        url: await readFileAsDataUrl(file),
-        contentType: mime || undefined,
+        url: await readFileAsDataUrl(
+          new File([file], filename, { type: mime }),
+        ),
+        contentType: mime,
       })
     } catch {
       toast.error(t("m3.attachmentReadFailed", { name: filename }))

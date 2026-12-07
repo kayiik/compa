@@ -32,6 +32,11 @@ export function M3ComputerInspector() {
 
   React.useEffect(() => {
     let disposed = false
+    setObjective(null)
+    setApprovals([])
+    setArtifacts([])
+    setMemories([])
+    setTab("overview")
     if (!selected) {
       setCompita(null)
       return
@@ -88,7 +93,7 @@ export function M3ComputerInspector() {
 
   return (
     <aside
-      aria-label="Computer inspector"
+      aria-label={t("m3.inspector.label")}
       className="bg-background hidden w-80 shrink-0 flex-col border-l xl:flex"
     >
       <div className="border-b px-3 py-3">

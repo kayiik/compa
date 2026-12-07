@@ -644,40 +644,45 @@ export function ChatPage() {
       return
     }
     let cancelled = false
-    void Promise.all(
-      sessions.map(async (session) => {
-        try {
-          const detail = await getSessionHistory(session.id)
-          const matched = detail.messages
-            .map((message) => message.content)
-            .join("\n")
-            .toLowerCase()
-          if (
-            matched.includes(query) ||
-            `${session.title} ${session.preview}`.toLowerCase().includes(query)
-          ) {
-            const hit = detail.messages
+    const timer = window.setTimeout(() => {
+      void Promise.all(
+        sessions.map(async (session) => {
+          try {
+            const detail = await getSessionHistory(session.id)
+            const matched = detail.messages
               .map((message) => message.content)
-              .find((content) => content.toLowerCase().includes(query))
-            return { session, matched: hit ?? session.preview }
+              .join("\n")
+              .toLowerCase()
+            if (
+              matched.includes(query) ||
+              `${session.title} ${session.preview}`
+                .toLowerCase()
+                .includes(query)
+            ) {
+              const hit = detail.messages
+                .map((message) => message.content)
+                .find((content) => content.toLowerCase().includes(query))
+              return { session, matched: hit ?? session.preview }
+            }
+          } catch {
+            // A deleted or unavailable session is not a search result.
           }
-        } catch {
-          // A deleted or unavailable session is not a search result.
+          return null
+        }),
+      ).then((matches) => {
+        if (!cancelled) {
+          setSearchResults(
+            matches.filter(
+              (match): match is { session: SessionSummary; matched: string } =>
+                match !== null,
+            ),
+          )
         }
-        return null
-      }),
-    ).then((matches) => {
-      if (!cancelled) {
-        setSearchResults(
-          matches.filter(
-            (match): match is { session: SessionSummary; matched: string } =>
-              match !== null,
-          ),
-        )
-      }
-    })
+      })
+    }, 250)
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
     }
   }, [searchOpen, searchQuery, sessions])
 
@@ -1223,7 +1228,12 @@ export function ChatPage() {
         }}
         mentionSuggestions={mentionSuggestions}
         onMentionSelect={(mention) => {
-          setInput((current) => current.replace(/(?:^|\s)@[^\s]*$/, mention))
+          setInput((current) =>
+            current.replace(
+              /(^|\s)@[^\s]*$/,
+              (_match, lead: string) => `${lead}${mention}`,
+            ),
+          )
         }}
         inputDisabledReason={inputDisabledReason}
         canSend={canSubmit}

@@ -32,7 +32,10 @@ export function M3WorkspaceRoster() {
             ? state.compitas
             : []
           setCompitas(nextCompitas)
-          if (!selected && nextCompitas.length > 0) {
+          if (
+            nextCompitas.length > 0 &&
+            !nextCompitas.some((compita) => compita.id === selected)
+          ) {
             setSelected(nextCompitas[0].id)
           }
           void Promise.all(
@@ -74,7 +77,7 @@ export function M3WorkspaceRoster() {
 
   return (
     <aside
-      aria-label="Workspace roster"
+      aria-label={t("m3.roster.label")}
       className="bg-background hidden w-56 shrink-0 flex-col border-r lg:flex"
     >
       <div className="border-b px-3 py-3">

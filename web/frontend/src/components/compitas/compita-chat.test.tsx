@@ -69,4 +69,22 @@ describe("M3 Compita computer panel", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }))
     expect(screen.getByText("Live browser")).toBeInTheDocument()
   })
+
+  it("lets a paused objective be resumed", async () => {
+    vi.mocked(getObjective).mockResolvedValue({
+      objective: {
+        goal: "Ship it",
+        status: "paused",
+        turns: 1,
+        max_turns: 5,
+      },
+      running: false,
+      awaiting_approval: 0,
+    } as Awaited<ReturnType<typeof getObjective>>)
+    render(<CompitaChat id="res" name="Researcher" />)
+    fireEvent.click(screen.getByRole("tab", { name: "Tasks" }))
+    expect(
+      await screen.findByRole("button", { name: /resume/i }),
+    ).toBeInTheDocument()
+  })
 })

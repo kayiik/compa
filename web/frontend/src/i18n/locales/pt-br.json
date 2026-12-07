@@ -1569,6 +1569,7 @@
     "roster": {
       "title": "Espaço de trabalho",
       "search": "Pesquisar espaço de trabalho",
+      "label": "Lista do espaço",
       "sections": "Seções do espaço",
       "compitas": "Compitas",
       "goals": "Metas",
@@ -1577,6 +1578,7 @@
     },
     "inspector": {
       "emptyTitle": "Inspetor do computador",
+      "label": "Inspetor do computador",
       "tabsLabel": "Abas do computador do Compita",
       "overview": "Visão geral",
       "computer": "Computador",
@@ -1599,6 +1601,7 @@
       "selectCompita": "Selecione um Compita"
     },
     "compitaTabs": {
+      "label": "Espaço do Compita",
       "chat": "Chat",
       "computer": "Computador",
       "tasks": "Tarefas",

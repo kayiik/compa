@@ -1569,6 +1569,7 @@
     "roster": {
       "title": "Workspace",
       "search": "Search workspace",
+      "label": "Workspace roster",
       "sections": "Workspace sections",
       "compitas": "Compitas",
       "goals": "Goals",
@@ -1577,6 +1578,7 @@
     },
     "inspector": {
       "emptyTitle": "Computer inspector",
+      "label": "Computer inspector",
       "tabsLabel": "Compita computer tabs",
       "overview": "Overview",
       "computer": "Computer",
@@ -1599,6 +1601,7 @@
       "selectCompita": "Select a Compita"
     },
     "compitaTabs": {
+      "label": "Compita workspace",
       "chat": "Chat",
       "computer": "Computer",
       "tasks": "Tasks",

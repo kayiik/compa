@@ -1585,6 +1585,7 @@
     "roster": {
       "title": "Pracovní prostor",
       "search": "Hledat pracovní prostor",
+      "label": "Seznam pracovního prostoru",
       "sections": "Sekce pracovního prostoru",
       "compitas": "Compitas",
       "goals": "Cíle",
@@ -1593,6 +1594,7 @@
     },
     "inspector": {
       "emptyTitle": "Inspektor počítače",
+      "label": "Inspektor počítače",
       "tabsLabel": "Karty počítače Compita",
       "overview": "Přehled",
       "computer": "Počítač",
@@ -1615,6 +1617,7 @@
       "selectCompita": "Vyberte Compitu"
     },
     "compitaTabs": {
+      "label": "Pracovní prostor Compita",
       "chat": "Chat",
       "computer": "Počítač",
       "tasks": "Úlohy",

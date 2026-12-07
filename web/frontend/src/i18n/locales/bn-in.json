@@ -1569,6 +1569,7 @@
     "roster": {
       "title": "ওয়ার্কস্পেস",
       "search": "ওয়ার্কস্পেস খুঁজুন",
+      "label": "ওয়ার্কস্পেস তালিকা",
       "sections": "ওয়ার্কস্পেস বিভাগ",
       "compitas": "Compitas",
       "goals": "লক্ষ্য",
@@ -1577,6 +1578,7 @@
     },
     "inspector": {
       "emptyTitle": "কম্পিউটার ইন্সপেক্টর",
+      "label": "কম্পিউটার পরিদর্শক",
       "tabsLabel": "Compita কম্পিউটার ট্যাব",
       "overview": "সংক্ষিপ্ত",
       "computer": "কম্পিউটার",
@@ -1599,6 +1601,7 @@
       "selectCompita": "একটি Compita বেছে নিন"
     },
     "compitaTabs": {
+      "label": "Compita ওয়ার্কস্পেস",
       "chat": "চ্যাট",
       "computer": "কম্পিউটার",
       "tasks": "কাজ",

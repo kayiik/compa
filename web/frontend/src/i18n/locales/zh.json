@@ -1569,6 +1569,7 @@
     "roster": {
       "title": "工作区",
       "search": "搜索工作区",
+      "label": "工作区名册",
       "sections": "工作区分区",
       "compitas": "Compitas",
       "goals": "目标",
@@ -1577,6 +1578,7 @@
     },
     "inspector": {
       "emptyTitle": "电脑检查器",
+      "label": "电脑检查器",
       "tabsLabel": "Compita 电脑标签",
       "overview": "概览",
       "computer": "电脑",
@@ -1599,6 +1601,7 @@
       "selectCompita": "选择一个 Compita"
     },
     "compitaTabs": {
+      "label": "Compita 工作区",
       "chat": "聊天",
       "computer": "电脑",
       "tasks": "任务",
