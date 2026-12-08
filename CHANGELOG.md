@@ -7,6 +7,21 @@ Notable changes to Compa, newest first. Versions follow
 
 ### Added
 
+- M1 durable Compitas: SQLite control ledger and crash-safe leases,
+  per-Compita FIFO inboxes, editable `AGENT.md` and model routes, host-verified
+  artifact receipts and diffs, and the remote compute protocol v2.
+- M2 trust and memory: approval modes and allow/block rules, execution
+  receipts, a SQLite memory store with provenance and forget controls, and
+  unified schedules and webhooks over the control ledger.
+- M3 messaging shell: a four-pane app, synchronized Compita chat/computer/tasks/
+  memory/setup views, rich thread cards, approvals and fallback details, and a
+  daily composer with files, mentions, context tools and chat hygiene.
+- M4 superpowers: shared goal rooms with a single lead and scoped handoffs,
+  bounded playbooks and pinned run state, starter Compita templates, Save Chat
+  routines, and guided free/local provider and connector setup.
+- M5 native desktop: Tauri v2 supervision, tray and quick-capture integration,
+  native approve/deny presence, optional WhatsApp/libsignal module separation,
+  backup/restore, redacted diagnostics, delete-data controls and updater status.
 - Isolated runs can use launcher `-port 0` and `gateway.port: 0`; the dashboard
   prints its bound address and the gateway records its actual port in the PID
   file, without rewriting the saved config.

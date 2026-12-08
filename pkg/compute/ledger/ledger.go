@@ -470,18 +470,6 @@ func appendEventTx(tx *sql.Tx, event Event) error {
 	return err
 }
 
-func (l *Ledger) appendEvent(event Event) error {
-	tx, err := l.db.Begin()
-	if err != nil {
-		return err
-	}
-	if err := appendEventTx(tx, event); err != nil {
-		tx.Rollback()
-		return err
-	}
-	return tx.Commit()
-}
-
 func (l *Ledger) SaveObjective(compitaID string, objectiveJSON []byte) error {
 	if compitaID == "" || len(objectiveJSON) == 0 {
 		return errors.New("ledger: objective projection is empty")

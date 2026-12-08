@@ -16,6 +16,28 @@ import (
 	"github.com/kayiik/compa/pkg/modproto"
 )
 
+func isDescribeTimeout(err error) bool {
+	return err != nil && (errors.Is(err, context.DeadlineExceeded) ||
+		strings.Contains(err.Error(), modproto.ErrHostTimeout))
+}
+
+// describeForInstall gives a module a bounded second chance only for its own
+// describe deadline. It does not retry protocol, executable or digest failures.
+func describeForInstall(ctx context.Context, runner *Runner) (*modproto.Descriptor, *Result, error) {
+	d, res, err := runner.Describe(ctx)
+	if err == nil || !isDescribeTimeout(err) {
+		return d, res, err
+	}
+	timer := time.NewTimer(100 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return d, res, err
+	case <-timer.C:
+		return runner.Describe(ctx)
+	}
+}
+
 // Install registers a module binary with this host.
 //
 // Registration is a HOST action, deliberately. A module never writes into the
@@ -59,7 +81,7 @@ func Install(ctx context.Context, home, binaryPath string) (string, error) {
 
 	// 1. Verify before touching anything.
 	probe := &Runner{Binary: abs}
-	d, _, err := probe.Describe(ctx)
+	d, _, err := describeForInstall(ctx, probe)
 	if err != nil {
 		// A timeout is not a protocol failure, and saying so sends the author
 		// to the wrong place. Observed: a module that describes itself in ~1s
@@ -70,8 +92,7 @@ func Install(ctx context.Context, home, binaryPath string) (string, error) {
 		//
 		// The distinction matters because the two need opposite responses:
 		// fix your module, versus run it again.
-		if errors.Is(err, context.DeadlineExceeded) ||
-			strings.Contains(err.Error(), modproto.ErrHostTimeout) {
+		if isDescribeTimeout(err) {
 			return "", fmt.Errorf(
 				"%q did not describe itself within the deadline: %w\n"+
 					"This is a timeout, not a protocol error. A large binary can"+
@@ -145,7 +166,7 @@ func Install(ctx context.Context, home, binaryPath string) (string, error) {
 
 	// 4. Confirm the staged copy behaves like the one that was verified.
 	verify := &Runner{Binary: stagedBinary, ModuleID: id, WorkDir: ScratchDir(home, id)}
-	if _, _, err := verify.Describe(ctx); err != nil {
+	if _, _, err := describeForInstall(ctx, verify); err != nil {
 		return "", fmt.Errorf("the copy of %s failed verification, so nothing was changed: %w", id, err)
 	}
 	digest, err := FileDigest(stagedBinary)
@@ -222,6 +243,21 @@ func renameRetry(from, to string) error {
 		}
 		if errors.Is(err, os.ErrNotExist) {
 			return err
+		}
+		time.Sleep(time.Duration(i+1) * 10 * time.Millisecond)
+	}
+	return err
+}
+
+func removeAllRetry(path string) error {
+	attempts := 1
+	if runtime.GOOS == "windows" {
+		attempts = 20
+	}
+	var err error
+	for i := 0; i < attempts; i++ {
+		if err = os.RemoveAll(path); err == nil {
+			return nil
 		}
 		time.Sleep(time.Duration(i+1) * 10 * time.Millisecond)
 	}
@@ -439,10 +475,7 @@ func Remove(home, id string) error {
 	if err := renameRetry(dir, trash); err != nil {
 		return fmt.Errorf("could not remove module %q (is it running?): %w", id, err)
 	}
-	if err := os.RemoveAll(trash); err != nil {
-		return fmt.Errorf("module %q was removed, but some of its files could not be deleted from %s: %w",
-			id, trash, err)
-	}
+	_ = removeAllRetry(trash)
 	return nil
 }
 
