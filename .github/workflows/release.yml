@@ -137,7 +137,7 @@ jobs:
           test -s ../backend/dist/.vite/license.json
           test -s ../backend/dist/.vite/css-licenses.json
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-dist
           path: web/backend/dist
@@ -242,7 +242,7 @@ jobs:
           # the web UI's npm packages.
           sh scripts/notices.sh "$out"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bin-${{ matrix.goos }}-${{ matrix.goarch }}
           path: out/${{ matrix.goos }}_${{ matrix.goarch }}/*
@@ -369,7 +369,7 @@ jobs:
             dist/SHA256SUMS
 
       # The release jobs below download the assets from here.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets-${{ needs.validate.outputs.tag }}
           path: dist/*
