@@ -90,7 +90,7 @@ func (r Runner) prepare(t Turn) (string, error) {
 		return "", err
 	}
 	defer root.Close()
-	if fi, err := root.Lstat("AGENT.md"); err != nil {
+	if _, err := root.Lstat("AGENT.md"); err != nil {
 		if !os.IsNotExist(err) {
 			return "", err
 		}
@@ -98,7 +98,7 @@ func (r Runner) prepare(t Turn) (string, error) {
 		if err := root.WriteFile("AGENT.md", []byte(seed), 0o600); err != nil {
 			return "", err
 		}
-	} else if fi.Mode().IsRegular() {
+	} else {
 		// A hand-edited AGENT.md is left intact.
 	}
 	if t.Browser {
