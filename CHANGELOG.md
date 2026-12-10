@@ -5,6 +5,10 @@ Notable changes to Compa, newest first. Versions follow
 
 ## Unreleased
 
+- Nothing yet.
+
+## 0.0.4 - 2026-12-10
+
 ### Added
 
 - M1 durable Compitas: SQLite control ledger and crash-safe leases,
