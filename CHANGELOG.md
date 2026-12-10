@@ -1,4 +1,3 @@
-successfully downloaded text file (SHA: 733b9b8232b2374f1f03047664297d4b9165c56e)
 # Changelog
 
 Notable changes to Compa, newest first. Versions follow
