@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Use Compa - Compa documentation</title>
+  <meta name="description" content="Compa's web UI is at http://localhost:18800. The sidebar has Chat, Models, Channels, Voice and Settings. Advanced, below them, opens Compitas, Skill hub, Skills, Modules, Tools and">
+  <meta name="theme-color" content="#F7F5EF">
+  <link rel="icon" type="image/svg+xml" href="./compa-mark.svg">
+  <link rel="stylesheet" href="../../landing.css">
+  <link rel="stylesheet" href="../../docs.css">
+</head>
+<body class="doc-page">
+  <a class="skip" href="#doc-main">Skip to content</a>
+  <header class="doc-header">
+    <div class="wrap doc-nav-shell">
+      <a class="brand" href="../../" aria-label="Compa home"><img src="./compa-logo.svg" alt="Compa" width="340" height="100"></a>
+      <nav class="doc-nav" aria-label="Primary">
+        <a href="../../#how">How it works</a>
+        <a href="../../#compitas">Compitas</a>
+        <a class="active" href="../">Documentation</a>
+        <a class="github" href="https://github.com/kayiik/compa">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap doc-layout" id="doc-main">
+    <aside class="doc-sidebar">
+      <p class="doc-sidebar-title">Documentation</p>
+      <a href="../install/">Install</a><a class="active" href="../use/">Use Compa</a><a href="../compitas/">Compitas</a><a href="../troubleshooting/">Troubleshooting</a><a href="../cli/">Command line</a><a href="../gateway/">Gateway interface</a><a href="../embedding/">Embed the runtime</a>
+    </aside>
+    <article class="doc-content">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../../">Compa</a><span>/</span><a href="../">Documentation</a><span>/</span><span>Use Compa</span>
+      </nav>
+      <nav class="doc-toc" aria-label="On this page"><a href="#password">Password</a><a href="#models">Models</a><a href="#chat">Chat</a><a href="#voice">Voice</a><a href="#channels">Channels</a><a href="#compitas">Compitas</a><a href="#skills-and-modules">Skills and modules</a><a href="#logs">Logs</a></nav>
+      <h1 id="use-compa">Use Compa</h1>
+<p>Compa's web UI is at http://localhost:18800. The sidebar has <strong>Chat</strong>, <strong>Models</strong>, <strong>Channels</strong>, <strong>Voice</strong> and <strong>Settings</strong>. <strong>Advanced</strong>, below them, opens <strong>Compitas</strong>, <strong>Skill hub</strong>, <strong>Skills</strong>, <strong>Modules</strong>, <strong>Tools</strong> and <strong>Logs</strong>.</p>
+<p>Settings written like <code>tools.approval</code> are keys in <code>~/.compa/config.json</code>, which <strong>Settings</strong> → <strong>Raw Config</strong> edits.</p>
+<p>The <strong>Settings</strong> page opens with the everyday settings. Turn on <strong>Show advanced settings</strong> there to see the rest: everything else this guide names under <strong>Settings</strong>, and <strong>Raw Config</strong>.</p>
+<h2 id="password">Password</h2>
+<p>The first time, Compa asks you to set a password of at least 8 characters. Only the setup link Compa opens, or prints when it runs in a terminal, can set it; if you closed the page, choose <strong>Open Console</strong> in the tray menu. When Compa opens your browser itself, it signs you in. Restarting Compa signs every browser out.</p>
+<ul><li>Change it: <strong>Settings</strong> → <strong>Compa app</strong> → <strong>Login Password</strong>.</li><li>Sign out every browser: the sign-out button in the top bar → <strong>Sign out everywhere</strong>.</li><li>Forgot it: see <a href="../troubleshooting/#forgot-the-password">Troubleshooting</a>.</li></ul>
+<h2 id="models">Models</h2>
+<p>Compa needs at least one model. On <strong>Models</strong> → <strong>Providers</strong>:</p>
+<ul><li><strong>Try free providers</strong> (under <strong>Models in Chat</strong>) tests the free providers that need no key, such as Kilo Code, LLM7.io and Pollinations.ai, and adds those that answer. They are third-party services: what you send goes to them, and they can be busy or stop answering.</li><li><strong>API key:</strong> pick a provider such as OpenAI, Anthropic, Google Gemini, OpenRouter, Groq or Mistral AI, paste your key and press <strong>Connect provider</strong>.</li><li><strong>Local &amp; self-hosted:</strong> Ollama, LM Studio or LocalAI. Start the server, pick its card, check the address and connect.</li><li><strong>Custom OpenAI-compatible</strong> or <strong>Custom Anthropic-compatible:</strong> any other server that speaks one of those APIs.</li><li><strong>Extension:</strong> a separate app on your computer that serves more providers. Under <strong>Extension</strong>, press <strong>Connect</strong> and enter the app's address and its shared secret. Its providers then appear as cards, where you <strong>Sign in</strong> or <strong>Paste token</strong>.</li></ul>
+<p>Open a connected card to <strong>Add to Chat</strong> its models, <strong>Test connection</strong>, <strong>Refresh models</strong>, <strong>Edit</strong> or <strong>Remove</strong> it. <strong>Advanced options</strong> on a connection set its proxy, request timeout, rate limit, thinking level and more.</p>
+<p><strong>Default model.</strong> The default model answers every chat that doesn't pick one. Set it with <strong>Set as default</strong> next to a model or a route. The first model you add to Chat becomes the default if none is set.</p>
+<p><strong>Routes.</strong> A route is an ordered list of models: when one fails, the next one answers. On <strong>Models &amp; Routes</strong>, press <strong>Add route</strong>, add models and order them. A route can be the default model.</p>
+<h2 id="chat">Chat</h2>
+<ul><li><strong>New Chat</strong> starts a conversation; <strong>History</strong> reopens or deletes earlier ones.</li><li>The menu at the top picks this chat's model. The <strong>Module</strong> menu points the agent at an installed module.</li><li>Attach images with <strong>Add images</strong>, or drop or paste them.</li><li><strong>Reasoning and tool calls</strong> shows or hides the model's reasoning and the tools it called.</li><li>Enter sends; Shift + Enter starts a new line.</li></ul>
+<h3 id="tools-and-the-workspace">Tools and the workspace</h3>
+<p>Compa reads, writes and edits files, runs shell commands, searches the web and reads pages, schedules reminders and recurring jobs, and finds and installs skills. Scheduled jobs run while Compa runs. The <strong>Tools</strong> page turns each tool on or off.</p>
+<p>File tools work in the workspace, <code>~/.compa/workspace</code> by default (<strong>Settings</strong> → <strong>Agent</strong> → <strong>Workspace Directory</strong>). With <strong>Restrict to Workspace</strong> on, the default, they refuse paths outside it, except Compa's attachment and skill folders and the paths <code>tools.allow_read_paths</code> and <code>tools.allow_write_paths</code> match (regular expressions on the full path). Commands start in the workspace and run as your user account: the restriction is a guard, not a sandbox. <strong>Settings</strong> → <strong>Run Commands</strong> controls commands.</p>
+<h3 id="automation-triggers">Automation triggers</h3>
+<p>An external service can start a turn with your main agent without sharing the dashboard password or gateway control token. In <strong>Settings</strong> → <strong>Access &amp; startup</strong> → <strong>Automation triggers</strong>, create a named token and save it immediately: Compa shows the raw value once, stores only its hash, and cannot recover it later. Revoke a token there when a service no longer needs access.</p>
+<p>Send a trigger to the launcher, not directly to the gateway:</p>
+<pre><code class="language-sh">curl -X POST http://localhost:18800/api/agent/turns \
+  -H &quot;Authorization: Bearer $COMPA_AUTOMATION_TOKEN&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{
+    &quot;session&quot;: &quot;nightly-report&quot;,
+    &quot;message&quot;: &quot;Summarize yesterday's sales and flag anomalies.&quot;,
+    &quot;wait_seconds&quot;: 30
+  }'</code></pre>
+<p><code>session</code> is your opaque, stable name for the conversation within that trigger token. Compa keeps each token in its own automation-only namespace, so tokens and browser chats cannot share conversation state by choosing the same name. <code>message</code> is required. <code>wait_seconds</code> is optional, from 0 to 300: omit it or use 0 to receive <code>202</code> and a queued turn ID right away; a positive value waits until the turn ends, needs approval/input, or that many seconds pass.</p>
+<p>A completed wait answers <code>200</code> with <code>turn_id</code>, <code>status</code> and <code>reply</code>. A queued or timed-out wait answers <code>202</code> with <code>turn_id</code> and its current <code>status</code>. Poll the same token when needed:</p>
+<pre><code class="language-sh">curl http://localhost:18800/api/agent/turns/&lt;turn_id&gt; \
+  -H &quot;Authorization: Bearer $COMPA_AUTOMATION_TOKEN&quot;</code></pre>
+<p>Only the token that started a turn can poll it. States include <code>queued</code>, <code>running</code>, <code>waiting_approval</code>, <code>waiting_input</code>, <code>completed</code>, <code>failed</code> and <code>aborted</code>. A waiting response says that it is waiting in your normal owner chat. Automation never approves a tool call itself, cannot run slash commands, and does not replace the chat where Compa asks you for approvals or questions. Automation-originated messages stay in the selected session history with their token name shown as the source.</p>
+<p>Treat a trigger token like a password: keep it out of source control, URLs and logs. When exposing the launcher beyond localhost, use the same HTTPS and network-access precautions as <a href="../install/#lan-access">LAN access</a>.</p>
+<p>The <code>message</code> tool sends to any chat on a connected channel, not only the one the agent is answering: for example, a WhatsApp contact, from your account. To keep it to the current chat, set <strong>Send To</strong> on its card on the <strong>Tools</strong> page to <strong>Current chat</strong> (<code>tools.message.targets: &quot;current_chat&quot;</code>). To be asked first, add an <code>ask</code> rule for <code>message</code> (see <a href="#approvals">Approvals</a>).</p>
+<h3 id="mcp-servers">MCP servers</h3>
+<p>MCP servers add tools from other programs. Turn on <strong>Settings</strong> → <strong>MCP</strong> → <strong>Enable MCP</strong> and add a server there, or run <a href="../cli/#mcp"><code>compa-kernel mcp add</code></a>. A new or changed server starts when the gateway restarts. Two settings are only in <code>config.json</code> and on the command line:</p>
+<ul><li><code>trusted</code> (off by default): Compa believes the server's tool annotations, such as read-only, so <a href="#approvals">approval rules</a> can match them.</li><li><code>cwd</code>: the folder a stdio server starts in; by default, the workspace.</li></ul>
+<p>The agent sees a server's tools as <code>mcp_&lt;server&gt;_&lt;tool&gt;</code>. A call fails after 5 minutes; <code>tools.mcp.call_timeout_seconds</code>, or a server's own <code>call_timeout_seconds</code>, changes that.</p>
+<h3 id="approvals">Approvals</h3>
+<p><code>tools.approval</code> decides each tool call: run it, ask you, refuse it, or hide the tool from the agent. The defaults:</p>
+<pre><code class="language-json">&quot;approval&quot;: {
+  &quot;default&quot;: &quot;allow&quot;,
+  &quot;rules&quot;: [
+    {&quot;source&quot;: &quot;module:*&quot;, &quot;hints&quot;: [&quot;cost_unknown&quot;, &quot;network&quot;, &quot;external_writes&quot;], &quot;action&quot;: &quot;ask&quot;},
+    {&quot;tool&quot;: &quot;install_skill&quot;, &quot;action&quot;: &quot;ask&quot;}
+  ]
+}</code></pre>
+<p>Compa asks before a module capability that may cost money, use the network or write outside your computer, and before it installs a skill. The first matching rule decides; a call no rule matches gets <code>default</code>. A rule matches when all the fields it sets match:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Field</th>
+<th>Matches</th>
+</tr></thead><tbody>
+<tr>
+<td><code>tool</code></td>
+<td>The tool's name, such as <code>exec</code> or <code>install_skill</code>.</td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td><code>builtin</code>, <code>mcp:&lt;server&gt;</code> or <code>module:&lt;id&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>origin</code></td>
+<td>Any of <code>web</code> (browser chat), <code>cli</code> (<code>compa-kernel agent</code>), <code>chat</code> (chat apps) and <code>cron</code> (scheduled jobs and the heartbeat).</td>
+</tr>
+<tr>
+<td><code>hints</code></td>
+<td>MCP tool annotations (<code>read_only</code>, <code>destructive</code>, <code>idempotent</code>, <code>open_world</code>) and module effects (<code>cost_unknown</code>, <code>network</code>, <code>external_writes</code>).</td>
+</tr>
+</tbody></table></div>
+<p><code>tool</code> and <code>source</code> take <code>*</code> and <code>?</code> wildcards. Annotations count only from a <code>trusted</code> server; other servers' tools count as <code>destructive</code> and <code>open_world</code>.</p>
+<p><code>action</code> is <code>allow</code>, <code>ask</code>, <code>deny</code> or <code>hide</code> (the agent isn't offered the tool). For <code>ask</code>, Compa posts the request in a chat, and waits up to 10 minutes. In the web chat it shows as a card naming the tool and what it wants to do, with the call's arguments behind Details: approve or deny it there. In other chats it arrives as text, such as <code>Approve running: `df -h`? Reply /approve k7m2qp or /deny k7m2qp</code>. A request from your message is asked in that chat; one from a scheduled job or the heartbeat in the chat you last wrote to Compa from. A copy also goes to the enabled webhooks, but you answer in your chat. Interactive <code>compa-kernel agent</code> asks in the terminal. If Compa restarts while it waits for you, your chat is told the request was cancelled.</p>
+<p><strong>Settings</strong> → <strong>Approvals</strong> edits the rules; saving applies them at once. A <code>rules</code> list you write replaces the defaults, so keep the ones you want:</p>
+<pre><code class="language-json">&quot;rules&quot;: [
+  {&quot;tool&quot;: &quot;exec&quot;, &quot;origin&quot;: [&quot;chat&quot;, &quot;cron&quot;], &quot;action&quot;: &quot;ask&quot;},
+  {&quot;source&quot;: &quot;mcp:github&quot;, &quot;origin&quot;: [&quot;chat&quot;], &quot;action&quot;: &quot;hide&quot;},
+  {&quot;source&quot;: &quot;module:*&quot;, &quot;hints&quot;: [&quot;cost_unknown&quot;, &quot;network&quot;, &quot;external_writes&quot;], &quot;action&quot;: &quot;ask&quot;},
+  {&quot;tool&quot;: &quot;install_skill&quot;, &quot;action&quot;: &quot;ask&quot;}
+]</code></pre>
+<h3 id="questions">Questions</h3>
+<p>When the agent needs your decision, it can ask you, with the <code>ask_user</code> tool: one to four questions, each with two to six options (one may be marked recommended), some letting you pick several. The questions have to fit in one chat message; the agent is told to shorten them otherwise. You can always answer in your own words instead, or cancel. The turn waits for your answer, up to 30 minutes; the agent is told if you cancelled or didn't answer. It is told to look things up before asking and to offer only real answers: an option such as &quot;Cancel&quot;, &quot;Other&quot; or &quot;Provide the ID&quot; is refused, since cancelling and answering in your own words are built in.</p>
+<p>The questions go where an approval would: the chat of your message, or for a scheduled job the chat you last wrote to Compa from (with none, the agent is told it can't ask). Only you, the owner, can answer. One question waits per chat at a time (per thread, on Slack); the agent is told to wait if it asks another there. In the web chat, questions stay queued if no tab of that session is open and appear when you reconnect. They still expire normally if nobody answers.</p>
+<p>The web chat shows the options to pick from. Slack, WhatsApp and the terminal get a numbered list:</p>
+<pre><code class="language-text">Compa has 2 questions:
+
+1) Color: Which color should the button be? (choose one or more)
+   1. Red - Warm and loud
+   2. Blue (recommended) - Calm
+   3. Green - Fresh
+
+2) Size: How big?
+   1. Small - Fits in
+   2. Large - Stands out
+
+Reply with one line per question, or the answers separated by &quot;;&quot; (e.g. 2; 1,3; my own words): option numbers or your own words. Or /cancel.</code></pre>
+<p>Your next message in that chat answers: <code>2</code>, <code>1,3</code> for several, or your own words; with several questions, one line each or <code>2; 1,3</code>. <code>/cancel</code> cancels. Numbers that aren't all listed options, such as <code>2024</code>, count as your own words. An answer that doesn't fit, such as two options for a question that takes one, or own words over 2000 characters, gets a hint and the question keeps waiting. Other commands, such as <code>/stop</code>, work as usual; text that starts with <code>/</code> but isn't a command, such as <code>/var/log</code>, is an answer. Answer in text: a voice message isn't taken for an answer, and the question keeps waiting. A message you sent before the question was asked, still waiting its turn, isn't taken for the answer either.</p>
+<p><code>ask_user</code> itself is never asked about. To keep the agent from asking, hide it: <code>{&quot;tool&quot;: &quot;ask_user&quot;, &quot;action&quot;: &quot;hide&quot;}</code>.</p>
+<h2 id="voice">Voice</h2>
+<p>On <strong>Voice</strong>, choose a <strong>Speech-to-text model</strong> and a <strong>Text-to-speech model</strong> from your connected providers, turn on <strong>Enable voice</strong>, pick <strong>Push-to-talk</strong> or <strong>Hands-free</strong>, and save. Your recordings and the replies to be spoken go to those providers.</p>
+<p>In Chat, <strong>Record voice message</strong> records audio for you to review. Press <strong>Stop and review</strong>, then <strong>Send recording</strong>, or <strong>Cancel</strong> to discard it. The sent message keeps an audio player and its transcript. Recordings are at most 8 MiB and five minutes; the current WAV recorder stops at 4 minutes 22 seconds to stay within the size limit. Compa transcribes with your chosen speech-to-text model before answering. If transcription fails or hears no speech, the audio stays playable and no agent turn starts. Recordings and transcripts stay with the chat until you delete that session.</p>
+<p><strong>Dictate into message</strong>, beside the image attachment control, puts spoken words in the text box without sending. Edit them and press <strong>Send message</strong>. Without a speech-to-text target, <strong>Set up voice</strong> takes you to Voice settings.</p>
+<p><strong>Spoken replies</strong> reads new replies in this tab when text-to-speech is set; it defaults on (<code>voice.speak_replies</code>). <strong>Stop spoken reply</strong> stops playback, and starting either recording control stops it too. The composer toggle changes playback for the open tab; Voice settings saves its default.</p>
+<p>Hands-free keeps the microphone open while Compa works and speaks. It starts reading complete sentences while the reply is still being written. Speaking over a reply stops its audio and queued sentences; your new utterance goes to the same chat as steering. <strong>End hands-free</strong> stops capture/playback and sends <code>/stop</code> for the chat's active task. There is no 90-second reply cutoff. If Chat is disconnected and the Stop request cannot be sent, the UI says so.</p>
+<p>Capture requests browser echo cancellation, noise suppression and automatic gain control. <strong>Spoken language</strong> in Voice settings optionally fixes the transcription language (<code>voice.stt_language</code>, for example <code>en</code> or <code>pt</code>); leave it blank for automatic detection. Settings save <code>push_to_talk</code> and <code>hands_free</code> as mode names; older <code>cascade</code> and <code>live</code> configurations still load.</p>
+<p>Voice notes from WhatsApp are transcribed too. To answer them with audio, enable <strong>Reply to WhatsApp voice notes with audio</strong> (<code>voice.reply_to_voice_notes</code>, off by default). This needs a text-to-speech target returning Ogg Opus; any other format, synthesis failure or upload failure falls back to text. Typed messages, approvals and other control messages keep their text replies.</p>
+<h3 id="calls">Calls</h3>
+<p>Calls use a realtime voice model while the normal chat agent does the work. On <strong>Voice</strong> → <strong>Calls</strong>, choose a connected Gemini or OpenAI provider and enter its Live model ID. For example, a Gemini native-audio model can use voice <code>Puck</code>; the model and voice must be supported by your account. Calls are configured independently of speech-to-text and text-to-speech. Leave <strong>Call provider</strong> at <strong>Calls off</strong> to hide the Call button.</p>
+<p>Save the settings. <strong>Test connection</strong> saves them and opens and closes a short provider session; it uses that provider's quota/billing. <strong>Call limits and fallback</strong> sets the maximum duration (30 minutes by default), idle timeout (120 seconds), failure behavior and an explicit protocol override for custom endpoints. A chat model is still needed for delegated work.</p>
+<p>In Chat, press <strong>Call</strong>. Allow microphone access and wait for <strong>Listening</strong>. The panel shows both speakers' captions and actual task status; delegated requests and the agent's replies appear in the same conversation.</p>
+<ul><li><strong>Mute / Unmute</strong>, or Space outside an input/control, gates your microphone.</li><li><strong>Stop task</strong> asks for confirmation and stops the chat task; it stays <strong>Stopping…</strong> until the gateway acknowledges the cancellation.</li><li><strong>End call</strong>, or Escape outside a dialog/input, closes voice. Any independent running task continues in the chat.</li><li>Tool approvals remain on their chat cards. Spoken approval never authorizes a tool. Questions can be answered by voice or on their card.</li></ul>
+<p>If configured, a provider failure switches to hands-free when both dictation and spoken replies are available. A muted microphone stays muted: starting hands-free then requires <strong>Unmute and start hands-free</strong>. Voice-only mode handoffs do not cancel independent work. Failed starts keep their cause visible so you can check permission, devices, provider credentials or quota and retry.</p>
+<p>After the call, a collapsed <strong>Call · duration</strong> item holds its captions. Calls store no audio. Their records are separate from agent history and are removed when you delete the chat, including when a call is still finishing. Changing chats ends the old call; it cannot reconnect or replay tasks in the new one.</p>
+<h2 id="channels">Channels</h2>
+<p>Talk to Compa from outside the browser:</p>
+<ul><li><strong>Web chat:</strong> the <strong>Chat</strong> page. No setup.</li><li><strong>WhatsApp:</strong> Compa is a linked device of your account.</li><li><strong>Slack:</strong> a Slack app's bot that you message directly.</li><li><strong>Slack webhook</strong> and <strong>Teams webhook:</strong> send only, for notifications.</li></ul>
+<p>On <strong>Channels</strong>, pick one, fill in its fields, turn on <strong>Enable channel</strong> and save. If Compa says <strong>Gateway restart required</strong>, choose <strong>Restart gateway</strong> in the status menu at the top.</p>
+<h3 id="who-compa-answers">Who Compa answers</h3>
+<p>Compa answers only you: the accounts in a channel's <strong>Allow From</strong>, in direct messages. It ignores group chats, rooms and threads.</p>
+<p>To add your account, leave <strong>Allow From</strong> empty and message the bot. Compa doesn't answer; your account shows under <strong>Pairing Requests</strong> on the channel's page (at most 3 requests, kept 1 hour). <strong>Approve</strong> makes it the only entry in <strong>Allow From</strong>. After that, Compa ignores everyone else. To add another account of your own, edit <strong>Allow From</strong>.</p>
+<p>Whoever can write from an account in <strong>Allow From</strong> can use Compa and its tools, including commands (<strong>Settings</strong> → <strong>Run Commands</strong> → <strong>Allow Remote Commands</strong>, on by default). To be asked first, add an <code>ask</code> rule for <code>exec</code> from <code>chat</code>.</p>
+<h3 id="whatsapp">WhatsApp</h3>
+<p>Link your account in either way:</p>
+<ul><li>On <strong>Channels</strong> → <strong>WhatsApp</strong>, press <strong>Link WhatsApp</strong> and scan the QR code.</li><li>In a terminal, run <code>compa-kernel auth whatsapp</code>, scan the QR code, then restart the gateway.</li></ul>
+<p>To scan, in WhatsApp on your phone choose <strong>Settings</strong> → <strong>Linked devices</strong> → <strong>Link a device</strong>.</p>
+<p>Compa answers your &quot;message yourself&quot; chat. If you link it to a separate number, it also answers the numbers in <strong>Allow From</strong>, written like <code>15550003333</code>. Your own messages in other chats are never taken as instructions. Photos, voice notes, audio, video and documents up to 50 MB reach the agent; replies are text. Until an account is linked, the channel stays idle and the log says so.</p>
+<h3 id="slack">Slack</h3>
+<p>Compa uses Socket Mode, so it needs no public address. It needs both tokens from your Slack app:</p>
+<ul><li><strong>Bot Token</strong>, starting with <code>xoxb-</code>.</li><li><strong>App Token</strong>, starting with <code>xapp-</code>, with the <code>connections:write</code> scope.</li></ul>
+<p>Message the bot directly, then approve yourself under <strong>Pairing Requests</strong>.</p>
+<h3 id="webhooks-and-notifications">Webhooks and notifications</h3>
+<p>Results of scheduled jobs, heartbeat messages and approval requests go to your chat, and a copy goes to every enabled Slack or Teams webhook. Add a webhook in <code>config.json</code> under <code>channel_list</code>, with an <code>https</code> URL as its <code>default</code> target:</p>
+<pre><code class="language-json">&quot;slack_webhook&quot;: {
+  &quot;enabled&quot;: true,
+  &quot;type&quot;: &quot;slack_webhook&quot;,
+  &quot;settings&quot;: {
+    &quot;webhooks&quot;: {
+      &quot;default&quot;: { &quot;webhook_url&quot;: &quot;https://hooks.slack.com/services/...&quot; }
+    }
+  }
+}</code></pre>
+<p>For Teams, use <code>teams_webhook</code> and a Teams workflow webhook URL.</p>
+<h2 id="compitas">Compitas</h2>
+<p>Compitas are agents that keep running beside Compa, each with its own workspace and chat, on this computer or on other machines you add. Give one a goal and it works on it until it is done. They are off until you turn them on under <strong>Advanced</strong> → <strong>Compitas</strong>. See <a href="../compitas/">Compitas</a>.</p>
+<h2 id="skills-and-modules">Skills and modules</h2>
+<p><strong>Skills</strong> are instructions for particular tasks. <strong>Skill hub</strong> searches registries (ClawHub and GitHub by default) and installs skills; read a skill before you install it. It also lists local guidance that ships with Compa. New workspaces do not include the optional <strong>Hardware guidance</strong> skill: in <strong>Skill hub</strong>, choose <strong>Install locally</strong> to copy its Sipeed I2C/SPI guidance without a registry or network request. That only installs instructions. It does not turn on <strong>I2C</strong>, <strong>SPI</strong>, or <strong>Serial</strong> on <strong>Tools</strong>, or <strong>Devices</strong> under <strong>Settings</strong>; enable only the hardware access you intend to use. <strong>Skills</strong> lists the installed ones; <strong>Import Skill</strong> adds a Markdown or ZIP file up to 1 MB. The agent can find and install skills itself, after asking you.</p>
+<p><strong>Modules</strong> are separate programs that add capabilities. On <strong>Modules</strong>, enter a module program's path and press <strong>Install</strong>, or put it in <code>~/.compa/modules</code> and press <strong>Refresh</strong>. A capability the approval policy asks about runs only after <strong>Approve and run</strong>, <code>/approve</code> in chat, or <code>compa-kernel module-invoke --approve</code>.</p>
+<h2 id="logs">Logs</h2>
+<p><strong>Logs</strong> shows the gateway's recent output. Log files: <a href="../troubleshooting/#where-the-logs-are">Where the logs are</a>.</p>
+    </article>
+  </main>
+  <footer class="doc-footer">
+    <div class="wrap doc-footer-row">
+      <img src="./compa-mark.svg" alt="" width="100" height="100">
+      <p>Compa documentation · <a href="https://github.com/kayiik/compa">Source</a></p>
+    </div>
+  </footer>
+</body>
+</html>
