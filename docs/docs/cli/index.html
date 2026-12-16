@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Command line - Compa documentation</title>
+  <meta name="description" content="Both keep their state in ~/.compa. Set COMPA_HOME to use another folder, or COMPA_CONFIG to use another config file; other variables are under Environment variables.">
+  <meta name="theme-color" content="#F7F5EF">
+  <link rel="icon" type="image/svg+xml" href="./compa-mark.svg">
+  <link rel="stylesheet" href="../../landing.css">
+  <link rel="stylesheet" href="../../docs.css">
+</head>
+<body class="doc-page">
+  <a class="skip" href="#doc-main">Skip to content</a>
+  <header class="doc-header">
+    <div class="wrap doc-nav-shell">
+      <a class="brand" href="../../" aria-label="Compa home"><img src="./compa-logo.svg" alt="Compa" width="340" height="100"></a>
+      <nav class="doc-nav" aria-label="Primary">
+        <a href="../../#how">How it works</a>
+        <a href="../../#compitas">Compitas</a>
+        <a class="active" href="../">Documentation</a>
+        <a class="github" href="https://github.com/kayiik/compa">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap doc-layout" id="doc-main">
+    <aside class="doc-sidebar">
+      <p class="doc-sidebar-title">Documentation</p>
+      <a href="../install/">Install</a><a href="../use/">Use Compa</a><a href="../compitas/">Compitas</a><a href="../troubleshooting/">Troubleshooting</a><a class="active" href="../cli/">Command line</a><a href="../gateway/">Gateway interface</a><a href="../embedding/">Embed the runtime</a>
+    </aside>
+    <article class="doc-content">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../../">Compa</a><span>/</span><a href="../">Documentation</a><span>/</span><span>Command line</span>
+      </nav>
+      <nav class="doc-toc" aria-label="On this page"><a href="#compa">compa</a><a href="#compa-kernel">compa-kernel</a><a href="#environment-variables">Environment variables</a></nav>
+      <h1 id="command-line">Command line</h1>
+<p>Compa installs two programs:</p>
+<ul><li><code>compa</code> serves the web UI and runs the gateway for you.</li><li><code>compa-kernel</code> is the agent runtime. The web UI runs it as <code>compa-kernel gateway</code>, and it also works on its own in a terminal.</li></ul>
+<p>Both keep their state in <code>~/.compa</code>. Set <code>COMPA_HOME</code> to use another folder, or <code>COMPA_CONFIG</code> to use another config file; other variables are under <a href="#environment-variables">Environment variables</a>.</p>
+<h2 id="compa">compa</h2>
+<pre><code class="language-text">compa [options] [config.json]</code></pre>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Option</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>-port &lt;port&gt;</code></td>
+<td>Port to listen on (default 18800); 0 selects an available port and prints the bound address.</td>
+</tr>
+<tr>
+<td><code>-host &lt;host&gt;</code></td>
+<td>Host to listen on; overrides <code>-public</code>.</td>
+</tr>
+<tr>
+<td><code>-allowed-hosts &lt;names&gt;</code></td>
+<td>Names and addresses, separated by commas, the web UI also answers to, for this run.</td>
+</tr>
+<tr>
+<td><code>-public</code></td>
+<td>Listen on all interfaces instead of localhost only. Read <a href="../install/#lan-access">LAN access</a> first.</td>
+</tr>
+<tr>
+<td><code>-no-browser</code></td>
+<td>Don't open the browser on startup.</td>
+</tr>
+<tr>
+<td><code>-console</code></td>
+<td>Run in the terminal, without the tray icon.</td>
+</tr>
+<tr>
+<td><code>-lang en</code>, <code>-lang zh</code></td>
+<td>Language of the tray menu (default: from <code>LANG</code>, else English).</td>
+</tr>
+<tr>
+<td><code>-password &lt;password&gt;</code></td>
+<td>Set the dashboard password (at least 8 characters) and exit. <code>-password -</code> asks for it, or reads a line piped to it, which keeps it out of your shell history (macOS and Linux).</td>
+</tr>
+<tr>
+<td><code>-d</code>, <code>-debug</code></td>
+<td>Debug logging.</td>
+</tr>
+</tbody></table></div>
+<p><code>config.json</code> is the configuration file, <code>~/.compa/config.json</code> by default. When you name one and <code>COMPA_HOME</code> isn't set, Compa keeps its other state in that file's folder. <code>-port</code> and <code>-public</code> override the <strong>Service Port</strong> and <strong>Enable LAN Access</strong> settings on the Settings page for that run. On Windows, the released <code>compa.exe</code> has no console window of its own, so PowerShell gives the prompt back at once: with <code>-console</code> or <code>-password</code>, Compa's output follows it.</p>
+<h2 id="compa-kernel">compa-kernel</h2>
+<pre><code class="language-text">compa-kernel &lt;command&gt; [flags]</code></pre>
+<p>Every command has <code>--help</code>; <code>--no-color</code> turns colors off. <code>compa-kernel help &lt;command&gt;</code> does the same as <code>--help</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>agent</code></td>
+<td>Interact with the agent directly.</td>
+</tr>
+<tr>
+<td><code>auth</code></td>
+<td>Manage authentication (login, logout, status).</td>
+</tr>
+<tr>
+<td><code>completion</code></td>
+<td>Generate the autocompletion script for the specified shell.</td>
+</tr>
+<tr>
+<td><code>compute</code></td>
+<td>Use this machine as compute for Compitas.</td>
+</tr>
+<tr>
+<td><code>config</code></td>
+<td>Manage configuration.</td>
+</tr>
+<tr>
+<td><code>cron</code></td>
+<td>Manage scheduled tasks.</td>
+</tr>
+<tr>
+<td><code>evolution</code></td>
+<td>Review the skill drafts evolution proposes.</td>
+</tr>
+<tr>
+<td><code>gateway</code></td>
+<td>Start Compa gateway.</td>
+</tr>
+<tr>
+<td><code>mcp</code></td>
+<td>Manage MCP server configuration.</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td>Show or change the default model.</td>
+</tr>
+<tr>
+<td><code>module-invoke</code></td>
+<td>Invoke a module capability as a bounded detached process.</td>
+</tr>
+<tr>
+<td><code>modules</code></td>
+<td>List installed modules and their capabilities.</td>
+</tr>
+<tr>
+<td><code>modules-add</code></td>
+<td>Install a detached module from a local binary.</td>
+</tr>
+<tr>
+<td><code>modules-disable</code></td>
+<td>Disable an installed module without removing its files or state.</td>
+</tr>
+<tr>
+<td><code>modules-enable</code></td>
+<td>Enable an installed module without removing its files or state.</td>
+</tr>
+<tr>
+<td><code>modules-remove</code></td>
+<td>Remove an installed module (its state is left intact).</td>
+</tr>
+<tr>
+<td><code>onboard</code></td>
+<td>Initialize Compa configuration and workspace.</td>
+</tr>
+<tr>
+<td><code>skills</code></td>
+<td>Manage skills.</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>Show Compa status.</td>
+</tr>
+<tr>
+<td><code>update</code></td>
+<td>Update compa and compa-kernel from the latest GitHub release.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>Show version information.</td>
+</tr>
+</tbody></table></div>
+<h3 id="chat-in-a-terminal">Chat in a terminal</h3>
+<pre><code class="language-sh">compa-kernel onboard                  # first time only: create ~/.compa/config.json and the workspace
+compa-kernel model auto-free          # add free providers that answer (like &quot;Try free providers&quot;)
+compa-kernel agent -m &quot;Hello!&quot;        # send one message and print the reply
+compa-kernel agent                    # chat interactively; type exit to quit</code></pre>
+<p>To use a provider with an API key instead, run <code>compa-kernel auth login --provider openai</code> (or <code>anthropic</code>) and paste the key when asked; other providers are connected on the Models page or with <code>compa-kernel model add</code> and <code>model sync</code>.</p>
+<h3 id="agent">agent</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Flag</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>-m</code>, <code>--message &lt;text&gt;</code></td>
+<td>Send a single message (non-interactive mode).</td>
+</tr>
+<tr>
+<td><code>--model &lt;selection&gt;</code></td>
+<td>Model for this run: an exact target <code>instance-id/model-id</code> or a model route name.</td>
+</tr>
+<tr>
+<td><code>-s</code>, <code>--session &lt;key&gt;</code></td>
+<td>Session key (default <code>cli:default</code>).</td>
+</tr>
+<tr>
+<td><code>-w</code>, <code>--workspace &lt;dir&gt;</code>, <code>-C</code>, <code>--dir &lt;dir&gt;</code></td>
+<td>Working directory / workspace.</td>
+</tr>
+<tr>
+<td><code>--events</code></td>
+<td>With <code>-m</code>, print what the turn does as it happens, as JSON lines (see below).</td>
+</tr>
+<tr>
+<td><code>-d</code>, <code>--debug</code></td>
+<td>Debug logging.</td>
+</tr>
+</tbody></table></div>
+<p>Interactive <code>compa-kernel agent</code> asks you for <a href="../use/#approvals">approvals</a> in the terminal; its calls have the origin <code>cli</code>. With <code>-m</code> the terminal can't ask, so a call the policy asks about is refused unless an approver hook decides it.</p>
+<p>The agent's <a href="../use/#questions">questions</a> show in the terminal too, as a numbered list; the next line you type answers, or <code>/cancel</code>. With <code>-m</code> there is nobody to ask, and the agent is told so.</p>
+<p>With <code>--events</code>, stdout is one JSON object per line, as the turn goes on: the answer being written as <code>{&quot;type&quot;:&quot;delta&quot;,&quot;text&quot;:&quot;…&quot;}</code> (<code>segment</code> starts a new model call and <code>reset</code> says the provider revised the text so far), each tool call as <code>{&quot;type&quot;:&quot;tool&quot;,&quot;tool&quot;:&quot;exec&quot;,&quot;state&quot;:&quot;start&quot;,&quot;detail&quot;:&quot;…&quot;}</code> and again with <code>state</code> <code>end</code> or <code>error</code>, and last either <code>{&quot;type&quot;:&quot;final&quot;,&quot;text&quot;:&quot;…&quot;}</code> with the whole answer or <code>{&quot;type&quot;:&quot;error&quot;,&quot;text&quot;:&quot;…&quot;}</code>. The deltas arrive only when the model's provider streams; the <code>final</code> line always carries the answer. <a href="../compitas/#chat">Compitas</a> use it to show a turn live.</p>
+<h3 id="compute">compute</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>compute enroll --url &lt;address&gt; --token &lt;token&gt;</code></td>
+<td>Enroll this machine with the Compa that issued the token.</td>
+</tr>
+<tr>
+<td><code>compute serve</code></td>
+<td>Run Compitas for the Compa this machine enrolled with: poll it for work and send the results back.</td>
+</tr>
+<tr>
+<td><code>compute serve --listen &lt;address&gt; --secret &lt;secret&gt;</code></td>
+<td>Serve Compa's requests on an address instead, for a Compa that connects in. <code>--tls</code> serves HTTPS with a self-signed certificate and prints its fingerprint.</td>
+</tr>
+</tbody></table></div>
+<p><code>compute serve --image &lt;image&gt;</code> names the Docker image for container isolation, by default <code>compa-compita:local</code>. See <a href="../compitas/#computes">Compitas</a>.</p>
+<h3 id="model">model</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>model</code></td>
+<td>Show the default model and the choices.</td>
+</tr>
+<tr>
+<td><code>model &lt;selection&gt;</code></td>
+<td>Set the default model: <code>instance-id/model-id</code> or a route name.</td>
+</tr>
+<tr>
+<td><code>model --clear</code></td>
+<td>Clear the default model.</td>
+</tr>
+<tr>
+<td><code>model auto-free</code></td>
+<td>Discover and configure working zero-key free model providers.</td>
+</tr>
+<tr>
+<td><code>model ping [instance-id]</code></td>
+<td>Probe reachability and latency of provider instances.</td>
+</tr>
+<tr>
+<td><code>model roster</code></td>
+<td>List all curated providers supported by Compa.</td>
+</tr>
+<tr>
+<td><code>model instances</code></td>
+<td>List the provider instances.</td>
+</tr>
+<tr>
+<td><code>model add &lt;instance-id&gt;</code></td>
+<td>Add a provider instance: <code>--kind</code> (default the id), <code>--adapter</code>, <code>--protocol</code>, <code>--endpoint</code> (default the curated provider's), <code>--header name=value</code> and <code>--setting name=value</code> (repeatable; a value that parses as JSON is JSON), <code>--disabled</code>, <code>--api-key-stdin</code>.</td>
+</tr>
+<tr>
+<td><code>model update &lt;instance-id&gt;</code></td>
+<td>Change a provider instance; only the flags given change. The flags of <code>add</code>, <code>--disabled=false</code> to enable, and <code>--clear-api-key</code>, <code>--clear-headers</code>, <code>--clear-settings</code>. <code>--header</code> and <code>--setting</code> add to the existing ones. A new connection drops the catalog: sync again.</td>
+</tr>
+<tr>
+<td><code>model remove &lt;instance-id&gt;</code></td>
+<td>Remove a provider instance, its catalog and its stored key. Refused while a model route names it.</td>
+</tr>
+<tr>
+<td><code>model sync &lt;instance-id&gt;</code></td>
+<td>Fetch the instance's models and save them as its catalog; models it no longer lists leave the shortlist, the routes and the selections.</td>
+</tr>
+<tr>
+<td><code>model catalogs</code></td>
+<td>List the saved catalogs.</td>
+</tr>
+<tr>
+<td><code>model models [--all] [--instance &lt;id&gt;]</code></td>
+<td>List the models on the chat shortlist; <code>--all</code> every model of the enabled instances.</td>
+</tr>
+</tbody></table></div>
+<p>The API key is only ever read from stdin (<code>--api-key-stdin</code>), hidden on a terminal, never taken as an argument. After <code>add</code>, <code>update</code>, <code>remove</code> and <code>sync</code> the running gateway is asked to reload its config; when none answers, the change applies when it starts.</p>
+<h3 id="auth">auth</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>auth login -p &lt;openai|anthropic&gt;</code></td>
+<td>Store an API key for a provider.</td>
+</tr>
+<tr>
+<td><code>auth logout [-p &lt;provider&gt;]</code></td>
+<td>Remove stored credentials (OpenAI and Anthropic without <code>-p</code>).</td>
+</tr>
+<tr>
+<td><code>auth status</code></td>
+<td>Show current auth status.</td>
+</tr>
+<tr>
+<td><code>auth whatsapp</code></td>
+<td>Link a WhatsApp account by QR code and turn on the WhatsApp channel; then restart the gateway. See <a href="../use/#whatsapp">WhatsApp</a>.</td>
+</tr>
+</tbody></table></div>
+<p><code>auth whatsapp</code> prints the QR code in the terminal. In WhatsApp on your phone, choose <strong>Settings</strong> → <strong>Linked devices</strong> → <strong>Link a device</strong> and scan it within 5 minutes.</p>
+<h3 id="json-output">JSON output</h3>
+<p>For a program that runs <code>compa-kernel</code>, <code>--json</code> makes <code>model</code> (showing, setting or clearing the default model), every <code>model</code> subcommand, <code>auth login</code>, <code>auth logout</code> and <code>auth status</code> print one JSON document on stdout instead of text. Prompts, progress and logs go to stderr. A command that fails prints <code>{&quot;error&quot;: &quot;...&quot;}</code> on stdout and exits with status 1; <code>model remove</code> and <code>model update --disabled</code> blocked by model routes add <code>routes</code>, their names. Lists are <code>[]</code>, never <code>null</code>.</p>
+<p>The fields are those of the launcher's API, where it has the same data:</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>Document</th>
+</tr></thead><tbody>
+<tr>
+<td><code>model</code></td>
+<td><code>selection</code> (the default model, <code>&quot;&quot;</code> for none), <code>active_models</code> (the chat shortlist) and <code>routes</code> (each with <code>name</code> and <code>targets</code>).</td>
+</tr>
+<tr>
+<td><code>model &lt;selection&gt;</code>, <code>model --clear</code></td>
+<td><code>selection</code> (the new default model, <code>&quot;&quot;</code> when cleared) and <code>previous</code>.</td>
+</tr>
+<tr>
+<td><code>model auto-free</code></td>
+<td>The answer of <code>POST /api/provider-instances/auto-connect-free</code>: <code>ok</code>, <code>total</code>, <code>catalog_discovered</code>, <code>verified</code>, <code>instances</code>, <code>default_model</code>, and <code>outcomes</code>, each provider's <code>status</code>, <code>models</code>, <code>probe_model</code>, <code>latency_ms</code>, <code>error_class</code> and <code>error</code>. <code>ok</code> false is not a failure.</td>
+</tr>
+<tr>
+<td><code>model ping [instance-id]</code></td>
+<td><code>results</code>, one <code>POST /api/provider-instances/{id}/ping</code> answer per instance (<code>ok</code>, <code>instance_id</code>, <code>latency_ms</code>, <code>model_count</code>, <code>status</code>, <code>error</code>), and <code>total</code>.</td>
+</tr>
+<tr>
+<td><code>model roster</code></td>
+<td><code>providers</code> and <code>total</code>, as <code>GET /api/provider-roster</code>.</td>
+</tr>
+<tr>
+<td><code>model instances</code></td>
+<td><code>instances</code> and <code>total</code>. Each instance: <code>id</code>, <code>display_name</code>, <code>provider_kind</code>, <code>adapter</code>, <code>protocol</code>, <code>endpoint</code>, <code>state</code> (<code>enabled</code> or <code>disabled</code>), <code>credential_configured</code>, <code>header_names</code>, <code>setting_names</code> and <code>runtime</code> (when set; a proxy password shows as <code>****</code>). Header values, settings values and keys are never printed.</td>
+</tr>
+<tr>
+<td><code>model add</code>, <code>model update</code></td>
+<td><code>status</code> (<code>ok</code>), <code>instance</code> (as in <code>model instances</code>) and <code>reloaded</code>, whether the running gateway reloaded the config.</td>
+</tr>
+<tr>
+<td><code>model remove</code></td>
+<td><code>status</code> (<code>ok</code>), <code>instance_id</code> and <code>reloaded</code>.</td>
+</tr>
+<tr>
+<td><code>model sync</code></td>
+<td>The answer of <code>POST /api/provider-instances/{id}/catalog/sync</code>: <code>instance_id</code>, <code>models</code> (each <code>id</code>, <code>owned_by</code>, <code>display_name</code>, <code>surfaces</code>, <code>input_modalities</code>, <code>audio_input</code>) and <code>total</code>; and <code>reloaded</code>.</td>
+</tr>
+<tr>
+<td><code>model catalogs</code></td>
+<td><code>catalogs</code> and <code>total</code>, as <code>GET /api/provider-instances/catalogs</code>: each <code>instance_id</code>, <code>provider_kind</code>, <code>models</code> and <code>fetched_at</code>.</td>
+</tr>
+<tr>
+<td><code>model models</code></td>
+<td><code>targets</code> and <code>total</code>, as <code>GET /api/provider-targets[?all=true]</code>: each <code>target</code>, <code>instance_id</code>, <code>model_id</code>, <code>label</code>, <code>instance_label</code>, <code>provider_kind</code>, <code>owned_by</code>, <code>display_name</code>, <code>surfaces</code> and <code>fetched_at</code>.</td>
+</tr>
+<tr>
+<td><code>auth login</code></td>
+<td><code>status</code> (<code>ok</code>), <code>provider</code>, <code>instance_id</code>, <code>model_count</code> and <code>default_model</code>. The key is read from stdin when it isn't a terminal.</td>
+</tr>
+<tr>
+<td><code>auth logout</code></td>
+<td><code>status</code> (<code>ok</code>) and <code>providers</code>, the providers logged out of.</td>
+</tr>
+<tr>
+<td><code>auth status</code></td>
+<td><code>providers</code>, each stored credential's <code>provider</code>, <code>auth_method</code>, <code>status</code> (<code>active</code>, <code>expired</code> or <code>needs_refresh</code>), <code>account_id</code> and <code>expires_at</code>, and <code>total</code>. Tokens are never printed.</td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-sh">echo &quot;$OPENAI_API_KEY&quot; | compa-kernel auth login --provider openai --json
+compa-kernel model openai/gpt-5.4 --json
+echo &quot;$KEY&quot; | compa-kernel model add work --kind openai --api-key-stdin --json
+compa-kernel model sync work --json</code></pre>
+<h3 id="gateway">gateway</h3>
+<p><code>compa-kernel gateway</code> runs chat, tools, channels and scheduled jobs in the foreground. Compa starts it for you, so run it yourself only when Compa isn't running. Programs talk to it as <a href="../gateway/">Gateway interface</a> describes. Create and revoke public main-agent automation tokens in the dashboard, not by passing them to this command; the launcher exposes that API as <a href="../use/#automation-triggers">Automation triggers</a>.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Flag</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>-E</code>, <code>--allow-empty</code></td>
+<td>Continue starting even when no default model is configured.</td>
+</tr>
+<tr>
+<td><code>--host &lt;host&gt;</code></td>
+<td>Host address for gateway binding (overrides <code>gateway.host</code> for this run).</td>
+</tr>
+<tr>
+<td><code>-d</code>, <code>--debug</code></td>
+<td>Debug logging.</td>
+</tr>
+<tr>
+<td><code>-T</code>, <code>--no-truncate</code></td>
+<td>Disable string truncation in debug logs (with <code>-d</code>).</td>
+</tr>
+</tbody></table></div>
+<h3 id="cron">cron</h3>
+<p>Scheduled jobs run while the gateway runs.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>cron list</code></td>
+<td>List all scheduled jobs.</td>
+</tr>
+<tr>
+<td><code>cron add -n &lt;name&gt; -m &lt;message&gt; -c '&lt;cron expression&gt;'</code></td>
+<td>Add a job, such as <code>-c '0 9 * * *'</code>, in local time or the time zone <code>--tz Europe/Prague</code> names; <code>-e &lt;seconds&gt;</code> (60 or more) repeats every N seconds instead; <code>--channel</code> and <code>--to</code> choose where the result goes.</td>
+</tr>
+<tr>
+<td><code>cron enable &lt;id&gt;</code>, <code>cron disable &lt;id&gt;</code></td>
+<td>Turn a job on or off.</td>
+</tr>
+<tr>
+<td><code>cron remove &lt;id&gt;</code></td>
+<td>Remove a job by ID.</td>
+</tr>
+</tbody></table></div>
+<h3 id="skills">skills</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>skills list</code></td>
+<td>List installed skills.</td>
+</tr>
+<tr>
+<td><code>skills list-builtin</code></td>
+<td>List the skills that come with Compa.</td>
+</tr>
+<tr>
+<td><code>skills install-builtin</code></td>
+<td>Copy the skills that come with Compa into the workspace, including optional hardware guidance; a skill already there is kept.</td>
+</tr>
+<tr>
+<td><code>skills search [query]</code></td>
+<td>Search available skills.</td>
+</tr>
+<tr>
+<td><code>skills install &lt;owner/repo/path&gt;</code></td>
+<td>Install a skill from GitHub.</td>
+</tr>
+<tr>
+<td><code>skills install --registry &lt;name&gt; &lt;slug&gt;</code></td>
+<td>Install a skill from a registry, such as <code>clawhub</code>.</td>
+</tr>
+<tr>
+<td><code>skills show &lt;name&gt;</code></td>
+<td>Show skill details.</td>
+</tr>
+<tr>
+<td><code>skills remove &lt;name&gt;</code></td>
+<td>Remove installed skill.</td>
+</tr>
+</tbody></table></div>
+<p>New workspaces leave the optional <code>hardware</code> skill out. Install it with this command or <strong>Skill hub</strong> → <strong>Install locally</strong>; doing so only copies guidance, and does not enable the I2C, SPI, serial, or Devices capabilities.</p>
+<h3 id="evolution">evolution</h3>
+<p>In <code>draft</code> and <code>apply</code> modes (<code>evolution.mode</code>), evolution proposes skill changes as drafts; a draft changes a skill only after you accept it. Evolution keeps its task and pattern records for 30 days.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>evolution drafts list [--all]</code></td>
+<td>List the drafts waiting for review, with the change each one makes; <code>--all</code> also lists the written, rejected and quarantined ones.</td>
+</tr>
+<tr>
+<td><code>evolution drafts accept &lt;draft-id&gt;</code></td>
+<td>Accept a draft. In <code>apply</code> mode it is written to its skill at once, the old version backed up; in another mode it is marked <code>approved</code> and written when evolution next runs in <code>apply</code> mode.</td>
+</tr>
+<tr>
+<td><code>evolution drafts reject &lt;draft-id&gt;</code></td>
+<td>Reject a draft; it is never written.</td>
+</tr>
+</tbody></table></div>
+<h3 id="mcp">mcp</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>mcp list [--status]</code></td>
+<td>List configured MCP servers.</td>
+</tr>
+<tr>
+<td><code>mcp add [flags] &lt;name&gt; &lt;command-or-url&gt; [args...]</code></td>
+<td>Add or update an MCP server, and turn MCP on. Flags go before the name: <code>-t stdio</code>, <code>http</code> or <code>sse</code>; <code>-e KEY=value</code>, or <code>--env-file &lt;file&gt;</code> for secrets; <code>-H 'Name: Value'</code>; <code>--trusted</code> makes Compa believe the server's tool annotations; <code>--cwd &lt;folder&gt;</code> sets a stdio server's working folder (see <a href="../use/#mcp-servers">MCP servers</a>); <code>--deferred</code> hides the server's tools until the agent finds them with tool search, <code>--no-deferred</code> always offers them; <code>-f</code> replaces a server of that name without asking. In <code>mcp add &lt;name&gt; -- &lt;command&gt; [args...]</code>, everything after <code>--</code> is the command.</td>
+</tr>
+<tr>
+<td><code>mcp show &lt;name&gt;</code></td>
+<td>Show details and tools for a configured MCP server, including <strong>Trusted</strong> and <strong>Cwd</strong>.</td>
+</tr>
+<tr>
+<td><code>mcp test &lt;name&gt;</code></td>
+<td>Test connectivity for a configured MCP server.</td>
+</tr>
+<tr>
+<td><code>mcp remove &lt;name&gt;</code></td>
+<td>Remove an MCP server from config.</td>
+</tr>
+<tr>
+<td><code>mcp edit</code></td>
+<td>Open the Compa config in <code>$EDITOR</code>.</td>
+</tr>
+</tbody></table></div>
+<h3 id="modules">Modules</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>modules</code></td>
+<td>List installed modules and their capabilities.</td>
+</tr>
+<tr>
+<td><code>modules-add &lt;path&gt;</code></td>
+<td>Install a module from a local program.</td>
+</tr>
+<tr>
+<td><code>modules-enable &lt;id&gt;</code>, <code>modules-disable &lt;id&gt;</code></td>
+<td>Turn a module on or off. A disabled module's capabilities aren't offered to the agent and don't run with <code>module-invoke</code>; its files and state stay.</td>
+</tr>
+<tr>
+<td><code>modules-remove &lt;id&gt;</code></td>
+<td>Remove a module; its state is left intact.</td>
+</tr>
+<tr>
+<td><code>module-invoke &lt;module&gt; &lt;capability&gt; [json]</code></td>
+<td>Run one capability; <code>--source-root name=path</code> grants a folder or file read-only. A capability the <a href="../use/#approvals">approval policy</a> asks about runs only with <code>--approve</code>, your approval of this run; an agent that can run commands can pass it too. One the policy denies or hides doesn't run. The policy sees these runs with the origin <code>cli</code>.</td>
+</tr>
+</tbody></table></div>
+<h3 id="other-commands">Other commands</h3>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Command</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>onboard [--force]</code></td>
+<td>Initialize Compa configuration and workspace. Run again, it keeps <code>config.json</code> and the workspace files you changed, and adds the missing ones; <code>--force</code> replaces the changed files with the defaults, after saving each as <code>&lt;file&gt;.bak-&lt;time&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>config reset [-f]</code></td>
+<td>Reset <code>config.json</code> to the defaults, after saving a dated backup beside it. Secrets stay; providers have to be connected again. <code>-f</code> skips the question.</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>Show the config, workspace and model in use.</td>
+</tr>
+<tr>
+<td><code>update [--version v1.2.3 | -u &lt;release page&gt;] [--allow-downgrade]</code></td>
+<td>Install a release of <code>compa</code> and <code>compa-kernel</code>, by default the latest; restart Compa afterwards. A release older than the running one needs <code>--allow-downgrade</code>.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>Show version information.</td>
+</tr>
+</tbody></table></div>
+<h2 id="environment-variables">Environment variables</h2>
+<p><code>compa</code> and <code>compa-kernel</code> read these when they start.</p>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Variable</th>
+<th>What it does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>COMPA_HOME</code></td>
+<td>Folder for settings and data instead of <code>~/.compa</code>.</td>
+</tr>
+<tr>
+<td><code>COMPA_CONFIG</code></td>
+<td>Config file to use instead of <code>config.json</code> in that folder.</td>
+</tr>
+<tr>
+<td><code>COMPA_LAUNCHER_HOST</code></td>
+<td>Address the web UI listens on, as <code>-host</code> sets it; <code>-host</code> wins when you give both. It overrides <code>-public</code> and <strong>Enable LAN Access</strong>, so an address other than localhost opens the web UI to the network; read <a href="../install/#lan-access">LAN access</a> first.</td>
+</tr>
+<tr>
+<td><code>COMPA_DASHBOARD_PASSWORD_FILE</code></td>
+<td>File holding the first dashboard password, such as a Docker or Kubernetes secret. <code>compa</code> uses it only while no password is set, and refuses to start if the file can't be read or the password is too short.</td>
+</tr>
+<tr>
+<td><code>COMPA_ALLOWED_HOSTS</code></td>
+<td>Names and addresses, separated by commas, the web UI answers to besides the saved <strong>Allowed Hosts</strong>, for as long as <code>compa</code> runs; <code>-allowed-hosts</code> adds more.</td>
+</tr>
+<tr>
+<td><code>COMPA_BINARY</code></td>
+<td>The <code>compa-kernel</code> that <code>compa</code> runs, instead of the one beside it.</td>
+</tr>
+<tr>
+<td><code>COMPA_GATEWAY_HOST</code>, <code>COMPA_GATEWAY_PORT</code></td>
+<td>Address and port of the gateway, instead of <code>gateway.host</code> and <code>gateway.port</code>.</td>
+</tr>
+<tr>
+<td><code>COMPA_LOG_LEVEL</code></td>
+<td>Log level, instead of <code>gateway.log_level</code>: <code>debug</code>, <code>info</code>, <code>warn</code> (the default), <code>error</code> or <code>fatal</code>.</td>
+</tr>
+<tr>
+<td><code>COMPA_LOG_FILE</code></td>
+<td><code>compa-kernel agent</code> writes its log to this file instead of the terminal.</td>
+</tr>
+<tr>
+<td><code>COMPA_SUBPROCESS_ALLOW</code></td>
+<td>Program names, separated by commas, that modules may run, out of those each module declares. Unset, every declared program is allowed.</td>
+</tr>
+<tr>
+<td><code>COMPA_DNS_SERVER</code></td>
+<td>On Linux without <code>/etc/resolv.conf</code>, the DNS servers <code>compa-kernel</code> asks, separated by <code>;</code> (default <code>8.8.8.8:53;1.1.1.1:53</code>).</td>
+</tr>
+<tr>
+<td><code>COMPA_CHANNELS_&lt;NAME&gt;_ENABLED</code></td>
+<td>Turns the <code>channel_list</code> entry <code>&lt;NAME&gt;</code> on (<code>true</code>) or off (<code>false</code>) instead of its <code>enabled</code>, such as <code>COMPA_CHANNELS_WEB_ENABLED=true</code> for the web chat. <code>&lt;NAME&gt;</code> is the entry's name in capitals, with <code>_</code> for each character other than a letter or digit.</td>
+</tr>
+<tr>
+<td><code>COMPA_CHANNELS_WEB_STREAMING_ENABLED</code></td>
+<td>Turns streamed replies on or off in the web chat. The same prefix with <code>_STREAMING_THROTTLE_SECONDS</code> and <code>_STREAMING_MIN_GROWTH_CHARS</code> sets its <code>throttle_seconds</code> and <code>min_growth_chars</code>.</td>
+</tr>
+<tr>
+<td><code>COMPA_LIVE_ADDR</code></td>
+<td>For a Compita's <a href="../compitas/#browser">browser</a> on the machine itself rather than in a container: where the browser's screen listens (default <code>127.0.0.1:6080</code>, as in the browser image).</td>
+</tr>
+<tr>
+<td><code>COMPA_BROWSER_NO_SANDBOX</code></td>
+<td><code>1</code> starts a Compita's browser on the machine without Chromium's sandbox, for a machine that is itself a sandbox, such as the browser image.</td>
+</tr>
+</tbody></table></div>
+<p>Many <code>config.json</code> settings can be set with a variable named after their place in the file, such as <code>COMPA_AGENTS_DEFAULTS_WORKSPACE</code> for <code>agents.defaults.workspace</code>. The variable wins over the file, and saving the config keeps the file's value unless you change the setting.</p>
+    </article>
+  </main>
+  <footer class="doc-footer">
+    <div class="wrap doc-footer-row">
+      <img src="./compa-mark.svg" alt="" width="100" height="100">
+      <p>Compa documentation · <a href="https://github.com/kayiik/compa">Source</a></p>
+    </div>
+  </footer>
+</body>
+</html>

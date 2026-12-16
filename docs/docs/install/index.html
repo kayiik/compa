@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install Compa - Compa documentation</title>
+  <meta name="description" content="Compa runs on Windows 10 or later, macOS 12 or later and Linux, on 64-bit x86 or ARM. The installer downloads a release from GitHub, checks it against the release's SHA-256 checksu">
+  <meta name="theme-color" content="#F7F5EF">
+  <link rel="icon" type="image/svg+xml" href="./compa-mark.svg">
+  <link rel="stylesheet" href="../../landing.css">
+  <link rel="stylesheet" href="../../docs.css">
+</head>
+<body class="doc-page">
+  <a class="skip" href="#doc-main">Skip to content</a>
+  <header class="doc-header">
+    <div class="wrap doc-nav-shell">
+      <a class="brand" href="../../" aria-label="Compa home"><img src="./compa-logo.svg" alt="Compa" width="340" height="100"></a>
+      <nav class="doc-nav" aria-label="Primary">
+        <a href="../../#how">How it works</a>
+        <a href="../../#compitas">Compitas</a>
+        <a class="active" href="../">Documentation</a>
+        <a class="github" href="https://github.com/kayiik/compa">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap doc-layout" id="doc-main">
+    <aside class="doc-sidebar">
+      <p class="doc-sidebar-title">Documentation</p>
+      <a class="active" href="../install/">Install</a><a href="../use/">Use Compa</a><a href="../compitas/">Compitas</a><a href="../troubleshooting/">Troubleshooting</a><a href="../cli/">Command line</a><a href="../gateway/">Gateway interface</a><a href="../embedding/">Embed the runtime</a>
+    </aside>
+    <article class="doc-content">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../../">Compa</a><span>/</span><a href="../">Documentation</a><span>/</span><span>Install Compa</span>
+      </nav>
+      <nav class="doc-toc" aria-label="On this page"><a href="#windows">Windows</a><a href="#macos-and-linux">macOS and Linux</a><a href="#first-run">First run</a><a href="#start-and-stop">Start and stop</a><a href="#update">Update</a><a href="#uninstall">Uninstall</a><a href="#installer-options">Installer options</a><a href="#ports">Ports</a><a href="#lan-access">LAN access</a><a href="#run-in-a-container">Run in a container</a></nav>
+      <h1 id="install-compa">Install Compa</h1>
+<p>Compa runs on Windows 10 or later, macOS 12 or later and Linux, on 64-bit x86 or ARM. The installer downloads a release from <a href="https://github.com/kayiik/compa/releases" rel="noopener">GitHub</a>, checks it against the release's SHA-256 checksums and starts Compa. Run it as yourself: it needs no administrator rights and refuses to run as root or as administrator.</p>
+<h2 id="windows">Windows</h2>
+<p>In PowerShell:</p>
+<pre><code class="language-powershell">irm https://github.com/kayiik/compa/releases/latest/download/install.ps1 | iex</code></pre>
+<p>This installs <code>compa.exe</code> and <code>compa-kernel.exe</code>, with the release's license files, in <code>%LOCALAPPDATA%\Programs\Compa</code>, adds that folder to your <code>PATH</code>, adds <strong>Compa</strong> to the Start Menu and starts Compa.</p>
+<h2 id="macos-and-linux">macOS and Linux</h2>
+<pre><code class="language-sh">curl -fsSL https://github.com/kayiik/compa/releases/latest/download/install.sh | sh</code></pre>
+<p>This installs <code>compa</code> and <code>compa-kernel</code> in <code>~/.local/bin</code>, and the release's license files in <code>~/.local/share/doc/compa</code>. On a desktop it then starts Compa. Without a desktop (over SSH, or Linux without a display) it prints how to start Compa instead. If <code>~/.local/bin</code> isn't on your <code>PATH</code>, it prints the line to add. It needs <code>curl</code> or <code>wget</code>, and <code>sha256sum</code> or <code>shasum</code>.</p>
+<h2 id="first-run">First run</h2>
+<p>Compa opens http://localhost:18800 and asks you to set a password. Then connect a model on <strong>Models</strong>; see <a href="../use/">Use Compa</a>.</p>
+<p>Compa keeps its settings and data in <code>~/.compa</code> (on Windows, <code>%USERPROFILE%\.compa</code>).</p>
+<p>On a computer without a desktop, set the password, then run Compa in the terminal:</p>
+<pre><code class="language-sh">compa -password -          # asks for the password
+compa -console -no-browser</code></pre>
+<p>Open the web UI from another computer over SSH; see <a href="#lan-access">LAN access</a>.</p>
+<h2 id="start-and-stop">Start and stop</h2>
+<p>Start <strong>Compa</strong> from the Start Menu on Windows, or run <code>compa</code> on macOS and Linux. The tray icon (the menu bar on macOS) has <strong>Open Console</strong>, <strong>Restart Service</strong> and <strong>Quit</strong>.</p>
+<h2 id="update">Update</h2>
+<pre><code class="language-sh">compa-kernel update</code></pre>
+<p>This downloads the latest release, checks its checksums, replaces <code>compa</code> and <code>compa-kernel</code>, and puts the old ones back if the new <code>compa-kernel</code> doesn't run. Restart Compa afterwards. <code>--version v1.2.3</code> installs a specific release; an older one also needs <code>--allow-downgrade</code>. Running the installer again also updates.</p>
+<p>Releases aren't signed; see <a href="https://github.com/kayiik/compa/blob/main/SECURITY.md#verify-a-release" rel="noopener">Verify a release</a>.</p>
+<h2 id="uninstall">Uninstall</h2>
+<p>Windows:</p>
+<pre><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://github.com/kayiik/compa/releases/latest/download/install.ps1))) -Uninstall</code></pre>
+<p>macOS and Linux:</p>
+<pre><code class="language-sh">curl -fsSL https://github.com/kayiik/compa/releases/latest/download/install.sh | COMPA_UNINSTALL=1 sh</code></pre>
+<p>This removes the programs and their license files, the launch-at-login entry and, on Windows, the <code>PATH</code> entry and Start Menu shortcut. Your data stays in <code>~/.compa</code>; delete it to remove it too.</p>
+<p>The license files are <code>LICENSE</code>, <code>NOTICE</code> and <code>THIRD_PARTY_NOTICES</code>, which lists the third-party code in the programs with its license texts and where to get its source.</p>
+<h2 id="installer-options">Installer options</h2>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Variable</th>
+<th>PowerShell</th>
+<th>Effect</th>
+</tr></thead><tbody>
+<tr>
+<td><code>COMPA_VERSION=v1.2.3</code></td>
+<td><code>-Version</code></td>
+<td>Install that release instead of the latest.</td>
+</tr>
+<tr>
+<td><code>COMPA_INSTALL_DIR=&lt;folder&gt;</code></td>
+<td><code>-InstallDir</code></td>
+<td>Install somewhere else; set it again to uninstall.</td>
+</tr>
+<tr>
+<td><code>COMPA_NO_START=1</code></td>
+<td><code>-NoStart</code></td>
+<td>Don't start Compa afterwards.</td>
+</tr>
+<tr>
+<td><code>COMPA_UNINSTALL=1</code></td>
+<td><code>-Uninstall</code></td>
+<td>Remove Compa and keep your data.</td>
+</tr>
+<tr>
+<td><code>COMPA_ALLOW_ROOT=1</code></td>
+<td></td>
+<td>Install as root or administrator anyway.</td>
+</tr>
+<tr>
+<td><code>COMPA_NO_PATH=1</code></td>
+<td><code>-NoPath</code></td>
+<td>Windows: leave <code>PATH</code> alone.</td>
+</tr>
+<tr>
+<td><code>COMPA_NO_SHORTCUT=1</code></td>
+<td><code>-NoShortcut</code></td>
+<td>Windows: leave the Start Menu alone.</td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-sh">curl -fsSL https://github.com/kayiik/compa/releases/latest/download/install.sh | COMPA_NO_START=1 sh</code></pre>
+<pre><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://github.com/kayiik/compa/releases/latest/download/install.ps1))) -NoStart</code></pre>
+<h2 id="ports">Ports</h2>
+<div class="table-wrap"><table>
+<thead><tr>
+<th>Port</th>
+<th>Used by</th>
+<th>Change it with</th>
+</tr></thead><tbody>
+<tr>
+<td>18800</td>
+<td>The web UI (<code>compa</code>)</td>
+<td><code>compa -port &lt;port&gt;</code>, or <strong>Settings</strong> → <strong>Compa app</strong> → <strong>Service Port</strong></td>
+</tr>
+<tr>
+<td>18790</td>
+<td>The gateway (<code>compa-kernel gateway</code>)</td>
+<td><code>gateway.port</code> in <code>config.json</code></td>
+</tr>
+</tbody></table></div>
+<p>Both listen only on this computer by default.</p>
+<h2 id="lan-access">LAN access</h2>
+<p>To open Compa from another device, start it with <code>compa -public</code>, or turn on <strong>Settings</strong> → <strong>Compa app</strong> → <strong>Enable LAN Access</strong> and restart. Then open <code>http://&lt;this computer's address&gt;:18800</code> there.</p>
+<ul><li>Set the password first. With LAN access on, Compa doesn't start without one.</li><li>Compa serves plain HTTP: use LAN access only on a network you trust.</li><li>Only the web UI opens to the network; the gateway stays on this computer.</li><li><strong>Allowed Network CIDRs</strong> limits which addresses can connect; <strong>Allowed Hosts</strong> adds names, such as a reverse proxy's.</li></ul>
+<p>Without LAN access, forward the port over SSH and open http://127.0.0.1:18800:</p>
+<pre><code class="language-sh">ssh -L 18800:127.0.0.1:18800 you@the-computer-running-compa</code></pre>
+<h2 id="run-in-a-container">Run in a container</h2>
+<p>Each release also publishes the image <code>ghcr.io/kayiik/compa</code>, for linux/amd64 and linux/arm64. It runs <code>compa</code> as a non-root user, listening on all addresses on port 18800, with its data in <code>/data</code>. Compa listens beyond this computer only once a dashboard password is set. Give it the first one in a file, such as a Docker secret, with <code>COMPA_DASHBOARD_PASSWORD_FILE</code>; it is used only while no password is set:</p>
+<pre><code class="language-sh">docker run -d --name compa -p 18800:18800 -v compa-data:/data \
+  -v &quot;$PWD/password:/run/secrets/compa-password:ro&quot; \
+  -e COMPA_DASHBOARD_PASSWORD_FILE=/run/secrets/compa-password \
+  ghcr.io/kayiik/compa</code></pre>
+<p>The password is the file's first line. The container runs as uid 10001, which must be able to read the file: <code>chmod 0644 password</code>, or use your orchestrator's secrets. If it can't, Compa says so and doesn't start.</p>
+<p>Or set it once before the first start: <code>docker run --rm -it -v compa-data:/data ghcr.io/kayiik/compa -password -</code>.</p>
+<p>Then open http://localhost:18800 on that computer. Compa answers only the names it knows, so give every other name or address you reach it by, such as the computer's address or a reverse proxy's host name, in <code>COMPA_ALLOWED_HOSTS</code> (comma-separated, for as long as it runs) or in <strong>Settings</strong> → <strong>Compa app</strong> → <strong>Allowed Hosts</strong> (saved). The container runs as uid 10001: a named volume works as it is, while a host folder mounted at <code>/data</code> must belong to that uid (<code>chown 10001:10001</code>). Update by pulling the new image and starting the container again; <code>compa-kernel update</code> doesn't apply to an image.</p>
+<h2 id="run-from-source">Run from source</h2>
+<p>You need Go 1.26.9, Node.js 20.19+, 22.13+ or 24+, and pnpm. From the repository root:</p>
+<pre><code class="language-sh">cd web/frontend
+pnpm install --frozen-lockfile
+pnpm run build:backend
+cd ../..
+go build -o build/compa-kernel ./cmd/compa-kernel
+go build -o build/compa ./web/backend
+./build/compa</code></pre>
+<p>On Windows, name them <code>compa-kernel.exe</code> and <code>compa.exe</code>. Keep both in one folder. A source build uses the same <code>~/.compa</code> as an installed Compa; set <code>COMPA_HOME</code> to keep them apart. <a href="https://github.com/kayiik/compa/blob/main/CONTRIBUTING.md" rel="noopener">CONTRIBUTING.md</a> covers tests and checks.</p>
+    </article>
+  </main>
+  <footer class="doc-footer">
+    <div class="wrap doc-footer-row">
+      <img src="./compa-mark.svg" alt="" width="100" height="100">
+      <p>Compa documentation · <a href="https://github.com/kayiik/compa">Source</a></p>
+    </div>
+  </footer>
+</body>
+</html>

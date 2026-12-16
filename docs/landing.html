@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compa: personal AI assistant for your computer</title>
+  <meta name="description" content="Compa runs on your computer, answers only you, and works with files, tools, voice, chat apps and Compitas.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F7F5EF">
+  <link rel="icon" type="image/svg+xml" href="compa-mark.svg">
+  <link rel="canonical" href="https://kayiik.github.io/compa/">
+  <link rel="stylesheet" href="landing.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Compa">
+  <meta property="og:title" content="Compa: personal AI assistant for your computer">
+  <meta property="og:description" content="Compa runs on your computer, answers only you, and works with files, tools, voice, chat apps and Compitas.">
+  <meta property="og:url" content="https://kayiik.github.io/compa/">
+  <meta property="og:image" content="https://kayiik.github.io/compa/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Compa: personal AI assistant for your computer">
+  <meta name="twitter:description" content="Compa runs on your computer, answers only you, and works with files, tools, voice, chat apps and Compitas.">
+  <meta name="twitter:image" content="https://kayiik.github.io/compa/og.png">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap nav-shell">
+      <a class="brand" href="#top" aria-label="Compa home">
+        <img src="compa-logo.svg" alt="Compa" width="340" height="100">
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#compitas">Compitas</a>
+        <a href="#models">Models</a>
+        <a href="#install">Install</a>
+        <a href="docs/">Documentation</a>
+        <a class="github" href="https://github.com/kayiik/compa">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">Runs on your computer · answers only you</p>
+          <h1>A personal AI assistant that <span>works beside you.</span></h1>
+          <p class="hero-lede">Compa can read, write, run tools and keep work moving in the browser or in the chat apps you already use.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#install">Install Compa</a>
+            <a class="btn btn-secondary" href="#how">See how it works</a>
+          </div>
+          <ul class="hero-tags" aria-label="In short">
+            <li>your machine</li>
+            <li>your models</li>
+            <li>your approvals</li>
+            <li>open source</li>
+          </ul>
+        </div>
+
+        <div class="hero-workspace" aria-label="A Compa work session">
+          <div class="workspace-window">
+            <div class="window-bar">
+              <i class="window-dot"></i>
+              <i class="window-dot"></i>
+              <i class="window-dot"></i>
+              <span>Compa workspace</span>
+            </div>
+            <div class="window-body">
+              <aside class="workspace-sidebar" aria-label="Workspace navigation">
+                <div class="active">Chat</div>
+                <div>Compitas</div>
+                <div>Models</div>
+                <div>Tools</div>
+              </aside>
+              <div class="workspace-chat">
+                <div class="message user">Prepare the release summary.</div>
+                <div class="message">I found the recent changes and wrote a review-ready summary.</div>
+                <div class="message">Approve the shell command to format the report?</div>
+              </div>
+            </div>
+          </div>
+          <div class="status-cards one">
+            <div class="status-card">Browser <span>release notes</span></div>
+            <div class="status-card">Ollama <span>qwen3:8b</span></div>
+          </div>
+          <div class="status-cards two">
+            <div class="status-card">Approval <span>required</span></div>
+            <div class="status-card">Compita <span>working</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="wrap">
+        <p class="section-kicker">How it works</p>
+        <h2>It reaches the work, then waits for you when it matters.</h2>
+        <p class="section-lede">Compa combines chat, tools and clear approval rules. It can work in the browser or through a channel you already use.</p>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <h3>Chat in familiar places</h3>
+            <p>Use the web app, WhatsApp or Slack while keeping the same model and tool setup.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Work with real tools</h3>
+            <p>Read and write files, run commands, search the web, schedule jobs and call MCP tools.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Keep authority visible</h3>
+            <p>Approval rules decide what runs, what waits for you and what stays refused.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section surface-band" id="compitas">
+      <div class="wrap">
+        <p class="section-kicker">Compitas</p>
+        <h2>Give one task to a colleague that keeps working.</h2>
+        <p class="section-lede">Each Compita has its own workspace and chat. Give it an objective and it works until it is done, blocked or paused.</p>
+        <div class="compita-layout">
+          <div class="compita-grid">
+            <article class="compita-panel">
+              <h3>Ana</h3>
+              <p>Research and prepare an isolated report.</p>
+            </article>
+            <article class="compita-panel">
+              <h3>Bo</h3>
+              <p>Watch release updates and summarize changes.</p>
+            </article>
+            <article class="compita-panel">
+              <h3>Milo</h3>
+              <p>Keep a support inbox moving and ask before risky actions.</p>
+            </article>
+            <article class="compita-panel">
+              <h3>Quinn</h3>
+              <p>Follow a schedule and report meaningful outcomes.</p>
+            </article>
+          </div>
+          <aside class="approval-panel" aria-label="Compita approval example">
+            <div class="approval-head"><span>Approval needed</span><span>exec</span></div>
+            <div class="approval-body">
+              <strong>Run the release formatting command?</strong>
+              <p>Its arguments and effects are shown before you decide.</p>
+              <div class="approval-actions">
+                <span class="approve" role="presentation">Approve</span>
+                <span role="presentation">Deny</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="models">
+      <div class="wrap">
+        <p class="section-kicker">Models and privacy</p>
+        <h2>The model you choose. The data you control.</h2>
+        <p class="section-lede">Connect cloud providers or run a local model server. Routes can try several candidates and fall back explicitly.</p>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <h3>Cloud models</h3>
+            <p>OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral and more through provider integrations.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Local models</h3>
+            <p>Ollama, LM Studio or a compatible endpoint can keep model inference on your own machine.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Model routes</h3>
+            <p>Choose a primary model and ordered fallbacks for a route used by chat or Compitas.</p>
+          </article>
+        </div>
+        <div class="privacy-card">
+          <ul>
+            <li>Settings, chats and keys stay in <code>~/.compa</code>.</li>
+            <li>Messages go only to model providers you choose.</li>
+            <li>The web UI is password-protected and local by default.</li>
+            <li>Tools run as your user account; file tools stay scoped to the workspace by default.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="start">
+      <div class="wrap">
+        <p class="section-kicker">Quick start</p>
+        <h2>From install to useful in a few steps.</h2>
+        <div class="quick-grid">
+          <article class="quick-card">
+            <h3>Install</h3>
+            <p>Start Compa and open the setup page in your browser.</p>
+          </article>
+          <article class="quick-card">
+            <h3>Pick a model</h3>
+            <p>Try free providers, connect an API key or add a local server.</p>
+          </article>
+          <article class="quick-card">
+            <h3>Start working</h3>
+            <p>Give it a task, review tool calls and add channels or Compitas when needed.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <p class="section-kicker">Install</p>
+        <h2>Run it on your computer.</h2>
+        <div class="install-grid">
+          <article class="install-card">
+            <h3>Windows · PowerShell</h3>
+            <div class="command">
+              <code>irm https://github.com/kayiik/compa/releases/latest/download/install.ps1 | iex</code>
+              <button class="copy" type="button" data-command="irm https://github.com/kayiik/compa/releases/latest/download/install.ps1 | iex">Copy</button>
+            </div>
+          </article>
+          <article class="install-card">
+            <h3>macOS and Linux</h3>
+            <div class="command">
+              <code>curl -fsSL https://github.com/kayiik/compa/releases/latest/download/install.sh | sh</code>
+              <button class="copy" type="button" data-command="curl -fsSL https://github.com/kayiik/compa/releases/latest/download/install.sh | sh">Copy</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="wrap">
+        <p class="section-kicker">Documentation</p>
+        <h2>Learn the product and the runtime.</h2>
+        <div class="docs-grid">
+          <a class="doc-card" href="docs/use/">
+            <h3>Use Compa</h3>
+            <p>Models, chat, tools, approvals, voice and channels.</p>
+          </a>
+          <a class="doc-card" href="docs/compitas/">
+            <h3>Compitas</h3>
+            <p>Objectives, isolation, memory, routines and peer work.</p>
+          </a>
+          <a class="doc-card" href="docs/troubleshooting/">
+            <h3>Troubleshooting</h3>
+            <p>Setup, privacy, security and common failures.</p>
+          </a>
+          <a class="doc-card" href="docs/embedding/">
+            <h3>Embed the Go runtime</h3>
+            <p>Run Compa's agent loop inside your own application.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <img src="compa-mark.svg" alt="" width="100" height="100">
+      <p>Open source: MIT, with exceptions. Settings, chats and keys stay in <code>~/.compa</code>.</p>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll(".copy").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var command = button.getAttribute("data-command");
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(command).then(function () {
+          button.textContent = "Copied";
+          setTimeout(function () { button.textContent = "Copy"; }, 1800);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
