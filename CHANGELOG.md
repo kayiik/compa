@@ -7,7 +7,7 @@ Notable changes to Compa, newest first. Versions follow
 
 - Nothing yet.
 
-## 0.0.4 - 2026-12-10
+## 0.0.4 - 2026-12-16
 
 ### Added
 
