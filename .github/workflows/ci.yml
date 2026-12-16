@@ -214,7 +214,9 @@ jobs:
           cache-dependency-path: |
             web/frontend/pnpm-lock.yaml
             desktop/tauri/pnpm-lock.yaml
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
       - name: Install frontend and desktop dependencies
         run: |
           pnpm --dir web/frontend install --frozen-lockfile
