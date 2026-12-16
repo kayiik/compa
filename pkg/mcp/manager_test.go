@@ -983,6 +983,20 @@ func (t *scriptedTransport) Write(ctx context.Context, msg jsonrpc.Message) erro
 	case "notifications/initialized":
 		return nil
 
+	case "server/discover":
+		// This fake server predates SEP-2575. Answering method-not-found
+		// makes the SDK fall back to the legacy initialize handshake, which
+		// is the path these reconnect tests exercise.
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case t.incoming <- &jsonrpc.Response{ID: req.ID, Error: &jsonrpc.Error{
+			Code:    jsonrpc.CodeMethodNotFound,
+			Message: "method not found",
+		}}:
+			return nil
+		}
+
 	case "tools/call":
 		t.mu.Lock()
 		t.toolCallCalls++
