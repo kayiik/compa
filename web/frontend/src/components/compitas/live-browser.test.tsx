@@ -16,7 +16,7 @@ const made = vi.hoisted(() => ({
   }>,
 }))
 
-vi.mock("@novnc/novnc/core/rfb", () => ({
+vi.mock("@novnc/novnc", () => ({
   default: class FakeRFB extends EventTarget {
     viewOnly = false
     scaleViewport = false

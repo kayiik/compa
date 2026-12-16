@@ -31,7 +31,7 @@ export function LiveBrowser({ id }: { id: string }) {
     let rfb: { disconnect(): void } | undefined
     setStatus("connecting")
     // Loaded when a Compita's browser is first watched, not with the page.
-    void import("@novnc/novnc/core/rfb").then(({ default: RFB }) => {
+    void import("@novnc/novnc").then(({ default: RFB }) => {
       if (closed || !box.current) return
       const c = new RFB(box.current, liveSocketUrl(id), {
         wsProtocols: ["binary"],

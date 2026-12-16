@@ -1,5 +1,5 @@
 // noVNC ships no types for its ES modules; this is the part Compa uses.
-declare module "@novnc/novnc/core/rfb" {
+declare module "@novnc/novnc" {
   export interface RFBOptions {
     shared?: boolean
     credentials?: { username?: string; password?: string; target?: string }
