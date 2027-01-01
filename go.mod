@@ -17,7 +17,7 @@ require (
 	github.com/kagisearch/kagi-openapi-golang v0.0.0-20260526215348-96575e864d62
 	github.com/kayiik/compa/modules/whatsapp v0.0.0
 	github.com/kayiik/llm-provider-auth v0.0.3
-	github.com/kayiik/llmgw-core v0.0.8
+	github.com/kayiik/llmgw-core v0.0.9
 	github.com/mdp/qrterminal/v3 v3.2.1
 	github.com/minio/selfupdate v0.6.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
